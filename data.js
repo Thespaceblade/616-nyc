@@ -1,3 +1,24 @@
+// One badge per film: s = series line, t = title line, c = plate colour, k = ink. Colours follow each film's own palette.
+window.FILMS = {
+  'Captain America: The First Avenger': { s: 'Captain America', t: 'The First Avenger', c: '#1d3557', k: '#f1e3c0' },
+  'Iron Man 2': { t: 'Iron Man 2', c: '#9e1b1f', k: '#f6c445' },
+  'The Incredible Hulk': { s: 'The Incredible', t: 'Hulk', c: '#4c2f7a', k: '#b6e35a' },
+  "Marvel's The Avengers": { s: "Marvel's", t: 'The Avengers', c: '#2a4d7c', k: '#e6edf5' },
+  'Avengers: Age of Ultron': { s: 'Avengers', t: 'Age of Ultron', c: '#4b5058', k: '#ff7a66' },
+  'Doctor Strange': { t: 'Doctor Strange', c: '#241a52', k: '#ffa53d' },
+  'Spider-Man: Homecoming': { s: 'Spider-Man', t: 'Homecoming', c: '#b8212b', k: '#ffe9a8' },
+  'Thor: Ragnarok': { s: 'Thor', t: 'Ragnarok', c: '#b41f8e', k: '#ffe84d' },
+  'Avengers: Infinity War': { s: 'Avengers', t: 'Infinity War', c: '#4a2470', k: '#f0bf55' },
+  'Avengers: Endgame': { s: 'Avengers', t: 'Endgame', c: '#2c2540', k: '#d9d4ec' },
+  'The Falcon and the Winter Soldier': { s: 'The Falcon and the', t: 'Winter Soldier', c: '#e9e4d8', k: '#172a4d' },
+  'Spider-Man: Far From Home': { s: 'Spider-Man', t: 'Far From Home', c: '#0e5f66', k: '#ffd9c2' },
+  'Spider-Man: No Way Home': { s: 'Spider-Man', t: 'No Way Home', c: '#16233f', k: '#ff6b5e' },
+  'Hawkeye': { t: 'Hawkeye', c: '#5a2a8a', k: '#f4ecff' },
+  'Doctor Strange in the Multiverse of Madness': { s: 'Doctor Strange', t: 'Multiverse of Madness', c: '#7d1220', k: '#ffd7b0' },
+  'Daredevil: Born Again': { s: 'Daredevil', t: 'Born Again', c: '#1a0b0c', k: '#f0353c' },
+  'Thunderbolts*': { t: 'Thunderbolts*', c: '#f0c21b', k: '#17130a' },
+  'Avengers: Doomsday': { s: 'Avengers', t: 'Doomsday', c: '#0a4326', k: '#9af0b4' },
+};
 window.EVENTS = [
   { id: 'rebirth', y: 1943, year: '1943', title: 'Project Rebirth', place: 'An antique shop in Brooklyn', boro: 'Brooklyn', film: 'Captain America: The First Avenger', rel: '2011',
     text: 'Every recruiting office in the city has turned Steve Rogers down, but Dr. Abraham Erskine picks him for the Strategic Scientific Reserve. In a lab hidden behind a Brooklyn antique shop, Howard Stark floods him with Vita-Rays and the super-soldier serum works. Seconds later a Hydra agent shoots Erskine and runs with the last vial.',
@@ -62,4 +83,7 @@ window.EVENTS = [
   { id: 'void', y: 2027, year: 'c. 2027', title: 'The Void', place: 'Midtown, around the Watchtower', boro: 'Manhattan', film: 'Thunderbolts*', rel: '2025',
     text: 'Valentina Allegra de Fontaine has bought Avengers Tower and renamed it the Watchtower. When Bob Reynolds, the Sentry, loses the fight with himself, his dark side, the Void, spreads over Midtown and turns New Yorkers into shadows burned onto the walls.',
     after: 'Yelena Belova, Bucky Barnes, Red Guardian, Ghost and John Walker go into the Void after Bob and bring him back, and the missing people come back with him. Valentina introduces the team to the press as the New Avengers.' },
+  { id: 'incursion', y: 2027.6, year: 'c. 2027', title: 'The Incursion', place: 'One World Trade Center, Lower Manhattan', boro: 'Manhattan', film: 'Avengers: Doomsday', rel: '2026',
+    text: 'Night over Lower Manhattan. One World Trade Center and the Financial District are lit as on any other evening, and the harbor beyond them is dark. Two other Earths hang in the sky above the skyline, one to the left and one to the right, both mostly in shadow.',
+    after: 'The final trailer shows nothing more of New York, and Marvel has not said which worlds these are. Doctor Strange in the Multiverse of Madness gave the sight its name: an incursion, two universes colliding until one or both are destroyed.' },
 ];
