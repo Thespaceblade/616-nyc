@@ -56,7 +56,7 @@ window.SC = (() => {
     const ix = index(lots); S._ix = ix;
     // The scene is an overlay: the rest of the shared city streams in around it, out to the fog,
     // with the same year filter, cuts and lighting.
-    K.city?.around(S, D, { lit, cut: o.cut, filter: o.filter, land: o.land });
+    K.city?.around(S, D, { lit, night: o.night, cut: o.cut, filter: o.filter, land: o.land });
     return { lots, ix, parts, lit };
   }
   const cam = (p, t, fov = 42) => ({ p, t, fov });

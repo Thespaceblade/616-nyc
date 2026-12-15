@@ -373,7 +373,7 @@ window.K.city = (() => {
   }
 
   // ---------- the rest of the city, streamed in around a built scene
-  // o: { lit, year, cut: [[x, z, r]], filter(x, z, h, y), near, sky, land: {land, park} }
+  // o: { lit, night, year, cut: [[x, z, r]], filter(x, z, h, y), near, sky, land: {land, park} }
   function around(S, D, o = {}) {
     if (!D?.frame || S.cityRest) return S.cityRest;
     const live = () => !S.disposed;
@@ -384,7 +384,10 @@ window.K.city = (() => {
       const near = o.near ?? D.near ?? D.r ?? 600, sky = Math.max(near, o.sky ?? D.sky ?? near);
       const fog = S.scene.fog, reach = Math.max(near, Math.min(C.far, (fog?.far || 3000) + 500));
       const mid = Math.min(Math.max(near, o.mid ?? C.mid), reach);
-      const ctx = { lit: o.lit ?? 1, year, F, near, mid, reach, cut: o.cut || [], filter: o.filter };
+      // Night mode for the far layers: across water a skyline is its windows. o.night scales the window
+      // light of the medium ring, skyline and far boxes (default 1.6 when the scene is lit as night, lit > 1).
+      const lit = o.lit ?? 1, night = o.night ?? (lit > 1 ? 1.6 : 1);
+      const ctx = { lit: lit * night, year, F, near, mid, reach, cut: o.cut || [], filter: o.filter };
       const group = new T.Group(); group.name = 'The city beyond'; S.add(group);
       const add = obj => { if (live() && obj) { group.add(obj); S.add(group); } };
       const beat = () => new Promise(r => setTimeout(r, 0));
@@ -578,9 +581,16 @@ window.K.city = (() => {
       // Streets stop reading as lines a few kilometres out; the land carries on to the fog.
       // Kerbs only where they can be told from the roadway.
       const seg = streetSegments(land.streets), close = [], pick = [], SR = Math.min(R, 3800), WR = Math.min(R, 1700);
+      // The centrelines also cover the far shore, where this city has no land: keep streets on land only.
+      const N = Math.ceil(SR / 5), cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const c2 = cv.getContext('2d', { willReadFrequently: true }); c2.fillStyle = '#fff'; c2.beginPath();
+      for (const p of (land.ny || []).filter(inReach)) for (const f of p) { for (let i = 0; i < f.length; i += 2) c2[i ? 'lineTo' : 'moveTo']((f[i] / 10 - F.gx + SR) / 10, (f[i + 1] / 10 - F.gz + SR) / 10); c2.closePath(); }
+      c2.fill('evenodd');
+      const mask = c2.getImageData(0, 0, N, N).data;
+      const dry = (x, z) => { const u = Math.floor((x - F.gx + SR) / 10), v = Math.floor((z - F.gz + SR) / 10); return u >= 0 && v >= 0 && u < N && v < N && mask[(v * N + u) * 4] > 127; };
       for (let i = 0; i < seg.length; i += 5) {
         const d = (seg[i] / 10 - F.gx) ** 2 + (seg[i + 1] / 10 - F.gz) ** 2;
-        if (d < SR * SR) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
+        if (d < SR * SR && dry((seg[i] + seg[i + 2] / 2) / 10, (seg[i + 1] + seg[i + 3] / 2) / 10)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
       }
       if (close.length) g.add(streets(new Float32Array(close), rect, look, true));
       if (pick.length) g.add(streets(new Float32Array(pick), rect, look, false));
