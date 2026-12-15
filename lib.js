@@ -736,6 +736,13 @@ window.K = (() => {
   }
   function lod2(walls, roof, m, uo, hk = 1, skin) {
     const [roofs, facs] = m; let n = 0;
+    // Distant CityGML tiers and raised LiDAR clusters use sections in decimetres.
+    // Use the same batches, profile attributes and wall UVs as near models.
+    if (m[2]) {
+      for (const [low, high, ...rings] of m[2]) {
+        if (extrude(walls, roof, rings.map(toPts), low * hk / 10, (high - low) * hk / 10, skin)) n++;
+      }
+    }
     const V2 = T.Vector2;
     for (const f of facs) {
       const p = []; for (let i = 0; i < f.length; i += 3) p.push([f[i] / 10, f[i + 2] / 10 * hk, f[i + 1] / 10]);
@@ -917,7 +924,8 @@ window.K = (() => {
       for(let i=roofStart;i<roof.p.length;i+=3)colors.push(tint.r,tint.g,tint.b);
       const lot={ x: cx, z: cz, h, y, ring: out, st, lod: !!m };
       lots.push(lot);
-      if (skin.faces) trim.push({ lot, skin, roofs: measured ? m[0] : null, rings, dist, rand });
+      // Avoid placing procedural equipment on top of scanned roof structures.
+      if (skin.faces) trim.push({ lot, skin, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
     });
     const g = new T.Group(), materials = new Map();
     g.name='Neighbourhood';
