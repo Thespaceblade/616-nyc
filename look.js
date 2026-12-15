@@ -31,7 +31,7 @@ window.LOOK = (() => {
       soft: .14, blob: .5, ao: 1, bloom: [.25, 2.2], glow: 0, env: .9, grade: { sat: .94, con: 1.05, gain: [1, 1, 1.01], lift: [0, .002, .006] }, vig: .22 },
     midday: { sky: { top: '#4f7fb5', mid: '#cdd8e1', bot: '#9aa4ab', sun: [.5, .55, .35], sunCol: '#fff1d6', fog: '#c3ccd3', near: 500, far: 3600 },
       li: { sky: '#d9e4ef', ground: '#4b4439', hemi: 1.15, sunCol: '#fff0d8', sun: 2.7, dir: [.5, .7, .35] }, lit: .1, exp: 1,
-      soft: .035, blob: .3, ao: .85, bloom: [.28, 2.8], glow: .22, env: 1, grade: { sat: 1.05, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
+      soft: .035, blob: .3, ao: .85, bloom: [.2, 3.2], glow: .08, env: 1, grade: { sat: 1.05, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
     golden: { sky: { top: '#3d5f8a', mid: '#f3c48d', bot: '#7a6a5e', sun: [-.8, .12, .4], sunCol: '#ffcf8a', fog: '#d8b48e', near: 350, far: 2600 },
       li: { sky: '#f6d3a8', ground: '#4a3f33', hemi: .95, sunCol: '#ffc37d', sun: 2.6, dir: [-.8, .35, .45] }, lit: .4, exp: 1,
       soft: .05, blob: .32, ao: .85, bloom: [.42, 2.3], glow: .55, env: 1, grade: { sat: 1.05, con: 1.03, gain: [1.02, 1, .98], lift: [.006, .002, .012] }, vig: .24 },
@@ -52,7 +52,7 @@ window.LOOK = (() => {
       soft: .1, blob: .42, ao: .95, bloom: [.4, 2], glow: .7, env: .8, grade: { sat: .86, con: 1.04, gain: [1.03, 1, .96], lift: [.01, .006, 0] }, vig: .3 },
     void: { sky: { top: '#3d4442', mid: '#8e938c', bot: '#454845', fog: '#7d8279', near: 250, far: 2000 },
       li: { sky: '#b5bab0', ground: '#2c2c2a', hemi: 1.1, sunCol: '#e9ecdf', sun: 1, dir: [.3, .8, .3] }, lit: .1, exp: .95,
-      soft: .2, blob: .55, ao: 1.1, bloom: [.2, 2.4], glow: 0, env: .6, grade: { sat: .5, con: 1.12, gain: [.98, 1, 1], lift: [0, 0, 0] }, vig: .46 },
+      soft: .2, blob: .55, ao: 1.1, bloom: [.2, 2.4], glow: 0, env: .6, grade: { sat: .88, con: 1.06, gain: [.99, 1, 1], lift: [0, 0, 0] }, vig: .32 },
     incursion: { sky: { top: '#04070f', mid: '#16263e', bot: '#0a1018', stars: 1, sun: [.3, .4, -.6], sunCol: '#1a2a44', fog: '#101c2c', near: 300, far: 2800 },
       li: { sky: '#3d5c8a', ground: '#10141a', hemi: .45, sunCol: '#a8c4ff', sun: .6, dir: [.3, .6, -.5] }, lit: 1.5, exp: 1.15,
       soft: .06, blob: .5, ao: .9, bloom: [.9, .85], glow: 0, env: 1, grade: { sat: .96, con: 1.07, gain: [.95, 1, 1.07], lift: [0, .006, .02] }, vig: .38 },
@@ -73,16 +73,21 @@ window.LOOK = (() => {
   // Each event's film time of day and weather (research dossiers). A scene may override with S.lookAs = '<preset>'
   // before it calls base(), or by passing base() a preset it defined itself.
   const SCENES = {
-    today: 'map', sanctumToday: 'dusk',
-    rebirth: 'midday', expo43: 'night', expo: 'night', harlem: 'night', times: 'overcast',
-    battle: 'midday', heist: 'midday', centralpark: 'midday', damage: 'smoke', ultron: 'night',
-    sanctum: 'morning', ferry: 'morning', coney: 'night', queens: 'midday', thor: 'overcast', village: 'morning',
-    grc: 'night', reveal: 'golden', bridge: 'midday', liberty: 'night', rockefeller: 'snow',
-    gargantos: 'midday', josie: 'wetNight', kitchen: 'wetNight', void: 'void', incursion: 'incursionOwn',
+    today: 'map',
+    // Both builders already rain on a night street (josie.md: "wet-looking dark street outside"); time of day unchanged.
+    kitchen: 'wetNight', josie: 'wetNight',
+    // Shades, tone-maps and hazes itself: drawn as for the screen, then bloom.
+    incursion: 'incursionOwn',
   };
   // Called by scenes.js base(): the preset for this scene, in base()'s own shape.
+  // Order: S.lookAs, then a preset the scene defined itself, then this file's default for the scene,
+  // then the name the scene passed to base(). The table never changes a scene's time of day.
   function pick(S, pre, own) {
-    if (own && own[pre] && !(pre in LEGACY)) { S.lookName = S.lookAs || SCENES[S.key] || 'midday'; return own[pre]; }
+    if (own && own[pre] && !(pre in LEGACY)) {
+      const p = own[pre];
+      S.lookName = S.lookAs || (p.look in P ? p.look : p.li && p.li.sun < 1 ? 'night' : 'midday');
+      return p;
+    }
     const name = S.lookAs || SCENES[S.key] || LEGACY[pre] || 'midday';
     S.lookName = name;
     return P[name].sky ? P[name] : P[LEGACY[pre] || 'midday'];
@@ -157,6 +162,21 @@ window.LOOK = (() => {
   // Materials marked toneMapped: false (signs, glows, neon) were authored as the colour on screen. In the
   // linear scene target they are run through the tone curve backwards, so the last pass lands them where they were.
   function patchDisplayChunk() {
+    // Fog was authored as a blend on the finished picture. Blending in linear light instead lets a bright haze
+    // swamp dark buildings, so the blend is done on a screen-like curve and taken back to linear light.
+    T.ShaderChunk.fog_pars_fragment += `
+      #if defined( USE_FOG ) && !defined( TONE_MAPPING )
+      vec3 nycFogD( vec3 c ) { c = max( c, 0. ) / .6;
+        return pow( clamp( ( c * ( c + .0245786 ) - .000090537 ) / ( c * ( .983729 * c + .432951 ) + .238081 ), 0., 1. ), vec3( 1. / 2.2 ) ); }
+      vec3 nycFogL( vec3 d ) { vec3 y = min( pow( d, vec3( 2.2 ) ), vec3( .985 ) );
+        vec3 a = 1. - .983729 * y, b = .0245786 - .432951 * y, k = - ( .000090537 + .238081 * y );
+        return ( - b + sqrt( max( b * b - 4. * a * k, 0. ) ) ) / ( 2. * a ) * .6; }
+      #endif`;
+    T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `#ifdef TONE_MAPPING
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+    #else
+      if ( fogFactor > 0. ) gl_FragColor.rgb = nycFogL( mix( nycFogD( gl_FragColor.rgb ), nycFogD( fogColor ), fogFactor ) );
+    #endif`);
     T.ShaderChunk.tonemapping_pars_fragment += `
       #ifdef NYC_DISPLAY
       // Scale the colour by what its brightest channel needs, so the hue stays put.
