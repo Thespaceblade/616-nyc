@@ -560,7 +560,8 @@
     }
 
     // ---------- the two Earths
-    // Fixed in the sky as the still has them: they ride with the lens, so they hold their place as it pushes in.
+    // Bodies in the sky, not in the frame: each has a fixed direction in the world, as the moon would, far beyond
+    // everything else. Push in, drift or look around and the city moves against them; turn away and they are gone.
     const far = 21500, card = new T.PlaneGeometry(2, 2), planets = PLANETS.map(o => {
       const dir = B.f.clone().addScaledVector(B.r, (o.px[0] - SHOT.w / 2) / SHOT.f).addScaledVector(B.u, (SHOT.h / 2 - o.px[1]) / SHOT.f).normalize();
       const m = new T.Mesh(card, new T.ShaderMaterial({
@@ -582,7 +583,7 @@
     S.camPlanned = true; S.swing = 1e-6;   // no auto-rotate and no swing: the lens only pushes in
     S.maxPolar = Math.PI * .4995;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const seen = new WeakMap(), vp = new T.Vector4(), fwd = new T.Vector3();
+    const seen = new WeakMap(), vp = new T.Vector4(), fwd = new T.Vector3(), side = new T.Vector3();
     const adopt = v => {
       // The shot looks almost level, flatter than the viewer's usual limit.
       const s = { on: false, t0: 0 }; seen.set(v, s);
@@ -599,7 +600,11 @@
           if (!s.on) { s.on = true; s.t0 = S.t; }
           const u = still ? 0 : S.t - s.t0, push = 1150 * (1 - Math.exp(-u / 110));
           fwd.copy(v.home.t).sub(v.home.p).normalize();
-          cam.position.copy(v.home.p).addScaledVector(fwd, push); v.controls.target.copy(v.home.t); cam.lookAt(v.home.t);
+          // a gentle drift across the axis as it goes: the city slides against the two worlds, which stay where they are in the sky
+          side.set(-fwd.z, 0, fwd.x).normalize();
+          cam.position.copy(v.home.p).addScaledVector(fwd, push).addScaledVector(side, 110 * Math.sin(u * .04));
+          cam.position.y += 26 * (1 - Math.cos(u * .027));
+          v.controls.target.copy(v.home.t); cam.lookAt(v.home.t);
         } else s.on = false;
         const f = 2 * Math.atan(tanV(cam.aspect)) * 180 / Math.PI;
         if (Math.abs(cam.fov - f) > 1e-4) { cam.fov = f; cam.updateProjectionMatrix(); }
