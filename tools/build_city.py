@@ -4,7 +4,7 @@ Inputs (downloaded into a work folder given as argv[1]):
   p0.json .. p21.json  Building Footprints (5zhs-2jue): simplified geometry, height_roof (ft), construction_year
   boro.json            Borough Boundaries, water areas excluded (gthc-hcne)
   parks.json           Parks Properties (enfh-gkve)
-  roads.json, hydro.json, zones.json  optional overview layers (see overview.py)
+  roads.json, hydro.json, zones.json, open.json  optional overview layers (see overview.py)
 Outputs into 616-nyc/data/:
   city.bin    every building citywide as an oriented box (overview model)
   land.json   borough land and parks for the overview
@@ -127,8 +127,7 @@ for p in parks:
 parkU = shapely.union_all(parkG)
 json.dump({'ny': poly_json(nyLand, 6), 'parks': poly_json(parkU.intersection(nyLand), 5)},
           open(os.path.join(OUT, 'land.json'), 'w'), separators=(',', ':'))
-if all((Path(W) / name).exists() for name in ('roads.json','hydro.json','zones.json')):
-    enrich(Path(W))
+enrich(Path(W))
 print('land written')
 
 # ---------- scenes

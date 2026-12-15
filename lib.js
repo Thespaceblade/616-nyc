@@ -1010,7 +1010,7 @@ window.K = (() => {
         rect(r()*1024,r()*1024,8+r()*124,4+r()*52,r()<.5?'#3a000020':'#ff00002a');
       for (let i=0; i<64; i++) {
         const x=8+i%8*128+r()*42, y=32+(i>>3)*128+r()*43;
-        if (r()<.42) continue;
+        if (r()<.66) continue;
         const count=1+Math.floor(r()*3), w=24*count;
         rect(x+12,y-12,w+7,38,'#100000aa');
         rect(x-3,y-4,w+6,38,'#000900');
@@ -1058,8 +1058,12 @@ window.K = (() => {
       shader.vertexShader = 'varying vec2 estuaryUV;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', `#include <begin_vertex>
         estuaryUV = position.xy/4096.;`);
+      // A second, rotated sample nine times larger hides the 4 km repeat
+      // from whole-city altitude, where mipmaps have averaged the first.
       shader.fragmentShader = 'varying vec2 estuaryUV; uniform sampler2D estuary;\n' + shader.fragmentShader.replace(
-        '#include <map_fragment>', `diffuseColor.rgb *= texture2D(estuary,estuaryUV).rgb;`);
+        '#include <map_fragment>', `
+        vec2 reach = mat2(.8,.6,-.6,.8)*estuaryUV*.113 + .37;
+        diffuseColor.rgb *= mix(texture2D(estuary,estuaryUV).rgb,texture2D(estuary,reach).rgb,.62);`);
     };
   }
 
@@ -1177,8 +1181,12 @@ window.K = (() => {
     river.name = 'Harbour';
     estuary(river.material);
     if (o.overview) {
-      Object.assign(river.material, {roughness:.42, envMapIntensity:.28, clearcoat:.05});
+      Object.assign(river.material, {roughness:.68, envMapIntensity:.3, clearcoat:0, specularIntensity:.5, depthWrite:false});
       river.material.normalScale.set(.43,.36);
+      // The sea is the lowest surface and hundreds of km wide. Interpolated
+      // depth across it is too coarse to sort against land 3 m above from
+      // a low camera, so draw it first and let everything else cover it.
+      river.renderOrder = -900;
     } else edgeMist(river.material,D);
     const shore = new Batch(), edge = [];
     const add = (list, mat, y, coast = false) => {
@@ -1220,6 +1228,7 @@ window.K = (() => {
     }
     const trees = canopyMap();
     add(D.parks, std(green,.96,0,{map:trees}), o.py ?? .08);
+    add(D.cemetery, std('#69775a',.97,0,{map:trees}), .12);
     add(D.wood, std('#455d40',.98,0,{map:trees}), .16);
     add(D.meadow, std('#657553',.96,0,{map:grassSurface()}), .18);
     add(D.beaches, std('#a49a83',.98,0,{map:t}), .22);

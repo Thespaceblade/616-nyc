@@ -5,6 +5,7 @@ Run with the directory containing these NYC Open Data resource exports
   roads.json  inkn-q76z  $select=the_geom,rw_type,streetwidth
   hydro.json  pjs3-c3z5  $select=the_geom,name,feat_code
   zones.json  4j29-i5ry
+  open.json   b7j8-z8a7  (optional: cemeteries; alone, it only refreshes that layer)
 Requires shapely 2 and numpy. Coordinate origin matches build_city.py.
 """
 
@@ -86,21 +87,39 @@ def streets(rows, coast):
     return "".join(result)
 
 
+def mask(polys):
+    def ring(points):
+        return np.reshape(points, (-1, 2)) / 10
+
+    return sh.union_all(
+        [sh.Polygon(ring(p[0]), [ring(h) for h in p[1:]]).buffer(0) for p in polys]
+    )
+
+
+def cemeteries(folder, data, coast):
+    # Planimetric open space outside the parks layer. 2500 = cemetery.
+    rows = json.loads((folder / "open.json").read_bytes())
+    data["cemetery"] = polygons(
+        [local(r["the_geom"]).buffer(0) for r in rows if r["feature_co"] == "2500"],
+        coast,
+        5,
+        3000,
+    )
+
+
 def enrich(folder):
     def load(name):
         return json.loads((folder / (name + ".json")).read_bytes())
 
-    def mask(polys):
-        def ring(points):
-            return np.reshape(points, (-1, 2)) / 10
-
-        return sh.union_all(
-            [sh.Polygon(ring(p[0]), [ring(h) for h in p[1:]]).buffer(0) for p in polys]
-        )
-
     data = json.loads(OUT.read_bytes())
     data.pop("nj", None)
     coast = mask(data["ny"])
+    if (folder / "open.json").exists():
+        cemeteries(folder, data, coast)
+    if not all((folder / (n + ".json")).exists() for n in ("roads", "hydro", "zones")):
+        OUT.write_text(json.dumps(data, separators=(",", ":")))
+        print({k: len(v) for k, v in data.items()})
+        return
     parks = mask(data["parks"]).intersection(coast)
     hydro = load("hydro")
     for name, types in [("lakes", ("2600", "2610")), ("beaches", ("2650",))]:

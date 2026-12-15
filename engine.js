@@ -268,7 +268,7 @@
         else if (pick.x<white+.19) roof = vec3(.042,.045,.049);
         else if (pick.x>.936) roof = vec3(.16,.106,.081);
         else if (pick.x>.918) roof = vec3(.093,.148,.109);
-        vec3 facade = mix(vColor.rgb*1.48,vec3(.92,.98,1.03),glazing);
+        vec3 facade = mix(vColor.rgb*1.48,vec3(1.2,1.28,1.36),glazing);
         vColor.rgb = mix(roof*(.73+.44*pick.z),facade*(.59+.41*position.y),wall);
       `);
       shader.fragmentShader = 'varying vec2 surface; varying vec4 roofEdge; uniform sampler2D curtain, membrane;\n' + shader.fragmentShader
