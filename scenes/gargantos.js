@@ -493,7 +493,7 @@
     const burstN = 600, burstG = new T.BufferGeometry(), burstP = new Float32Array(burstN * 3), burstV = [];
     for (let i = 0; i < burstN; i++) burstV.push(V(Math.random() - .5, Math.random() * .8, Math.random() - .5).normalize().multiplyScalar(2 + Math.random() * 7));
     burstG.setAttribute('position', new T.BufferAttribute(burstP, 3));
-    const burst = new T.Points(burstG, new T.PointsMaterial({ color: '#c7d24a', size: .22, transparent: true, opacity: .9, depthWrite: false })); burst.frustumCulled = false; root.add(burst);
+    const burst = new T.Points(burstG, new T.PointsMaterial({ color: '#c7d24a', size: .3, map: K.dotTex, transparent: true, opacity: .9, depthWrite: false })); burst.frustumCulled = false; root.add(burst);
     const dustN = 900, dustG = new T.BufferGeometry(), dustP = new Float32Array(dustN * 3);
     for (let i = 0; i < dustN; i++) { const a = Math.random() * tau, r = 3 + Math.random() * 12; dustP.set([16 + Math.cos(a) * r, Math.random() * 4, .5 + Math.sin(a) * r * .45], i * 3); }
     dustG.setAttribute('position', new T.BufferAttribute(dustP, 3));
@@ -674,12 +674,12 @@
       garg: [[-1.5, 2.0, 1.2], [13.5, 10, .3], 50],
       wong: [[-28.5, 2.4, 4.8], [-15, 1.7, -1.6], 44],
       chains: [[-33, 14, 6.4], [6, 7, .3], 44],
-      sever: [[3, 2.4, 6.6], [16, 6, 3], 50],
+      sever: [[-7, 2.0, 6.2], [12, 4.5, 2.5], 50],
       lamp: [[-18.5, 4.6, 6.2], [-4, 6, -1.5], 46],
       impale: [[1, 10.6, 5.2], [11.6, 9.8, .6], 40],
       impale2: [[6.2, 10.4, 4.2], [11.6, 9.6, .6], 36],
       fall: [[-15, 5.5, -5.6], [12, 4, .5], 48],
-      aerial: [[-26, 54, 24], [8, 0, .5], 42],
+      aerial: [[-6, 64, 9], [8, 0, .5], 42],
       terrace2: [[-8.6, 9.9, 1.4], [-9.4, 8.6, 14], 50],
     };
     const PATH = [[0, 'open'], [2.4, 'open'], [3.4, 'terrace'], [4.4, 'leap'], [6.2, 'reveal'], [8.4, 'bus'], [11.4, 'bus'], [13, 'garg'], [15.2, 'wong'], [17.5, 'chains'], [21.8, 'chains'], [23, 'sever'], [25.5, 'sever'], [27.4, 'lamp'], [29.4, 'lamp'], [30.4, 'impale'], [32, 'impale2'], [34.2, 'fall'], [38, 'aerial'], [41.5, 'aerial'], [44.5, 'terrace2'], [46.4, 'terrace2'], [LOOP, 'open']];
