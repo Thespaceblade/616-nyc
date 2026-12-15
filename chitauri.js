@@ -489,7 +489,7 @@ window.CHI = (function () {
       [-470, -330, 210], [-150, -470, 250], [300, -460, 250], [700, -320, 230], [950, -120, 200]].map(([e, u, y]) => P3(c42, e, u, y));
     // timed so that both pass the viaduct while the camera circles the Avengers (beats in scenes.js)
     const hp = [hero0[0], 30, hero0[1]];
-    const levs = [leviathan(S, clearPath(park, true, top, RAD, cl), { speed: 19, seed: 1, at: heist ? [[met[0], 200, met[1]], 6] : [hp, 24] }), leviathan(S, clearPath(st42, true, top, RAD, cl), { speed: 17, seed: 2, at: [[c42[0], 37, c42[1]], 33] })];
+    const levs = [leviathan(S, clearPath(park, true, top, RAD, cl), { speed: 19, seed: 1, at: heist ? [[met[0], 140, met[1]], 2.5] : [hp, 24] }), leviathan(S, clearPath(st42, true, top, RAD, cl), { speed: 17, seed: 2, at: [[c42[0], 37, c42[1]], 33] })];
     if (!heist) {   // 3. Nose-down out of the portal, swinging away north-east over Turtle Bay
       const dive = [[60, 40, pc[1] + 40], [60, 45, pc[1] - 80], [80, 90, 420], [150, 200, 340], [260, 420, 290], [300, 760, 280], [120, 1150, 320], [-300, 1700, 420], [-800, 2500, 600]].map(([e, u, y]) => P3(met, e, u, y));
       levs.push(leviathan(S, clearPath(dive, false, top, RAD, cl), { speed: 20, loop: false, phase: .07, seed: 3, amp: .7, drops: 0 }));
