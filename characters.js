@@ -133,7 +133,7 @@ window.CH = (() => {
       [.008,.018,.104],[.033,.062,.11],[.061,.105,.112]];
     for(const [m,k,offset] of rim?[[rim,1,.009],[glass,.74,.017]]:[[glass,1,.014]]){
       const rows=outline.map(([y,a,b])=>[y*k*scale+.008,
-        .058+(a-.058)*k*scale,.058+(b-.058)*k*scale]);
+        Math.max(.006,.058+(a-.058)*k*scale),.058+(b-.058)*k*scale]);
       shellPanel(head,m,rows,(x,y)=>.136*Math.sqrt(Math.max(.06,1-(x/.133)**2-(y/.16)**2))+offset,.013,s);
     }
   }
@@ -283,14 +283,19 @@ window.CH = (() => {
     }
     // Follow the red centre panel exactly, stopping at its blue/black insets.
     const rows=[[.103,.161,.38],[.166,.159,.414],[.233,.178,.398],[.296,.197,.38],
-      [.361,.216,.591],[.42,.235,.81],[.482,.237,1.066],[.534,.237,1.29]];
-    const at=([y,width,a],u)=>[width*Math.sin(a*u),y,width*.70*Math.cos(a*u)+.002];
-    for(const u of [-.68,0,.68])tube(trunk,seam,r,rows.map(row=>at(row,u)));
-    for(const row of rows){
-      const n=row[0]>.36?6:4;
-      tube(trunk,seam,r,Array.from({length:n+1},(_,i)=>{
-        const p=at(row,2*i/n-1);if(i%2)p[1]-=.009;return p;
-      }));
+      [.361,.216,.591],[.42,.235,.81],[.482,.237,1.066],[.534,.237,1.29],
+      [.577,.181,1.32],[.608,.138,1.28]];
+    for(const side of sides){
+      const at=([y,width,a],u,bow=0)=>{
+        // Account for the steep taper above the collarbone.
+        const radius=width+(y>.537?1.4:0)*bow;
+        return [radius*Math.sin(a*u),y-bow,side*(radius*.70*Math.cos(a*u)+.002)];
+      };
+      for(const u of [-.68,0,.68])tube(trunk,seam,r,rows.map(row=>at(row,u)));
+      for(const row of rows){
+        const n=row[0]>.36?6:4;
+        tube(trunk,seam,r,Array.from({length:n+1},(_,i)=>at(row,2*i/n-1,i%2?.008:0)));
+      }
     }
   }
   function spiderLimbs(trunk){
@@ -538,7 +543,10 @@ window.CH = (() => {
     const wide=mk50?.226:monster?.302:king?.264:woman?.215:.236;
     const profile=[[.108,-.08],[king?.212:.169,.01],[king?.242:.153,.15],[wide,.43],[wide,.537],[.134,.61],[.07,.634]]
       .map(([r,y])=>new T.Vector2(r,y));
-    const torso=mesh(trunk,new T.LatheGeometry(profile,24),suit);torso.scale.z=king?.85:iron?.78:.70;
+    // The torso and mask have their own raised radial pattern. Reserve the
+    // tiled relief for small panels so the two web patterns never overlap.
+    const fabric=spidey&&!homemade?finish(scarlet,ironSpider?'nano':'knit'):suit;
+    const torso=mesh(trunk,new T.LatheGeometry(profile,24),fabric);torso.scale.z=king?.85:iron?.78:.70;
     trunk.scale.y=1.012;
     ball(trunk,legs,0,.006,0,.177,.118,.126);
     if(!monster&&!voided&&!spidey&&!iron&&!coatSuit&&!is('civilian','kingpin')){
@@ -636,7 +644,7 @@ window.CH = (() => {
         section(fore,shell,e,w,.41,.94,.091,.068);
       }
       ball(fore,sleeve,...e,.068*bulky,.071*bulky,.067*bulky);
-      limb(fore,homemade?spiderBase:cap||iron||spidey?boot:is('thor')?gun:is('hawkeye')?skin:suit,e,w,'forearm',bulky);
+      limb(fore,sam?navy:homemade?spiderBase:cap||iron||spidey?boot:is('thor')?gun:is('hawkeye')?skin:suit,e,w,'forearm',bulky);
       if(iron){
         section(upper,gold,a,e,.31,mk50?.48:.77,.108,.099);
         section(fore,gold,e,w,.14,.42,.09,.094);
@@ -684,7 +692,7 @@ window.CH = (() => {
       if(sam){
         section(upper,navy,a,e,.26,.69,.105,.098);
         section(upper,red,a,e,.64,.74,.102);
-        section(fore,navy,e,w,.11,.82,.082,.061);
+        section(fore,suit,e,w,.82,.96,.067,.059);
       }
       if(is('blackwidow','daredevil','bullseye')){
         box(trunk,onyx,s*.173,.073,.013,.055,.096,.106);
@@ -727,7 +735,7 @@ window.CH = (() => {
     if(sam&&fly){head.rotation.x=-1.56;head.position.z=-.064;}
     head.scale.set(monster?.61:king?.665:.765,monster?.65:.731,monster?.652:.76);
     const mask=cap||iron||spidey||is('daredevil','bullseye');
-    if(mask||voided)ball(head,spidey&&!homemade?finish(scarlet,ironSpider?'nano':'knit'):mask?suit:skin,0,0,0,.127,.159,.136);
+    if(mask||voided)ball(head,mask?fabric:skin,0,0,0,.127,.159,.136);
     else ball(head,skin,0,.021,-.03,.123,.139,.13);
     if(!spidey&&!iron&&!voided&&!is('bullseye'))face(head,skin,monster,brute,mask);
     if(brute)for(const s of sides)bone(head,skin,[s*.097,0,0],[s*.181,.091,-.083],.055,.001);
@@ -739,7 +747,7 @@ window.CH = (() => {
     const hair=woman||lokian||coatSuit||is('strange','docock','hulk','hawkeye','hawkeye-2021','civilian','sentry','thor');
     if(hair){
       const color=voided?skin:is('blackwidow')?'#863824':is('sentry','thor','thor-street')?'#d0a560':outfit==='mj'?'#301c19':outfit==='casual'?'#af8049':is('civilian','hawkeye','hawkeye-2021')?brown:'#211e22';
-      ball(head,color,0,.084,-.022,.137,.097,.142);
+      ball(head,color,0,.079,-.022,.137,.097,.142);
       for(const s of sides)ball(head,is('strange')?steel:color,s*.104,.021,-.041,.035,.097,.092);
       const thorHair=is('thor','thor-street');
       if(thorHair){
@@ -838,6 +846,8 @@ window.CH = (() => {
     if(iron){
       helmet(head,shell,mk50);
       ball(trunk,gun,0,.579,0,.162,.061,.14);
+      // Expo treats outlying groups directly under the torso as hand markers.
+      const shoulders=!mk50&&!ferrySuit?group(trunk,0,.592,-.046):null;
       for(const s of sides){
         const count=mk50?5:3;
         for(let i=0;i<count;i++){
@@ -850,9 +860,9 @@ window.CH = (() => {
         if(!mk50){
           const flap=plate(trunk,shell,[[0,0],[s*.129,.031],[s*.145,.248],[s*.024,.177]],.023);
           flap.position.set(s*.045,.359,-.164);flap.rotation.x=fly?-1:weld||hover?-.69:-.31;
-          if(!ferrySuit){
+          if(shoulders){
             // Closed shoulder cowling in the bulkier Mark VII silhouette.
-            const pod=group(trunk,s*.207,.592,-.046);
+            const pod=group(shoulders,s*.207,0,0);
             pod.rotation.set(-.18,0,-s*.21);
             box(pod,gun,0,0,0,.147,.075,.208);
             shellPanel(pod,shell,[[-.029,-.082,.082],[.034,-.079,.079],[.061,-.058,.058]],
@@ -968,22 +978,21 @@ window.CH = (() => {
         for(let i=-3;i<=3;i++)box(head,steel,i*.024,-.074,.154-i*i*.0017,.01,.081,.012);
         for(const s of sides)bone(head,steel,[s*.086,-.071,.123],[s*.119,.048,.029],.012);
       }
-      if(is('thor','thor-street')){
-        const street=is('thor-street'),hammer=street?group(trunk,.253,-.15,.122):group(hands[0],-.04,0,.047);
-        if(throwing&&!street)thrown=hammer;
-        hammer.rotation.z=street?-.27:.29;
+      if(is('thor')){
+        const hammer=group(hands[0],-.04,0,.047);
+        if(throwing)thrown=hammer;
+        hammer.rotation.z=.29;
         bone(hammer,hide,[0,-.132,0],[0,.326,0],.024);
         for(let i=0;i<9;i++)section(hammer,steel,[0,-.12,0],[0,.29,0],i/10,i/10+.022,.025);
         plate(hammer,steel,[[-.154,.279],[-.129,.254],[.129,.254],[.154,.279],[.154,.401],[.129,.426],[-.129,.426],[-.154,.401]],.155).position.z=-.078;
         for(const s of sides)box(hammer,gun,s*.12,.34,0,.012,.17,.164);
-        if(street){
-          const umbrella=group(hands[0],0,0,0);
-          umbrella.scale.y=.94;
-          tube(umbrella,hide,.015,[[0,0,0],[0,.12,0],[-.054,.164,0],[-.095,.107,0]]);
-          bone(umbrella,black,[0,0,0],[-.06,-.84,0],.011);
-          bone(umbrella,'#262936',[0,-.079,0],[-.057,-.766,0],.082,.014);
-          section(umbrella,onyx,[0,-.079,0],[-.057,-.766,0],.27,.32,.068);
-        }
+      }else if(is('thor-street')){
+        const umbrella=group(hands[0],0,0,0);
+        umbrella.scale.y=.94;
+        tube(umbrella,hide,.015,[[0,0,0],[0,.12,0],[-.054,.164,0],[-.095,.107,0]]);
+        bone(umbrella,black,[0,0,0],[-.06,-.84,0],.011);
+        bone(umbrella,'#262936',[0,-.079,0],[-.057,-.766,0],.082,.014);
+        section(umbrella,onyx,[0,-.079,0],[-.057,-.766,0],.27,.32,.068);
       }
       if(is('strange','wong')){
         const mystic=is('strange');
