@@ -509,11 +509,12 @@
       crane2: [C3(-212, 42, 61), C3(-100, 58, 58), 54],
       team: [C3(-116, 5.5, 67.5), C3(-96, 1.2, 60), 42],
       team2: [C3(-104.5, 2.4, 64.5), C3(-95.5, 1.2, 58.8), 42],
+      rise: [C3(-112, 58, 62), C3(-90, 72, 60), 46],          // straight up the 45th St canyon, clear of the walls
       mid: [C3(-330, 330, 250), C3(-10, 220, 0), 38],
       close: closeAt(-.7, 8.5, .9, 34),
       close2: closeAt(-.25, 5.2, .35, 34)
     };
-    const PATH = [[0, 'wide'], [1.5, 'wide'], [3.2, 'crane'], [5.6, 'crane2'], [7, 'team'], [11.5, 'team2'], [14, 'mid'], [17, 'close'], [24, 'close2'], [27.5, 'mid'], [31, 'wide2'], [LOOP, 'wide']];
+    const PATH = [[0, 'wide'], [1.5, 'wide'], [3.2, 'crane'], [5.6, 'crane2'], [7, 'team'], [11.5, 'team2'], [13, 'rise'], [15, 'mid'], [17, 'close'], [24, 'close2'], [27.5, 'mid'], [31, 'wide2'], [LOOP, 'wide']];
     const pA = new T.Vector3(), pB = new T.Vector3(), qA = new T.Vector3(), qB = new T.Vector3(), oA = new T.Vector3(), oB = new T.Vector3();
     const tourAt = tl => {
       let i = 0; while (i < PATH.length - 2 && PATH[i + 1][0] <= tl) i++;
