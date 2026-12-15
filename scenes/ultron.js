@@ -13,10 +13,7 @@
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
   // A clear night over Midtown; a touch more moon than the stock preset so the tower's glass reads.
-  P.ultronNight = {
-    sky: { top: '#02040a', mid: '#152034', bot: '#0b0f17', stars: 1, sun: [-.35, .42, .55], sunCol: '#20304a', fog: '#141c2b', near: 420, far: 3200 },
-    li: { sky: '#4a5d8c', ground: '#16130f', hemi: .48, sunCol: '#a9bcff', sun: .62, dir: [-.35, .62, .55] }, lit: 1.8, exp: 1.12,
-  };
+  // Time of day and weather (the film): a clear night. Global light, fog and exposure come from the shared 'night' preset.
 
   const F = 218.17;          // structural floor of the party level (top of the tower's slab)
   const FL = F + .45;        // finished floor of the lounge (the seating pit drops back to F)
@@ -336,13 +333,15 @@
     return A.add(dir.multiplyScalar(l1 * ca)).add(perp.multiplyScalar(l1 * sa)).toArray();
   }
   const numberTex = new Map();
-  const glowJets = [], glowPalms = [];
+  const glowJets = [], glowPalms = [], glowEyes = [], glowChest = [];
   function robot(k, o) {
     const ult = !!o.ultron, sb = !!o.standby;
     const mat = new T.Matrix4().compose(v(o.p), new T.Quaternion().setFromEuler(new T.Euler(o.lean || 0, o.yaw || 0, o.roll || 0, 'YXZ')), v(1, 1, 1));
     k.push(mat);
     const sh0 = ult ? M.scorched : M.shell, R = rng(Math.round(o.p[0] * 31 + o.p[2] * 17));
     const W = q => v(q).applyMatrix4(mat).toArray();
+    // a loose cable: three segments sagging under gravity between two points, thin enough to read as wire
+    const cable = (m, a, b, r = .0045, sag = .04) => { let prev = a; for (let i = 1; i <= 3; i++) { const t = i / 3, q = mix(a, b, t); q[1] -= sag * Math.sin(t * pi); k.span(m, prev, q, r, r); prev = q; } };
     const sh = [[-.215, 1.47, -.01], [.215, 1.47, -.01]], hp = [[-.1, .96, 0], [.1, .96, 0]];
     const hands0 = o.hands || (sb ? [[-.27, .86, .04], [.27, .86, .04]] : [[-.3, .88, .1], [.3, .88, .1]]);
     const feet0 = o.feet || [[-.12, .07, 0], [.12, .07, .02]];
@@ -361,6 +360,12 @@
     for (const s of [-1, 1]) { if (torn && s < 0) continue; k.box(sh0, [s * .09, 1.41, .1], [.15, .13, .05], [-.18, s * .32, s * .06]); }
     if (torn) { k.oval(M.endo, [-.08, 1.39, .07], [.09, .1, .07]); for (let j = 0; j < 4; j++) k.rod(j % 2 ? M.steel : M.endo, [-.14 + j * .03, 1.47, .1], [-.12 + j * .025, 1.3, .1], .008); }
     k.box(M.joint, [0, 1.42, .132], [.13, .065, .012]);
+    // armour breakup: segmented abdominal plates, centre seam, collar ring, side panels and rivet heads
+    for (let i = 0; i < 3; i++) { k.box(sh0, [0, 1.125 + i * .048, .1 - i * .004], [.13 - i * .012, .036, .03], [-.08, 0, 0]); k.box(M.joint, [0, 1.103 + i * .048, .098], [.13 - i * .012, .006, .028]); }
+    if (!torn) k.box(M.shellDk, [0, 1.33, .136], [.004, .09, .004]);
+    k.oval(M.shellDk, [0, 1.515, -.01], [.105, .022, .085]);
+    for (const s of [-1, 1]) { if (torn && s < 0) continue; k.box(M.shellDk, [s * .19, 1.33, .02], [.02, .16, .1], [0, 0, s * .12]); for (let j = 0; j < 3; j++) k.oval(M.joint, [s * .135, 1.27 + j * .06, .112], [.006, .006, .004]); }
+    if (!ult) glowChest.push(W([0, 1.42, .15]));
     k.box(M.chestW, [0, 1.42, .139], [.09, .036, .01]);
     if (!ult) {
       k.box(M.legionRed, [0, 1.3, .128], [.24, .016, .012]);
@@ -371,6 +376,7 @@
     // neck and head: helmet, a separate faceplate with the brow and chin of an Iron Man mask, two lit slits
     k.rod(M.joint, [0, 1.53, 0], [0, 1.62, .01], .045);
     const hd = o.head || [0, 0, 0];
+    { const hm = new T.Matrix4().makeRotationFromEuler(new T.Euler(hd[0], hd[1], hd[2] || 0)).setPosition(0, 1.6, .01); for (const s of [-1, 1]) glowEyes.push([v(s * .034, .165, .108).applyMatrix4(hm).applyMatrix4(mat).toArray(), ult]); }
     k.push(new T.Matrix4().makeRotationFromEuler(new T.Euler(hd[0], hd[1], hd[2] || 0)).setPosition(0, 1.6, .01));
     k.oval(sh0, [0, .135, -.015], [.098, .12, .115]);
     if (ult) k.oval(M.endo, [-.02, .12, .01], [.08, .095, .09]);
@@ -379,42 +385,60 @@
     k.box(sh0, [0, .05, .07], [.09, .05, .05], [.35, 0, 0]);
     for (const s of [-1, 1]) { k.box(sh0, [s * .07, .12, .02], [.04, .1, .09]); k.drum(M.shellDk, [s * .1, .13, -.01], [.025, .012, .025], [0, 0, pi / 2]); }
     const eye = ult ? M.ultronEye : M.eyeW;
-    for (const s of [-1, 1]) k.box(eye, [s * .034, .165, .101], [.042, .013, .006], [0, s * .12, -s * .14]);
-    if (ult) k.box(M.ultronEye, [0, .085, .099], [.05, .008, .006]);
+    for (const s of [-1, 1]) { k.box(eye, [s * .034, .165, .101], [.042, .013, .006], [0, s * .12, -s * .14]); k.box(M.joint, [s * .034, .165, .099], [.05, .02, .004], [0, s * .12, -s * .14]); }
+    // sculpted mask: brow ridge, cheek plates, a mouth grille line, crest and the ear discs' inner rings
+    k.box(sh0, [0, .19, .097], [.11, .018, .02], [-.2, 0, 0]);
+    for (const s of [-1, 1]) { k.box(sh0, [s * .052, .1, .093], [.045, .06, .02], [.1, s * .35, 0]); k.box(M.shellDk, [s * .062, .132, .096], [.03, .004, .01], [0, s * .35, s * .5]); k.drum(M.joint, [s * .112, .13, -.01], [.016, .006, .016], [0, 0, pi / 2]); }
+    k.box(M.shellDk, [0, .075, .101], [.04, .004, .006]); k.box(M.shellDk, [0, .22, 0], [.012, .05, .2]);
+    if (ult) k.box(M.ultronEye, [0, .082, .1], [.034, .004, .005]);
     k.pop();
     // arms: pauldron, upper-arm shell, elbow, forearm gauntlet, hand with a palm repulsor
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, S0 = sh[i], H = hands[i], bare = ult && i === 0;
       const el = ik(S0, H, .29, .28, [s * .6, 1.0, -.5]);
-      k.oval(sh0, add3(S0, [s * .03, .04, -.005]), [.095, .06, .105], [0, 0, -s * .35]); k.oval(M.shellDk, add3(S0, [s * .035, -.01, 0]), [.07, .05, .08], [0, 0, -s * .35]);
+      k.oval(sh0, add3(S0, [s * .03, .045, -.005]), [.088, .042, .1], [0, 0, -s * .38]); k.oval(sh0, add3(S0, [s * .05, .005, -.003]), [.07, .035, .09], [0, 0, -s * .62]); k.oval(M.shellDk, add3(S0, [s * .02, -.015, 0]), [.06, .045, .07], [0, 0, -s * .35]);
       if (!bare) { k.seg(sh0, S0, el, .062); k.seg(M.shellDk, mix(S0, el, .35), mix(S0, el, .7), .066); }
       else { k.rod(M.endo, S0, el, .022); k.rod(M.steel, add3(S0, [0, -.03, .03]), add3(el, [0, 0, .03]), .01); }
       k.oval(M.joint, el, [.045, .045, .045]);
-      if (!bare) { k.seg(sh0, el, mix(el, H, .92), .055); k.seg(sh0, mix(el, H, .45), mix(el, H, .9), .062); }
+      if (!bare) { k.seg(sh0, el, mix(el, H, .92), .055); k.seg(sh0, mix(el, H, .45), mix(el, H, .9), .062); for (const t of [.4, .91]) k.seg(M.joint, mix(el, H, t), mix(el, H, t + .04), .064); for (const t of [.3, .72]) k.seg(M.joint, mix(S0, el, t), mix(S0, el, t + .04), .068); }
       else { k.rod(M.endo, el, H, .018); k.rod(M.steel, add3(el, [.02, 0, 0]), add3(H, [.02, 0, 0]), .008); }
       const fw = v(H).sub(v(el)).normalize();
-      k.box(bare ? M.endo : sh0, v(H).addScaledVector(fw, .04).toArray(), [.075, .09, .05], [0, 0, 0]);
+      const side = v(fw).cross(v(0, 0, 1)); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize();
+      const palm0 = v(H).addScaledVector(fw, .01).toArray(), palm1 = v(H).addScaledVector(fw, .085).toArray();
+      k.span(bare ? M.endo : sh0, palm0, palm1, .085, .045);
+      if (!bare) { k.oval(M.shellDk, v(H).addScaledVector(fw, -.012).toArray(), [.048, .022, .048]); k.span(M.shellDk, mix(el, H, .55), mix(el, H, .86), .05, .07); }
+      for (let j = 0; j < 4; j++) { const off = (j - 1.5) * .019, b0 = v(palm1).addScaledVector(side, off), b1 = b0.clone().addScaledVector(fw, .035), b2 = b1.clone().addScaledVector(fw, .025).add(v(0, 0, .012)); k.span(bare ? M.endo : M.shellDk, b0.toArray(), b1.toArray(), .016, .018); k.span(bare ? M.steel : sh0, b1.toArray(), b2.toArray(), .014, .016); }
+      { const t0 = v(H).addScaledVector(fw, .03).addScaledVector(side, -s * .04), t1 = t0.clone().addScaledVector(fw, .04).addScaledVector(side, -s * .01).add(v(0, 0, .02)); k.span(bare ? M.endo : sh0, t0.toArray(), t1.toArray(), .017, .019); }
       if (!ult && !sb) { k.oval(M.chestW, v(H).addScaledVector(fw, .07).toArray(), [.02, .02, .02]); if (o.fly || o.fire === i) glowPalms.push(W(v(H).addScaledVector(fw, .1).toArray())); }
-      if (bare) for (let j = 0; j < 4; j++) k.span(j ? M.wire : M.wireR, add3(S0, [0, -.03 * j, .03]), add3(el, [(R() - .5) * .1, -.14 - R() * .18, .03 + R() * .05]), .012);
+      if (bare) for (let j = 0; j < 4; j++) cable(j ? M.wire : M.wireR, add3(S0, [0, -.03 * j, .03]), add3(el, [(R() - .5) * .1, -.14 - R() * .18, .03 + R() * .05]), .005, .02);
       if (!ult && i) k.box(M.legionRed, mix(el, H, .7), [.02, .02, .02]);
     }
     // legs: thigh shell, knee cap, shin and calf, boot with a thruster sole
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, Hp = hp[i], Ft = feet[i];
       const kn = ik(Hp, Ft, .44, .44, add3(Hp, [s * .06, -.4, 1.2]));
-      k.seg(M.under, Hp, kn, .06); k.seg(sh0, mix(Hp, kn, .08), mix(Hp, kn, .92), .078);
+      k.seg(M.under, Hp, kn, .06); k.seg(sh0, mix(Hp, kn, .08), mix(Hp, kn, .92), .078); for (const t of [.3, .8]) k.seg(M.joint, mix(Hp, kn, t), mix(Hp, kn, t + .03), .08); k.seg(M.joint, mix(kn, Ft, .58), mix(kn, Ft, .61), .074); k.oval(M.joint, kn, [.05, .05, .05]);
       k.oval(sh0, v(kn).add(v(0, 0, .035)).toArray(), [.055, .06, .05]);
       k.seg(sh0, kn, Ft, .06); k.seg(sh0, mix(kn, Ft, .15), mix(kn, Ft, .55), .072);
       k.box(sh0, add3(Ft, [0, -.03, .05]), [.095, .075, .22]); k.box(M.joint, add3(Ft, [0, -.07, .03]), [.085, .015, .2]);
+      k.seg(M.shellDk, mix(Hp, kn, .45), mix(Hp, kn, .6), .081); k.span(sh0, add3(mix(kn, Ft, .12), [0, 0, .05]), add3(mix(kn, Ft, .72), [0, 0, .045]), .06, .025);
+      k.box(M.shellDk, add3(Ft, [0, -.01, .16]), [.09, .06, .04], [.25, 0, 0]); for (const t of [-1, 1]) k.drum(M.joint, add3(Ft, [t * .05, .06, 0]), [.025, .012, .025], [0, 0, pi / 2]);
+      k.oval(M.shellDk, add3(kn, [0, .02, .065]), [.04, .045, .02]);
       if (!ult) k.box(M.legionBlue, mix(Hp, kn, .5), [.014, .18, .014]);
       if (o.fly) glowJets.push(W(add3(Ft, [0, -.12, .03])));
     }
     if (ult) {
-      for (let j = 0; j < 16; j++) { const a = R() * tau, m = j % 3 === 0 ? M.wireR : j % 3 === 1 ? M.wireY : M.wire; k.span(m, [Math.cos(a) * .1, 1.22 + R() * .2, Math.sin(a) * .08 + .04], [Math.cos(a) * .17 + (R() - .5) * .1, .55 + R() * .5, Math.sin(a) * .13 + .06], .011); }
+      for (let j = 0; j < 12; j++) { const a = R() * tau, m = j % 4 === 0 ? M.wireR : j % 4 === 1 ? M.wireY : M.wire; cable(m, [Math.cos(a) * .08, 1.24 + R() * .18, Math.sin(a) * .06 + .06], [Math.cos(a) * .12 + (R() - .5) * .08, .85 + R() * .3, Math.sin(a) * .1 + .09], .005, .05); }
       for (let j = 0; j < 7; j++) k.box(M.endo, [(R() - .5) * .28, 1.22 + R() * .28, .12], [.05, .04, .025], [R(), R(), R()]);
+      // torn neck seal and chest cavity: bundled cable looms, hydraulic lines, actuator pistons, broken plate edges
+      for (let j = 0; j < 10; j++) { const a = R() * tau; cable(j % 3 ? M.wire : M.wireR, [Math.cos(a) * .04, 1.52, Math.sin(a) * .035], [Math.cos(a) * .07 + (R() - .5) * .06, 1.43 - R() * .1, Math.sin(a) * .05 + .06], .004, .015); }
+      for (let j = 0; j < 3; j++) k.rod(M.steel, [-.13 + j * .03, 1.45, .06], [-.11 + j * .025, 1.32, .08], .012);
+      k.rod(M.chrome || M.steel, [-.2, 1.44, .02], [-.27, 1.2, .07], .014);
+      for (let j = 0; j < 6; j++) k.box(M.scorched, [-.04 + (R() - .5) * .2, 1.3 + R() * .2, .125], [.04 + R() * .05, .006, .02], [R() - .5, R() - .5, R() * 3]);
+      for (let j = 0; j < 6; j++) cable(j % 3 ? M.wire : M.wireY, [-.18 + (R() - .5) * .05, 1.42 - R() * .1, .04], [-.22 + (R() - .5) * .1, 1.12 + R() * .15, .08 + R() * .04], .0045, .04);
       for (let j = 0; j < 9; j++) k.oval(M.oil, [(R() - .5) * .26, .35 + R() * 1.05, .1 + R() * .05], [.008, .022 + R() * .02, .008]);
       k.box(M.scorched, [.17, 1.08, .11], [.13, .08, .02], [.3, 0, .7]);
-      for (let j = 0; j < 12; j++) k.box(j % 2 ? M.legionRed : M.joint, [(R() - .5) * .34, .95 + R() * .55, .12 + R() * .02], [.03 + R() * .04, .01 + R() * .02, .006], [0, 0, R() * 3]);
+      for (let j = 0; j < 8; j++) k.box(j % 2 ? M.scorched : M.joint, [(R() - .5) * .3, .98 + R() * .5, .118 + R() * .01], [.02 + R() * .03, .006 + R() * .01, .004], [0, 0, R() * 3]);
     }
     if (o.number && !ult) {
       const key = o.number; if (!numberTex.has(key)) numberTex.set(key, std('#ffffff', .4, .4, { map: K.tex(K.cv(64, 32, g => { g.fillStyle = '#d9dde1'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#1b1e22'; g.font = '700 26px Roboto Condensed, Arial'; g.textAlign = 'center'; g.fillText(String(key).padStart(2, '0'), 32, 26); })) }));
@@ -560,7 +584,7 @@
   // ---------------------------------------------------------------- build
   SC.ultron.build = function (S, D) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, 'ultronNight', { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 140, at: [met[0], 210, met[1]] });
+    const B = base(S, D, 'night', { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 140, at: [met[0], 210, met[1]] });
     const ry = GRID + pi;
     const tower = L.tower(S, met[0], met[1], { ry, variant: 'avengers', logo: true, lit: B.lit + .6 });
     const gc = L.grandCentral(S, gct[0], gct[1]); gc.rotation.y = GRID;
@@ -580,6 +604,7 @@
     const gl = new T.PointLight('#8fd3ff', 1.6, 10, 1.8); gl.position.set(...gem); root.add(gl);
     quinjet(k, [17, 205.15, 0], 0);
     blooms(root, glowJets, '#ffe0b0', .55, .95); blooms(root, glowPalms, '#e2f4ff', .5, .95);
+    blooms(root, glowEyes.filter(e => !e[1]).map(e => e[0]), '#d8ecff', .09, .9); blooms(root, glowEyes.filter(e => e[1]).map(e => e[0]), '#ffffff', .12, 1); blooms(root, glowChest, '#e6f6ff', .16, .8);
     k.finish(true);
     team(S, root, k);
 

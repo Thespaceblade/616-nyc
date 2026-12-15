@@ -13,11 +13,7 @@
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-  // A bright, slightly hazy afternoon, sun from the south-west over the Hudson.
-  P.grcDay = {
-    sky: { top: '#3f78b8', mid: '#c9d7e3', bot: '#9ba6ad', sun: [-.45, .62, .5], sunCol: '#fff3dc', fog: '#bfcad3', near: 520, far: 3800 },
-    li: { sky: '#d6e2ee', ground: '#4a4439', hemi: 1.1, sunCol: '#fff1d8', sun: 2.8, dir: [-.45, .7, .5] }, lit: .1, exp: 1,
-  };
+  // Time of day and weather (the show, as recalled): a clear day. Global light, fog and exposure come from the shared 'day' preset.
 
   // ---------------------------------------------------------------- instanced workshop (as in ultron.js)
   function kit(g) {
@@ -439,7 +435,7 @@
   SC.grc.build = function (S, D) {
     const before = new Set(); S.scene.traverse(o => before.add(o));
     const H = [0, 0];
-    const B = base(S, D, 'grcDay', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
+    const B = base(S, D, 'day', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
     // The site's data puts the GRC where the Winter Garden stands at Brookfield Place; it faces west-north-west
     // across the road (North End Avenue's extension) to the waterfront plaza and the North Cove.
     const ryH = -1.805;
