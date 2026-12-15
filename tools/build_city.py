@@ -1,4 +1,8 @@
-"""Builds 616 NYC's city data from NYC Open Data.
+"""NOTE: scenes no longer read data/city.bin or data/s/*.json. The shared city in data/t/ is built by
+tools/city/build.py (see tools/city/). This script still writes data/land.json and the inputs
+build_rebirth.py uses.
+
+Builds 616 NYC's city data from NYC Open Data.
 
 Inputs (downloaded into a work folder given as argv[1]):
   p0.json .. p21.json  Building Footprints (5zhs-2jue): simplified geometry, height_roof (ft), construction_year
