@@ -179,28 +179,110 @@
     S.flys['ev:' + id] = { p: [p[0] - 900, 700, p[1] + 1100], t: [p[0], 0, p[1]], fov: 40 };
     fly(v, 'ev:' + id); v.labels.classList.remove('close'); if (S.pins) S.pins.visible = true;
   }
-  // Share the event facade's mipmaps. A single UV tile spans four bays and six floors.
+  // The overview has no live shadow pass. Project the boxes into a single
+  // 13 m/texel ground irradiance mask once, while their dimensions are hot.
+  // Only modulate ground albedo: these soft footprints can't resolve roofs.
+  function groundShade(sun) {
+    if (!renderer.capabilities?.isWebGL2 || renderer.capabilities.maxTextureSize < 4096) return null;
+    const n = 4096, m = 13, data = new Uint8Array(n*n);
+    const texture = new T.DataTexture(data, n, n, T.RedFormat);
+    texture.magFilter = T.LinearFilter;
+    texture.minFilter = T.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    const dx = -sun.x / sun.y, dz = -sun.z / sun.y;
+    return {
+      add(x, z, w, d, h, c, s) {
+        if (h < 4 || w*d < 30) return;
+        // Tests in box coordinates. Expand only the far end of the
+        // swept footprint, retaining some skylight under small buildings.
+        const a = w*.5, b = d*.5, reach = Math.min(360,h);
+        const u = dx*reach, v = dz*reach;
+        const rx = Math.abs(c)*a + Math.abs(s)*b, rz = Math.abs(s)*a + Math.abs(c)*b;
+        const i0 = Math.max(0, Math.floor((x-rx+Math.min(0,u))/m+n/2));
+        const i1 = Math.min(n, Math.ceil((x+rx+Math.max(0,u))/m+n/2));
+        const j0 = Math.max(0, Math.floor((z-rz+Math.min(0,v))/m+n/2));
+        const j1 = Math.min(n, Math.ceil((z+rz+Math.max(0,v))/m+n/2));
+        const du = u*c + v*s, dv = v*c - u*s;
+        const shade = Math.min(145, 44 + h*4, w*d*.68) | 0;
+        for (let j=j0; j<j1; j++) for (let i=i0; i<i1; i++) {
+          const X = (i+.5-n/2)*m-x, Z = (j+.5-n/2)*m-z;
+          const A = X*c+Z*s, B = Z*c-X*s;
+          // Separating axes of the footprint plus the sweep normal.
+          if (Math.abs(A-.5*du) > a+.5*Math.abs(du) ||
+              Math.abs(B-.5*dv) > b+.5*Math.abs(dv) ||
+              Math.abs(A*dv-B*du) > a*Math.abs(dv)+b*Math.abs(du)) continue;
+          const k = j*n+i;
+          data[k] = Math.max(data[k], shade);
+        }
+      },
+      apply(mat) {
+        const compile = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+        mat.customProgramCacheKey = () => key + '-groundShade';
+        mat.onBeforeCompile = function(shader, renderer) {
+          compile.call(this, shader, renderer);
+          shader.uniforms.groundShade = {value:texture};
+          shader.vertexShader = 'varying vec2 shadeUV;\n' + shader.vertexShader.replace(
+            '#include <project_vertex>', `#include <project_vertex>
+            shadeUV = (modelMatrix*vec4(transformed,1.)).xz / ${(n*m).toFixed(1)} + .5;`);
+          shader.fragmentShader = 'uniform sampler2D groundShade; varying vec2 shadeUV;\n' + shader.fragmentShader.replace(
+            '#include <color_fragment>', `#include <color_fragment>
+            diffuseColor.rgb *= 1.-texture2D(groundShade,shadeUV).r;`);
+        };
+      }
+    };
+  }
+
+  // Shared mipmaps on the walls. Roof reflectance is stable per footprint,
+  // independent of tile order and the compact view's height cutoff.
   function cityMaterial() {
-    const f = K.facade('white');
-    const m = new T.MeshLambertMaterial({ map: f.map, emissiveMap: f.emi, emissive: 0xffffff, emissiveIntensity: .32 });
+    const masonry = K.facade('white'), glass = K.facade('glass');
+    const membrane = K.overviewRoof();
+    const m = new T.MeshLambertMaterial({ map: masonry.map });
     m.onBeforeCompile = shader => {
-      shader.vertexShader = 'varying float wall;\n' + shader.vertexShader.replace('#include <uv_vertex>', `
-        wall = 1.0 - abs(normal.y);
-        float width = length(instanceMatrix[0].xz * abs(normal.z) + instanceMatrix[2].xz * abs(normal.x));
+      shader.uniforms.curtain = {value:glass.map};
+      shader.uniforms.membrane = {value:membrane};
+      shader.vertexShader = 'varying vec2 surface; varying vec4 roofEdge;\n' + shader.vertexShader.replace('#include <uv_vertex>', `
+        float width = length(instanceMatrix[0].xz);
+        float depth = length(instanceMatrix[2].xz);
         float height = instanceMatrix[1].y;
-        vUv = uv * max(vec2(1.), floor(vec2(width / 3.2, height / 3.6) + .5)) / vec2(4., 6.);
-        vUv.x += fract(instanceMatrix[3].x * .137) < .5 ? .5 : 0.;
+        vec2 block = instanceMatrix[3].xz;
+        vec3 seed = fract(vec3(block.xyx)*vec3(.1031,.1030,.0973));
+        seed += dot(seed,seed.yxz+33.33);
+        vec3 pick = fract((seed.xxy+seed.yxx)*seed.zyx);
+        float wall = 1.-abs(normal.y);
+        float glazing = step(22.,height)*step(instanceColor.r,instanceColor.b);
+        surface = vec2(wall,glazing);
+        roofEdge = vec4(uv,1.-uv)*vec4(width,depth,width,depth);
+        vec2 size = vec2(mix(width,depth,abs(normal.x)),height);
+        vUv = wall>.5 ? uv * max(vec2(1.),floor(size/vec2(3.2,3.6)+.5))/vec2(4.,6.) + floor(pick.xy*vec2(4.,6.))/vec2(4.,6.)
+                      : uv * vec2(width,depth)/64. + pick.xy;
       `).replace('#include <color_vertex>', `
         #include <color_vertex>
-        vColor.rgb = mix(vec3(.42), vColor.rgb * mix(.65, 1., position.y), wall);
+        // Weathered bitumen, gravel, coated membrane, occasional copper
+        // or planted roof. Large newer buildings favour light coatings.
+        float age = step(instanceColor.b,instanceColor.r);
+        float white = .16+.13*(1.-age)+.09*step(650.,width*depth);
+        vec3 roof = mix(vec3(.068,.071,.076),vec3(.221,.224,.218),pick.y);
+        if (pick.x<white) roof = vec3(.54,.55,.54);
+        else if (pick.x<white+.19) roof = vec3(.042,.045,.049);
+        else if (pick.x>.936) roof = vec3(.16,.106,.081);
+        else if (pick.x>.918) roof = vec3(.093,.148,.109);
+        vec3 facade = mix(vColor.rgb*1.48,vec3(.92,.98,1.03),glazing);
+        vColor.rgb = mix(roof*(.73+.44*pick.z),facade*(.59+.41*position.y),wall);
       `);
-      shader.fragmentShader = 'varying float wall;\n' + shader.fragmentShader
+      shader.fragmentShader = 'varying vec2 surface; varying vec4 roofEdge; uniform sampler2D curtain, membrane;\n' + shader.fragmentShader
         .replace('#include <map_fragment>', `
-          #include <map_fragment>
-          diffuseColor.rgb = mix(vec3(.29, .32, .36), diffuseColor.rgb * 1.45, wall);
-        `).replace('#include <emissivemap_fragment>', `
-          #include <emissivemap_fragment>
-          totalEmissiveRadiance *= wall;
+          vec3 wall = mix(texture2D(map,vUv).rgb,texture2D(curtain,vUv).rgb,surface.y);
+          vec2 finish = texture2D(membrane,vUv).rg;
+          float edge = min(min(roofEdge.x,roofEdge.y),min(roofEdge.z,roofEdge.w));
+          float detailWeight = 1.-smoothstep(380.,2400.,vViewPosition.z);
+          vec3 roof = vColor.rgb*finish.r + finish.g;
+          roof *= 1.-detailWeight*.48*(1.-smoothstep(.28,1.4,edge));
+          roof += detailWeight*.13*(1.-smoothstep(.09,.28,edge));
+          diffuseColor.rgb *= mix(roof,wall*vColor.rgb,surface.x);
+        `).replace('#include <color_fragment>', `
+          // Instance colour already applied before mixing in roof equipment.
         `);
     };
     return m;
@@ -208,16 +290,17 @@
 
   async function buildToday() {
     const S = K.ctx({ seed: 5 }), D0 = { c: [40.7128, -74.0060] };
-    K.sky(S, { top: '#365f91', mid: '#ccd9e2', bot: '#9ab3c9', sun: [-.8, .22, .5],
-      sunCol: '#ffd098', fog: '#bfd1df', near: 12000, far: 59000 });
-    const hemi = new T.HemisphereLight('#d6e7ff', '#777383', 1.15);
-    const sun = new T.DirectionalLight('#ffcf96', 2.15);
-    sun.position.set(-.8, .38, .5); S.add(hemi, sun);
-    S.exposure = .92; S.far = 120000; S.near = 1; S.spin = .12;
+    K.sky(S, { top: '#527598', mid: '#c8d4da', bot: '#94a7b2', sun: [-.8, .66, .5],
+      sunCol: '#fff1da', fog: '#b2bfc7', near: 12000, far: 59000 });
+    const hemi = new T.HemisphereLight('#dbe7f5', '#938f87', .96);
+    const sun = new T.DirectionalLight('#fff0da', 1.88);
+    sun.position.set(-.8, .66, .5); S.add(hemi, sun);
+    const shade = groundShade(sun.position);
+    S.exposure = .83; S.far = 120000; S.near = 1; S.spin = .12;
     const land = await getData('data/land.json');
-    K.landSea(S, { land: land.ny, nj: land.nj, parks: land.parks }, {
-      overview: true, rep: 2400, size: 200000, wy: -3, py: .55,
-      water: '#103b54', land: '#505765', park: '#537952', nj: '#546f70'
+    K.landSea(S, { ...land, land: land.ny }, {
+      overview: true, shade, rep: 2400, size: 200000, wy: -3, py: .08,
+      water: '#2f4954', land: '#72746f', park: '#63754f'
     });
     const buf = await getData('data/city.bin', (g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 12.4).toFixed(1)} MB`));
     if (buf.byteLength % 12) throw new Error('Incomplete city data');
@@ -237,7 +320,7 @@
       if (!tiles.has(key)) tiles.set(key, []);
       tiles.get(key).push(o);
     }
-    const pal = ['#995a45', '#b99c80', '#c3c3bb', '#7896b1'].map(h => new T.Color(h));
+    const pal = ['#a9725c', '#b59984', '#bdb7aa', '#8da1af'].map(h => new T.Color(h));
     const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, 0);
     // No underside is visible from above street level.
     g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24));
@@ -252,6 +335,7 @@
         const h = dv.getUint16(o + 8, true) / 4, a = dv.getUint8(o + 10) / 255 * Math.PI;
         const c = Math.cos(a), s = Math.sin(a), r = (w + d) / 2;
         matrix.set(c*w, 0, -s*d, x, 0, h, 0, 0, s*w, 0, c*d, z, 0, 0, 0, 1);
+        shade?.add(x, z, w, d, h, c, s);
         im.setMatrixAt(i, matrix);
         im.setColorAt(i, color.copy(pal[dv.getUint8(o + 11)]).multiplyScalar(.84 + (i * 137 % 317) / 1000));
         bounds.expandByPoint(point.set(x-r, 0, z-r));
@@ -351,7 +435,10 @@
       v.controls.update(); v.controls.autoRotate = spin;
       if (S.flys) {
         const d = v.cam.position.distanceTo(v.controls.target);
-        S.scene.fog.near = d * .65;
+        // Keep the nadir plane clear at every altitude. Oblique views
+        // still soften toward the horizon.
+        const elevation = (v.cam.position.y-v.controls.target.y)/d;
+        S.scene.fog.near = d * (.58 + .46*elevation);
         S.scene.fog.far = Math.min(105000, 8500 + d * 2.7);
       }
       v.cam.aspect = r.width / r.height;
