@@ -321,7 +321,7 @@
     k.finish(true);
 
     // fire and smoke from the burning truck
-    K.fire(S, fireAt[0], 1.2, fireAt[2], .8, { smokeCol: '#2a2725' });
+    K.fire(S, fireAt[0], 1.2, fireAt[2], .6, { smokeCol: '#2a2725' });
     const pl = new T.PointLight('#ff8a3a', 3, 30, 1.6); pl.position.set(fireAt[0], 4, fireAt[2]); S.add(pl);
     // police light bars
     const red = [], blue = []; lights.forEach(([x, y, z, c]) => (c ? blue : red).push([x, y, z]));
@@ -330,7 +330,7 @@
 
     // --- the cast
     // Sam under the truck's nose, wings out, driving it back up over the edge.
-    const sp = pw(-1, 0, edge + 4.9), samY = bumper[1] - 2.05;
+    const sp = pw(-1, 0, edge + 4.9), samY = bumper[1] - 1.55;
     sam(S, sp[0], samY, sp[2], pr(pi), { pose: 'hover' }, f => { const a = f.rig.arms; a[0].reach(-.24, 1.02, .2, -1, 0, 0); a[1].reach(.24, 1.04, .2, 1, 0, 0); f.rig.trunk.rotation.x = -.18; });
     blooms(S.scene, [pw(-1.3, samY - .25, edge + 5.3), pw(-.7, samY - .25, edge + 5.3)], '#cfe6ff', 1.2, .6);
     // Bucky, in the pit after the fall, getting up to go after them; black-and-gold arm.
@@ -372,7 +372,7 @@
     const mid = mix([H[0], 0, H[1]], [C[0], 0, C[1]], .5);
     const beats = [
       { p: [210, 140, -100], t: [15, 10, 40] },
-      { p: pw(-20, 19, edge - 13), t: pw(0, -5, edge + 4) },
+      { p: pw(-12, 7, 11), t: pw(-1, -2.5, edge + 4) },
       { p: pw(14, -6.5, 8), t: pw(-2.5, -1.2, edge + .5) },
       { p: (([x, z]) => [x, 12, z])(atH(58, -40)), t: [atH(14, 0)[0], 16, atH(14, 0)[1]] },
     ];
