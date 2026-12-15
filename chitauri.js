@@ -13,8 +13,8 @@ window.CHI = (function () {
     // chariots
     hull: C('#5a5f66'), hullD: C('#33373c'), trim: C('#6a5536'),
     // leviathan: weathered gunmetal plate with bronze-gold edges over grey-mauve hide, red maw, ivory teeth
-    plate: C('#4b4b49'), plateH: C('#605f5b'), plateD: C('#2d2d2b'), gold: C('#65532f'), goldD: C('#3f3422'),
-    flesh: C('#544a47'), fleshD: C('#302928'), belly: C('#5a554f'), maw: C('#4a1418'), mawD: C('#1e0a0c'), tooth: C('#cbc0a6')
+    plate: C('#363b41'), plateH: C('#4a5057'), plateD: C('#1e2226'), gold: C('#8a6c38'), goldD: C('#4a3a20'),
+    flesh: C('#3d3538'), fleshD: C('#221d20'), belly: C('#4a4646'), maw: C('#4a1418'), mawD: C('#1e0a0c'), tooth: C('#cbc0a6')
   };
   const GLOW = '#7fd8ff';
 
@@ -70,7 +70,7 @@ window.CHI = (function () {
   function mats() {
     return _mats || (_mats = {
       body: new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .42 }),
-      hide: new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .32, side: T.DoubleSide }),
+      hide: new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .35, envMapIntensity: .3, side: T.DoubleSide }),   // gunmetal: keeps the bright sky out of the plates
       glow: new T.MeshStandardMaterial({ color: '#000', emissive: GLOW, emissiveIntensity: 2.6 }),
       bolt: new T.MeshBasicMaterial({ color: '#bfefff', transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false }),
       cable: new T.MeshStandardMaterial({ color: '#2a2b2d', roughness: .6, metalness: .4 })
@@ -129,21 +129,21 @@ window.CHI = (function () {
     Tb(neck, hc, .055, .05, COL.skinD);
     // long skull and a jutting grey face; the helmet is a ridged cap over the crown and the back of the head,
     // drawn out into a swept point, with angled cheek guards, a brow plate over deep-set eyes and a jaw guard
-    const Eh2 = (x, y, z) => new T.Euler(th + x, y, z);
-    B(hat(-.01, .045), V3(.068, .085, .11), COL.skin, Eh); B(hat(-.045, .1), V3(.045, .045, .06), COL.skinD, Eh);
-    B(hat(.03, -.03), V3(.08, .075, .12), COL.bronze, Eh);
-    cone(k, hat(.03, -.08), hat(.06, -.27), .055, COL.bronze, L2 ? 4 : 5, .7);   // swept back point
+    const Eh2 = (x, y, z) => new T.Euler(th + x, y, z), HB = (p, sz, c, e) => ball(k, p, sz, c, e, L0 ? 9 : ws, L0 ? 6 : hs);
+    HB(hat(-.01, .045), V3(.066, .085, .11), COL.skin, Eh); HB(hat(-.05, .1), V3(.042, .04, .055), COL.skinD, Eh);   // long grey face, jutting muzzle
+    HB(hat(.03, -.035), V3(.082, .078, .125), COL.bronze, Eh);                            // rounded helmet cap
+    cone(k, hat(.03, -.08), hat(.065, -.28), .056, COL.bronze, L0 ? 7 : (L2 ? 4 : 5), .65);   // swept back point
     if (!L2) {
-      slab(k, hat(.095, -.02), V3(.018, .035, .22), COL.bronzeH, Eh2(-.1, 0, 0));   // crest
+      HB(hat(.088, -.04), V3(.014, .03, .15), COL.bronzeH, Eh2(-.12, 0, 0));             // crest ridge
       for (const s of [-1, 1]) {
-        slab(k, hat(.07, -.02, s * .05), V3(.012, .025, .18), COL.bronzeH, Eh2(-.12, 0, s * .5));   // side ridges
-        slab(k, hat(-.02, .04, s * .066), V3(.014, .085, .09), COL.bronzeD, Eh2(.15, -s * .35, 0));   // cheek guard
-        slab(k, hat(-.1, -.03, s * .06), V3(.014, .1, .07), COL.chain, Eh2(.1, 0, 0));                // hanging mail
+        HB(hat(.06, -.03, s * .052), V3(.01, .02, .13), COL.bronzeH, Eh2(-.12, 0, s * .5));   // side ridges
+        HB(hat(-.015, .035, s * .064), V3(.016, .075, .08), COL.bronzeD, Eh2(.15, -s * .35, 0));   // curved cheek guards
+        HB(hat(-.095, -.025, s * .056), V3(.014, .075, .055), COL.chain, Eh2(.1, 0, 0));          // hanging mail
       }
-      slab(k, hat(.045, .1), V3(.12, .022, .05), COL.bronzeD, Eh2(.35, 0, 0));   // brow plate
+      HB(hat(.05, .085), V3(.075, .02, .04), COL.bronzeD, Eh2(.35, 0, 0));                // brow ridge
     }
-    slab(k, hat(-.07, .1), V3(.07, .06, .07), COL.bronzeD, Eh2(-.25, 0, 0));   // jaw guard
-    if (L0) { for (const x of [-.022, 0, .022]) slab(k, hat(-.07, .137, x), V3(.01, .05, .012), COL.dark, Eh2(-.25, 0, 0)); for (const s of [-1, 1]) ball(k, hat(.02, .118, s * .03), V3(.018, .009, .012), COL.eye, Eh2(0, 0, s * .25), 5, 3); }
+    HB(hat(-.07, .1), V3(.045, .035, .05), COL.bronzeD, Eh2(-.25, 0, 0));                 // jaw guard
+    if (L0) { for (const x of [-.02, 0, .02]) slab(k, hat(-.075, .142, x), V3(.008, .04, .01), COL.dark, Eh2(-.25, 0, 0)); for (const s of [-1, 1]) ball(k, hat(.022, .112, s * .03), V3(.017, .009, .012), COL.eye, Eh2(0, 0, s * .25), 6, 4); }
     // ---- arms: layered pauldrons, bronze bicep and forearm shells, dark hands
     const hands = [-1, 1].map((s, i) => {
       const [a, out, eb, inn] = P.arms[i], S = at(.56, -.01, s * .21), el = S.clone().add(V3(s * Math.sin(out), -Math.cos(a) * Math.cos(out), Math.sin(a) * Math.cos(out)).multiplyScalar(.34));
@@ -203,9 +203,8 @@ window.CHI = (function () {
     if (!L1) for (let i = 0; i < 5; i++) slab(k, V3(0, .44, -1.7 + i * .5), V3(.8, .02, .06), COL.trim);
     // fairing in front of the pilot
     const FA = [[2.3, .18, .58], [1.8, .38, .74], [1.3, .48, .9], [1.12, .46, .92]];
-    k.add(loft(FA.map(([z, w, t]) => arc(z, w, t - .36, 0, 180, L1 ? 6 : 10, (a, s) => s > .85 ? COL.trim : COL.hull, .36))), null);
+    k.add(loft(FA.map(([z, w, t]) => arc(z, w, t - .36, 0, 180, L1 ? 6 : 10, (a, s) => s > .9 ? COL.hullD : COL.hull, .36))), null);
     if (!L1) { slab(k, V3(0, .91, 1.12), V3(.88, .05, .05), COL.trim); ball(g, V3(0, .8, 1.72), V3(.12, .05, .2), COL.dark, new T.Euler(-.5, 0, 0), 6, 3); }
-    tube(k, V3(-.48, 1.12, .98), V3(.48, 1.12, .98), .025, .025, COL.gunD, 5); for (const s of [-1, 1]) tube(k, V3(s * .3, .95, 1.1), V3(s * .44, 1.12, .98), .025, .025, COL.gunD, 4);
     // swept side fins, rear thruster, keel glow, nose cannon, tail fin
     for (const s of [-1, 1]) {
       const fin = new T.Shape(); fin.moveTo(0, .45); fin.lineTo(.62, -.25); fin.lineTo(.66, -.7); fin.lineTo(0, -.5); fin.lineTo(0, .45);
@@ -222,6 +221,11 @@ window.CHI = (function () {
     // pilot standing at the bars; gunner braced on the deck, firing over the side
     const rl = L1 ? 2 : 1, pilot = soldierKit('ride', rl), hz = (pilot.hands[0].z + pilot.hands[1].z) / 2, hy = (pilot.hands[0].y + pilot.hands[1].y) / 2;
     const pm = new T.Matrix4().makeTranslation(0, .43 + Math.min(.1, Math.max(-.15, 1.12 - .43 - hy)), .98 - hz);
+    // handlebars on a raked steering column, up at the pilot's grip
+    const by = .43 + Math.min(.1, Math.max(-.15, 1.12 - .43 - hy)) + hy, hw = Math.max(.3, Math.abs(pilot.hands[0].x - pilot.hands[1].x) / 2 + .08);
+    tube(k, V3(0, .9, 1.3), V3(0, by - .06, 1.04), .05, .04, COL.gunD, 5);
+    tube(k, V3(-hw, by, .98), V3(hw, by, .98), .028, .028, COL.gunD, 5); for (const s of [-1, 1]) tube(k, V3(s * .12, by - .06, 1.04), V3(s * hw, by, .98), .025, .025, COL.gunD, 4);
+    if (!L1) for (const s of [-1, 1]) tube(k, V3(s * (hw - .12), by, .98), V3(s * (hw + .02), by, .98), .04, .04, COL.dark, 5);   // grips
     k.merge(pilot.k, pm); g.merge(pilot.g, pm);
     let muzzle = V3(0, -.05, 3.07);
     if (riders > 1) {
@@ -274,15 +278,20 @@ window.CHI = (function () {
     // ---- body segment: unit radius, z in [-.5, .5], +z towards the head
     const seg = new Kit(), sg = new Kit();
     const hideC = (a, s) => s > .2 ? COL.fleshD : mix(COL.flesh, COL.belly, -s * 1.2);
-    seg.add(loft([.5, 0, -.5].map(z => arc(z, .92, .92, 0, 360, 18, hideC))), null);
-    // dorsal armour in three panels across (a raised spine panel over two flank panels), each flaring at its
-    // trailing edge over the next segment, with a thin bronze rim
-    const panel = (a0, a1, r0, r1, keel, base, n) => {
-      const pc = (a, s, f) => Math.min(f, 1 - f) < .07 ? COL.plateD : mix(base, COL.plateH, s * .8 - .35);
-      seg.add(loft([arc(.56, r0, r0, a0, a1, n, pc, 0, keel), arc(0, (r0 + r1) / 2, (r0 + r1) / 2, a0, a1, n, pc, 0, keel), arc(-.44, r1, r1, a0, a1, n, pc, 0, keel),
-        arc(-.5, r1 + .01, r1 + .01, a0, a1, n, () => COL.gold, 0, keel), arc(-.52, r1 - .07, r1 - .07, a0, a1, n, () => COL.goldD, 0, keel)]), null);
+    seg.add(loft([.5, 0, -.5].map(z => arc(z, .9, .9, 0, 360, 18, hideC))), null);
+    // dorsal armour: five separate plates across each segment (a raised spine plate, two rows of flank plates),
+    // dark hide showing in the gaps between them. Each plate rises from under the one in front, swells to an
+    // overhanging trailing edge with a bronze rim, and tucks back under it, so the rows read as overlapping scales.
+    const panel = (a0, a1, keel, base, n, lift, dz, rim) => {
+      const pc = (a, s, f) => Math.min(f, 1 - f) < .06 ? COL.plateD : mix(base, COL.plateH, s * .7 - .25);
+      const R = (z, r, c) => arc(z + dz, r + lift, r + lift, a0, a1, n, c || pc, 0, keel);
+      seg.add(loft([R(.5, .93), R(.3, .99), R(-.05, 1.05), R(-.36, 1.12), R(-.4, 1.14, () => rim), R(-.45, 1.11, () => COL.goldD), R(-.5, .96, () => COL.plateD)]), null);
     };
-    panel(56, 124, 1.03, 1.09, .12, COL.plate, 8); panel(-44, 60, .97, 1.04, 0, mix(COL.plate, COL.plateD, .25), 10); panel(120, 224, .97, 1.04, 0, mix(COL.plate, COL.plateD, .25), 10);
+    // the rows are staggered along the body so the rims never line up into rings
+    const pb = mix(COL.plate, COL.plateD, .2);
+    panel(64, 116, .1, COL.plate, 6, .05, 0, COL.gold);
+    for (const [a0, a1] of [[14, 58], [122, 166]]) panel(a0, a1, 0, pb, 5, 0, .16, mix(COL.gold, COL.goldD, .4));
+    for (const [a0, a1] of [[-36, 8], [172, 216]]) panel(a0, a1, 0, mix(pb, COL.plateD, .2), 5, -.03, .3, COL.plateD);
     // ventral plates: two overlapping rows, with a dark keel strip between them
     const bc = (a, s, f) => Math.min(f, 1 - f) < .08 ? COL.plateD : mix(COL.belly, COL.plate, .35 + f * .2);
     for (const [a0, a1] of [[228, 272], [268, 312]]) seg.add(loft([arc(.55, .95, .95, a0, a1, 5, bc), arc(0, .98, .98, a0, a1, 5, bc), arc(-.46, 1.0, 1.0, a0, a1, 5, bc), arc(-.5, 1.0, 1.0, a0, a1, 5, () => COL.goldD), arc(-.52, .95, .95, a0, a1, 5, () => COL.plateD)]), null);
@@ -308,12 +317,12 @@ window.CHI = (function () {
     head.add(loft(UP.map(([z, w, h]) => arc(z, w, h, -14, 194, 26, (a, s) => mix(COL.plateD, COL.plate, s * 2 + .2), MY, .05))), null);
     // helmet plates, each flaring over the next, bronze-gold trailing edges; armoured upper lips
     [[29.6, 22], [24.2, 15.5], [17.8, 9], [11, 2]].forEach(([z1, z0], i) => {
-      const r = f => { const z = z1 + (z0 - z1) * f, [, w, h] = tab(UP, z), q = 1.035 + f * .09; return arc(z, w * q, h * q, 6, 174, 20, (a, s) => f === 1 ? COL.gold : mix(COL.plate, COL.plateH, s * 1.5 - .3 - (i % 2) * .25), MY, .12); };
-      head.add(loft([r(0), r(.5), r(1), arc(z0 + .4, tab(UP, z0)[1] * 1.09, tab(UP, z0)[2] * 1.09, 6, 174, 20, () => COL.goldD, MY, .12)]), null);
+      const r = f => { const z = z1 + (z0 - z1) * f, [, w, h] = tab(UP, z), q = 1.035 + f * .09; return arc(z, w * q, h * q, 6, 174, 20, (a, s) => f === 1 ? COL.gold : mix(COL.plate, COL.plateH, s * 1.2 - .5 - (i % 2) * .25), MY, .12); };
+      head.add(loft([r(0), r(.5), r(.9), r(1), arc(z0 + .4, tab(UP, z0)[1] * 1.09, tab(UP, z0)[2] * 1.09, 6, 174, 20, () => COL.goldD, MY, .12)]), null);
     });
     for (const s of [-1, 1]) {
       const a0 = s > 0 ? -12 : 168, a1 = s > 0 ? 14 : 192;
-      head.add(loft([27.5, 20, 12, 4].map((z, i) => { const [, w, h] = tab(UP, z), q = 1.05 + i * .02; return arc(z, w * q, h * q, a0, a1, 4, () => i === 3 ? COL.gold : COL.plateH, MY); })), null);
+      head.add(loft([27.5, 20, 12, 4].map((z, i) => { const [, w, h] = tab(UP, z), q = 1.05 + i * .02; return arc(z, w * q, h * q, a0, a1, 4, () => i === 3 ? COL.goldD : COL.plate, MY); })), null);
       // eye: small, dark, glossy, set deep under a brow plate
       const ez = 18.5, [, ew, eh] = tab(UP, ez), ea = 24 * d2r, ep = V3(s * ew * Math.cos(ea) * 1.01, MY + eh * Math.sin(ea), ez);
       ball(head, ep, V3(.85, .65, 1.0), COL.plateD, null, 8, 6); ball(hg, ep.clone().add(V3(s * .3, .05, .15)), V3(.5, .4, .6), COL.eye, null, 8, 5);
@@ -344,7 +353,7 @@ window.CHI = (function () {
     jaw.add(loft(LO.map(([z, w, h]) => arc(z, w, h, 175, 365, 22, (a, s) => mix(COL.plateD, COL.belly, -s * 1.2)))), null);
     [[27.2, 19.5], [21, 12.5], [14.5, 6], [8, -1]].forEach(([z1, z0], i) => {
       const r = f => { const z = z1 + (z0 - z1) * f, [, w, h] = tab(LO, z), q = 1.04 + f * .08; return arc(z, w * q, h * q, 192, 348, 14, (a, s) => f === 1 ? COL.gold : mix(COL.plate, COL.plateH, -s - .4 - (i % 2) * .2)); };
-      jaw.add(loft([r(0), r(.5), r(1)]), null);
+      jaw.add(loft([r(0), r(.5), r(.9), r(1)]), null);
     });
     jaw.add(loft([[0, 6.6, .9], [12, 6.2, .8], [22, 4.2, .6], [26.5, 1.5, .3]].map(([z, w, h]) => arc(z, w, h, 0, 180, 10, () => COL.maw, -.6))), null);
     ball(jaw, V3(0, -.35, 13), V3(3.6, .9, 9), COL.mawD, null, 8, 5);   // tongue
@@ -358,7 +367,7 @@ window.CHI = (function () {
   }
   const LEV = { len: 210, head: 28.5, n: 32 };
   // body radius (half-width) along the chain, f = 0 behind the head .. 1 at the tail tip
-  const levR = f => f < .1 ? 7.5 + f * 6 : 8.1 * Math.pow(1 - (f - .1) / .9, .85) + .9 * (f - .1) / .9 + (f > .97 ? -.3 : 0);
+  const levR = f => f < .12 ? 6.3 + f * 5 : 6.9 * Math.pow(1 - (f - .12) / .88, 1.05) + .7 * (f - .12) / .88 + (f > .97 ? -.25 : 0);   // narrower neck than the head, tapering to the tail
   // pts: [[x, y, z], ...] flight path. o: speed (m/s), loop (default true), phase (0..1 along the path), len, riders, still, amp, drops
   function leviathan(S, pts, o = {}) {
     const G = levKit(), M = mats(), closed = o.loop !== false, path = new T.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], p[2])), closed, 'centripetal'); path.arcLengthDivisions = 600;
@@ -469,7 +478,7 @@ window.CHI = (function () {
     const P3 = (c, e, u, y) => { const q = mg(c, e, u); return [q[0], y, q[1]]; };
     // street centre lines (measured from the city footprints: 42nd St runs 75 m south of the terminal's centre, 31 m
     // between building faces; Park Avenue south of the viaduct is 43 m wide)
-    const c42 = mg(gct, 0, -75), cPs = mg(gct, 1, 0), RAD = levR(.08), cl = 2.5, hero0 = o.hero ? [o.hero[0], o.hero.length > 2 ? o.hero[2] : o.hero[1]] : mg(gct, 0, -50);
+    const c42 = mg(gct, 0, -75), cPs = mg(gct, 1, 0), RAD = 7.8, cl = 2.5, hero0 = o.hero ? [o.hero[0], o.hero.length > 2 ? o.hero[2] : o.hero[1]] : mg(gct, 0, -50);
     // 1. Down Park Avenue: out of the portal, past the west face of Stark Tower, low over the terminal and the
     //    viaduct, along the Park Avenue canyon at about 50 m, then up and round over Murray Hill back to the portal.
     const park = [[40, 150, 505], [-90, 200, 400], [-100, 120, 300], [-85, 50, 178], [-35, 0, 118], [1, -45, 66], [1, -92, 40], [1, -170, 28], [1, -330, 32], [1, -520, 55],
@@ -480,7 +489,7 @@ window.CHI = (function () {
       [-470, -330, 210], [-150, -470, 250], [300, -460, 250], [700, -320, 230], [950, -120, 200]].map(([e, u, y]) => P3(c42, e, u, y));
     // timed so that both pass the viaduct while the camera circles the Avengers (beats in scenes.js)
     const hp = [hero0[0], 30, hero0[1]];
-    const levs = [leviathan(S, clearPath(park, true, top, RAD, cl), { speed: 19, seed: 1, at: [hp, 24] }), leviathan(S, clearPath(st42, true, top, RAD, cl), { speed: 17, seed: 2, at: [[c42[0], 37, c42[1]], 33] })];
+    const levs = [leviathan(S, clearPath(park, true, top, RAD, cl), { speed: 19, seed: 1, at: heist ? [[met[0], 200, met[1]], 6] : [hp, 24] }), leviathan(S, clearPath(st42, true, top, RAD, cl), { speed: 17, seed: 2, at: [[c42[0], 37, c42[1]], 33] })];
     if (!heist) {   // 3. Nose-down out of the portal, swinging away north-east over Turtle Bay
       const dive = [[60, 40, pc[1] + 40], [60, 45, pc[1] - 80], [80, 90, 420], [150, 200, 340], [260, 420, 290], [300, 760, 280], [120, 1150, 320], [-300, 1700, 420], [-800, 2500, 600]].map(([e, u, y]) => P3(met, e, u, y));
       levs.push(leviathan(S, clearPath(dive, false, top, RAD, cl), { speed: 20, loop: false, phase: .07, seed: 3, amp: .7, drops: 0 }));
