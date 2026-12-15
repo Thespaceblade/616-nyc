@@ -130,12 +130,10 @@
   }
 
   function district(S,D,origin) {
-    // Reconstruct narrow upper shafts above the broad NYC footprint outlines.
-    const far=[], near=[];
-    for(const b of D.b){
-      if (b[2][1] > -8500) near.push(b);
-      else far.push(b[0]>650?[Math.round(b[0]*.53),...b.slice(1)]:b);
-    }
+    // The blocks around the wharf come from this scene's own file. Everything beyond them, the
+    // Brooklyn waterfront, Governors Island and the 1943 Lower Manhattan skyline with the towers
+    // since demolished, is the shared city filtered to the year (city.js, streamed in by base()).
+    const near=D.b;
     const sun = V(-.48,.84,.62).transformDirection(origin).toArray();
     P.rebirth43 = {...P.day, sky:{...P.day.sky,sun,near:70,far:5900,top:'#3977a4',fog:'#b7c7cf'},
       li:{...P.day.li,dir:sun,sun:2.25,hemi:1.03,sunCol:'#ffe4bb'},exp:.93};
@@ -152,23 +150,7 @@
     const B=base(S,{...D,b:near.concat(D.infill,D.fill||[])},'rebirth43',{
       land:{land:'#716860',water:'#164851',rep:470,wy:-1.46},shadow:92,
       at:V(58,4,-8).applyMatrix4(origin).toArray(),lit:.06,filter:(x,z)=>!inside(x,z)});
-    const skyline=K.realCity(S,{b:far},{lit:.02});
-    for(const group of [skyline.group,B.parts[0].group]) group.traverse(o=>{o.castShadow=false;});
-    const crowns=new K.Batch(), roofs=new K.Batch();
-    for(const b of D.b) {
-      if (b[0]<=650 || b[2][1]>-8500) continue;
-      const r=K.toPts(b[2]), h=b[0]/10, x=r.reduce((n,p)=>n+p[0],0)/r.length,
-        z=r.reduce((n,p)=>n+p[1],0)/r.length;
-      const width=Math.min(h*.22,Math.sqrt(Math.abs(K.area(r)))*.81);
-      for(const [bottom,top,k] of [[.51,.68,1],[.68,.92,.77],[.92,1,.61]])
-        crowns.box(x,z,width*k,width*k,h*bottom,h*(top-bottom),-.24,0,roofs);
-      if(h>230){
-        const spire=new T.Mesh(new T.CylinderGeometry(.45,width*.33,h>240?34:14,4),
-          std(b[1]===1930?'#597a70':'#bfb6a8'));
-        spire.position.set(x,h+(h>240?17:7),z); S.add(spire);
-      }
-    }
-    S.add(crowns.mesh(K.facadeMat('deco',.02),false),roofs.mesh(std('#726d68'),false));
+    B.parts[0].group.traverse(o=>{o.castShadow=false;});
   }
 
   // Brickwork uses metre-scale UVs even when the plot widths change.
