@@ -11,7 +11,7 @@ window.LOOK = (() => {
   const L = {
     tier: pinned === 'lite' || pinned === 'full' ? pinned
       : (innerWidth < 760 || (coarse && Math.min(screen.width, screen.height) < 820)) ? 'lite' : 'full',
-    ao: q.get('ao') !== '0', bloom: q.get('bloom') !== '0', blobs: q.get('blobs') !== '0',
+    cine: q.get('cine') !== '0', ao: q.get('ao') !== '0', bloom: q.get('bloom') !== '0', blobs: q.get('blobs') !== '0',
     stats: { ms: 0, fps: 0, level: 0 }, scale: 1,
   };
 
@@ -83,18 +83,203 @@ window.LOOK = (() => {
   function pick(S, pre, own) {
     if (own && own[pre] && !(pre in LEGACY)) {
       const p = own[pre];
-      S.lookName = S.lookAs || (p.look in P ? p.look : p.li && p.li.sun < 1 ? 'night' : 'midday');
+      S._pre = p; S.lookName = S.lookAs || (p.look in P ? p.look : undefined);
       return p;
     }
-    const name = S.lookAs || SCENES[S.key] || LEGACY[pre] || 'midday';
+    const name = S.lookAs || SCENES[S.key] || nameAt(S.key) || LEGACY[pre] || 'midday';
     S.lookName = name;
-    return P[name].sky ? P[name] : P[LEGACY[pre] || 'midday'];
+    return S._pre = P[name].sky ? P[name] : P[LEGACY[pre] || 'midday'];
+  }
+  // The picture each kind of light gets: how hard the key and how low the fill (multipliers on the scene's own
+  // sun and sky light), air (distance fades to the sky colour), bloom [amount, threshold in scene light],
+  // occlusion depth, grade and vignette.
+  const NIGHT = { night: 1, wetNight: 1, snow: 1, incursion: 1, incursionOwn: 1, violet: 1 };
+  const CINE = {
+    day: { ao: 1.5, bloom: [.22, 4.2], grade: { sat: 1.1, con: 1.13, gain: [1.035, 1, .955], lift: [0, .012, .03] }, vig: .3 },
+    dark: { ao: 1.3, bloom: [.6, 2.4], grade: { sat: 1.12, con: 1.12, gain: [1.04, 1, .95], lift: [0, .012, .03] }, vig: .42 },
+    overcast: { ao: 1.7, bloom: [.18, 4.2], grade: { sat: .98, con: 1.13, gain: [1, 1, 1.02], lift: [0, .008, .018] }, vig: .32 },
+    smoke: { air: .8, ao: 1.6, bloom: [.3, 3.4], grade: { sat: .9, con: 1.12, gain: [1.05, 1, .92], lift: [.012, .008, 0] }, vig: .36 },
+    void: { ao: 1.7, bloom: [.15, 4.2], grade: { sat: .85, con: 1.14, gain: [.98, 1, 1.01], lift: [0, .004, .008] }, vig: .4 },
+    dawn: { air: .7, ao: 1.4, bloom: [.4, 3], grade: { sat: 1.1, con: 1.1, gain: [1.05, 1, .96], lift: [.008, .004, .03] }, vig: .32 },
+    golden: { air: .7, ao: 1.4, bloom: [.36, 3.2], grade: { sat: 1.12, con: 1.12, gain: [1.06, 1, .93], lift: [0, .01, .034] }, vig: .32 },
+    dusk: { air: .6, ao: 1.4, bloom: [.42, 2.8], grade: { sat: 1.1, con: 1.12, gain: [1.04, 1, .96], lift: [.004, .008, .034] }, vig: .34 },
+    map: { air: .35, ao: 1.3, bloom: [.15, 4.2], grade: { sat: 1.08, con: 1.08, gain: [1.02, 1, .98], lift: [0, .006, .016] }, vig: .22 },
+    incursionOwn: { air: 0, ao: 0, bloom: [1.5, .22], grade: { sat: 1, con: 1, gain: [1, 1, 1], lift: [0, 0, 0] }, vig: .2 },
+  };
+  // A film's own cast, where it has one: laid over the preset's grade.
+  const FILM = {
+    steel: { sat: 1, con: 1.15, gain: [.995, 1, 1.02], lift: [0, .008, .022] },          // The Avengers, Age of Ultron: cool, hard daylight
+    warm43: { sat: .94, con: 1.11, gain: [1.07, 1.01, .88], lift: [.022, .01, 0] },        // The First Avenger: amber period stock
+    tealOrange: { sat: 1.15, con: 1.13, gain: [1.06, 1, .93], lift: [0, .016, .036] },     // street-level nights: sodium against teal
+    doom: { sat: .97, con: 1.05, gain: [.97, 1.02, .98], lift: [0, .006, .004] },          // Doomsday: a green cast in the dark
+  };
+  const FILMS = { battle: 'steel', heist: 'steel', damage: 'steel', ultron: 'steel', rebirth: 'warm43', expo43: 'warm43',
+    kitchen: 'tealOrange', josie: 'tealOrange', harlem: 'tealOrange', coney: 'tealOrange', incursion: 'doom' };
+  // ---------- one world: a single sun, moon and sky for the whole city
+  // Every scene and the whole-city map are the same place at some hour, in some weather. world(t, weather) gives
+  // the sun (its real path over New York, 40.7 N), the moon, the sky and haze colours, the fill light and the
+  // exposure for that hour; a scene's declared time of day only chooses the hour. t is local clock time in hours
+  // and may be animated (LOOK.setTime), so the engine can run the clock while it zooms from the map into a scene.
+  const LAT = 40.7 * Math.PI / 180, DECL = 12 * Math.PI / 180, NOON = 13;   // late spring; solar noon about 1 pm
+  const MOON = new T.Vector3(.3, .6, -.5).normalize();
+  const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  // x east, y up, z south
+  function sunDir(t, out = new T.Vector3()) {
+    const H = (t - NOON) * 15 * Math.PI / 180;
+    return out.set(-Math.cos(DECL) * Math.sin(H), Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(H),
+      -(Math.cos(LAT) * Math.sin(DECL) - Math.sin(LAT) * Math.cos(DECL) * Math.cos(H))).normalize();
+  }
+  // Colour keys against the sun's elevation in degrees: night, dusk, golden hour, day.
+  const KEYS = [-8, 4, 20, 45];
+  const TABLE = {
+    top: ['#03050b', '#24345c', '#3d5f8a', '#4f7fb5'], mid: ['#1a2333', '#f19a6a', '#f3c48d', '#cdd8e1'], bot: ['#0b0f16', '#5c4652', '#7a6a5e', '#9aa4ab'],
+    fog: ['#121925', '#b98a7c', '#d8b48e', '#c3ccd3'], disc: ['#1a2233', '#ffb070', '#ffcf8a', '#fff1d6'],
+    sun: ['#ff8f4d', '#ff9a5c', '#ffb274', '#ffe2bd'], sky: ['#3d4f82', '#d99c98', '#e9b49c', '#a8c6f2'], ground: ['#17130f', '#3e3238', '#463a40', '#6d5d4c'],
+  };
+  const NUM = { hemi: [.34, .55, .7, .78], exp: [1.15, 1.04, 1, 1] };
+  const GREY = { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', sky: '#c2cfde', ground: '#57534c', sun: '#f3f0e8' };
+  const tc = {}; for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
+  const SMOKE = new T.Color('#bfb19b'), SNOWSKY = new T.Color('#7f97c9'), SNOWFOG = new T.Color('#27324a'), RAINFOG = new T.Color('#161d2a'), BLACK = new T.Color(0);
+  function keyAt(e) { let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1]) i++; return [i, ss(KEYS[i], KEYS[i + 1], e)]; }
+  const WEATHER = { clear: {}, overcast: { overcast: 1 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
+  function world(t, wx, out) {
+    const w = out || { sunDir: new T.Vector3(), keyDir: new T.Vector3(), sun: new T.Color(), sky: new T.Color(), ground: new T.Color(),
+      top: new T.Color(), mid: new T.Color(), bot: new T.Color(), fog: new T.Color(), disc: new T.Color() };
+    const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0;
+    sunDir(t, w.sunDir);
+    const e = Math.asin(w.sunDir.y) * 180 / Math.PI, [i, k] = keyAt(e), day = ss(-6, 6, e);
+    for (const n in tc) w[n].copy(tc[n][i]).lerp(tc[n][i + 1], k);
+    w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; w.elevation = e; w.day = day;
+    w.hemi = NUM.hemi[i] + (NUM.hemi[i + 1] - NUM.hemi[i]) * k; w.exposure = NUM.exp[i] + (NUM.exp[i + 1] - NUM.exp[i]) * k;
+    const sunI = 3.5 * ss(-1.5, 16, e) * (.86 + .14 * ss(15, 45, e)), moonI = .95 * ss(-2, -8, e);
+    w.moon = moonI >= sunI; w.keyDir.copy(w.moon ? MOON : w.sunDir); w.key = Math.max(sunI, moonI);
+    if (w.moon) { w.sun.set('#8fa9ff'); w.disc.set('#1a2233'); }
+    w.stars = (1 - day) * (1 - oc) * (1 - rain) * (1 - snow);
+    // Weather lies over the same sky.
+    if (oc) { const g = oc * day; for (const n of ['top', 'mid', 'bot', 'fog', 'sky', 'ground', 'sun']) w[n].lerp(GREY[n], g * (n === 'sun' ? .8 : 1));
+      w.key *= 1 - .42 * oc * day; w.hemi *= 1 + .3 * oc * day; w.disc.lerp(BLACK, oc); }
+    if (smoke) { w.fog.lerp(SMOKE, .8 * smoke * day); w.mid.lerp(SMOKE, .6 * smoke * day); w.key *= 1 - .15 * smoke; }
+    if (rain) { w.fog.lerp(RAINFOG, rain * (1 - day)); w.exposure *= 1 + .04 * rain; }
+    if (snow) { w.sky.lerp(SNOWSKY, snow * (1 - day)); w.fog.lerp(SNOWFOG, snow * (1 - day)); w.hemi *= 1 + .75 * snow * (1 - day); }
+    return w;
+  }
+  // The hour a declared preset stands for; a scene with a sun gets the hour whose sun sits where its own did.
+  const HOUR = { midday: [10.6, 'clear'], morning: [9.4, 'clear'], dawn: [6.4, 'clear'], golden: [17.3, 'clear'], dusk: [18.1, 'clear'], night: [23, 'clear'],
+    wetNight: [23, 'rain'], snow: [23, 'snow'], overcast: [13, 'overcast'], smoke: [14.5, 'smoke'], void: [13, 'overcast'], violet: [23, 'clear'],
+    quantum: [10.6, 'clear'], incursion: [23, 'clear'], map: [17.2, 'clear'] };
+  // Each event's hour and weather in its film (research dossiers; "night" is one hour for all, so every night matches).
+  const N = 23;
+  const TIMES = {
+    today: [17.2, 'clear'], sanctumToday: [18.1, 'clear'],            // the site's own present: late golden light (owner's choice, sanctum.md)
+    rebirth: [16.6, 'clear'], expo43: [N, 'clear'],                    // 1943: late afternoon; the Stark Expo at night
+    expo: [N, 'clear'], harlem: [N, 'clear'], coney: [N, 'clear'], liberty: [N, 'clear'], rockefeller: [N, 'clear'], ultron: [N, 'clear'],
+    kitchen: [N, 'rain'], josie: [N, 'rain'],                          // josie.md: night, wet street; both builders rain
+    times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
+    battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
+    sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
+    village: [10.4, 'clear'],                                          // sanctum.md (Infinity War): morning/midday, clear and sunny
+    thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
+    ferry: [11, 'clear'],                                              // ferry.md: daytime, sunny, light haze
+    bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
+    grc: [13.5, 'clear'],                                              // scene is built as day; grc.md says night: to settle
+    reveal: [18.5, 'clear'],                                           // reveal.md: late afternoon into dusk, clear
+  };
+  // The preset name (window lights, bloom rules, grade) that goes with a scene's hour and weather.
+  function nameAt(key) {
+    const tw = TIMES[key]; if (!tw) return null;
+    if (key === 'today') return 'map';
+    const e = Math.asin(sunDir(tw[0]).y) * 180 / Math.PI, wx = tw[1];
+    if (e < 0) return wx === 'rain' ? 'wetNight' : wx === 'snow' ? 'snow' : 'night';
+    return wx === 'overcast' ? 'overcast' : wx === 'smoke' ? 'smoke' : e < 20 ? 'dusk' : e < 28 ? 'golden' : 'midday';
+  }
+  function hourOf(S, look, sun) {
+    const [t0, wx] = HOUR[look.name] || HOUR.midday;
+    if (NIGHT[look.name] || look.name === 'map' || !sun || sun.intensity < 1) return [t0, wx];
+    const d = new T.Vector3().copy(sun.position).sub(sun.target.position).normalize(), v = new T.Vector3();
+    let best = t0, err = 1e9;
+    for (let t = d.x > 0 ? 5.5 : NOON; t <= (d.x > 0 ? NOON : 20.5); t += .1) { const q = Math.abs(sunDir(t, v).y - d.y); if (q < err) { err = q; best = t; } }
+    return [Math.max(6.2, Math.min(19.2, best)), wx];
+  }
+  let LOOK_world = null;
+  const PRACTICAL = 9;                      // lamps, neon, fire, spells, headlights: no brighter than this
+  const OWN = { incursion: 1, void: 1 };    // custom sky handling: lights and sky left alone (or set S.lookOwn); same post
+  const rigged = new Set(), envs = new Map();
+  let pmrem = null;
+  function classify(S, sun) {
+    if (!sun || sun.intensity < 1) return 'night';
+    const pre = S._pre;
+    if (pre && pre.sky && !pre.sky.sun) return 'overcast';
+    const d = new T.Vector3().copy(sun.position).sub(sun.target.position).normalize();
+    return d.y < .42 ? 'golden' : 'midday';
+  }
+  // Take over a built scene's global lighting; keep its practicals, in one range.
+  function normalize(S, look, key) {
+    if (S._rigged || !L.cine) return; S._rigged = true;
+    const lights = []; S.scene.traverse(o => { if (o.isLight) lights.push(o); });
+    for (const o of lights) if ((o.isPointLight || o.isSpotLight) && o.intensity > PRACTICAL) o.intensity = PRACTICAL;
+    if (OWN[S.key || key] || S.lookOwn || look.screen) return;
+    const sun = findSun(S);
+    let hemi = S.hemiLight || lights.find(o => o.isHemisphereLight);
+    if (!hemi) { hemi = new T.HemisphereLight('#ffffff', '#444444', 1); S.scene.add(hemi); }
+    for (const o of lights) if (o !== sun && o !== hemi && (o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight)) o.intensity = 0;
+    const [t, wx] = TIMES[S.key || key] || hourOf(S, look, sun);
+    S._w = { sun, hemi, t, wx: { ...(WEATHER[wx] || {}) }, state: world(t, wx), dist: sun ? sun.position.distanceTo(sun.target.position) : 0 };
+    rigged.add(S);
+    applyWorld(S, true);
+  }
+  function applyWorld(S, env) {
+    const r = S._w, w = world(r.t, r.wx, r.state), sky = S.skyMesh && S.skyMesh.material.uniforms;
+    if (r.sun) { r.sun.intensity = w.key; r.sun.color.copy(w.sun); r.sun.position.copy(r.sun.target.position).addScaledVector(w.keyDir, r.dist); }
+    r.hemi.intensity = w.hemi; r.hemi.color.copy(w.sky); r.hemi.groundColor.copy(w.ground);
+    S.exposure = w.exposure; if (S._fit) S._fit.dir.copy(w.keyDir);
+    if (S.scene.fog) S.scene.fog.color.copy(w.fog);
+    if (sky && sky.a) {
+      sky.a.value.copy(w.top); sky.b.value.copy(w.mid); sky.c.value.copy(w.bot); sky.mist.value.copy(w.fog);
+      sky.sd.value.copy(w.keyDir); sky.sc.value.copy(w.disc); if (sky.st) sky.st.value = w.stars;
+      // Reflections come from the same sky.
+      const id = Math.round(r.t * 4) + JSON.stringify(r.wx);
+      if (env && renderer && r.env !== id) {
+        r.env = id;
+        if (!envs.has(id)) {
+          pmrem = pmrem || new T.PMREMGenerator(renderer);
+          const sc = new T.Scene(), sk = S.skyMesh.clone(); sk.material = sk.material.clone(); sk.material.defines = { ...(sk.material.defines || {}), ENV_SKY: 1 };
+          for (const n in sky) sk.material.uniforms[n].value = sky[n].value;
+          sc.add(sk);
+          const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping;
+          envs.set(id, pmrem.fromScene(sc, 0, .1, 5000).texture);
+          renderer.toneMapping = tm; sk.material.dispose();
+        }
+        S.scene.environment = envs.get(id);
+      }
+    }
+    LOOK_world = w;
+  }
+  // Run the clock: t in hours, weather a name ('clear', 'overcast', 'rain', 'snow', 'smoke') or weights, over dur seconds.
+  // With no scene given, every scene on screen follows.
+  function setTime(t, weather, dur = 0, S) {
+    const wx = weather == null ? null : typeof weather === 'string' ? { ...(WEATHER[weather] || {}) } : weather;
+    for (const s of S ? [S] : rigged) {
+      const r = s._w; if (!r) continue;
+      r.anim = { t0: r.t, t1: t == null ? r.t : t, w0: { ...r.wx }, w1: wx || { ...r.wx }, start: performance.now(), dur: Math.max(0, dur) * 1000 };
+      if (!dur) stepWorld(s);
+    }
+  }
+  function stepWorld(S) {
+    const r = S._w, a = r && r.anim; if (!a) return;
+    const k = a.dur ? Math.min(1, (performance.now() - a.start) / a.dur) : 1, e = k * k * (3 - 2 * k);
+    r.t = a.t0 + (a.t1 - a.t0) * e;
+    for (const n of ['overcast', 'rain', 'snow', 'smoke']) r.wx[n] = (a.w0[n] || 0) + ((a.w1[n] || 0) - (a.w0[n] || 0)) * e;
+    if (k >= 1) r.anim = null;
+    applyWorld(S, k >= 1);
   }
   function lookOf(S, key) {
     if (S._look) return S._look;
-    let name = S.lookAs || S.lookName || SCENES[S.key || key];
-    if (!name) { const sun = findSun(S); name = sun && sun.intensity < 1 ? 'night' : 'midday'; }
-    return S._look = { name, ...P[name] };
+    const name = S.lookAs || SCENES[S.key || key] || nameAt(S.key || key) || S.lookName || classify(S, findSun(S));
+    const day = !NIGHT[name];
+    const look = { name, air: day ? .32 : .2, ...P[name], ...(CINE[name] || (day ? CINE.day : CINE.dark)) };
+    const film = FILM[FILMS[S.key || key]];
+    if (film) look.grade = film;
+    return S._look = look;
   }
   function findSun(S) {
     if (S.sunLight) return S.sunLight;
@@ -220,7 +405,9 @@ window.LOOK = (() => {
 	    nycA = nycTone( nycA );
 	  #endif
 	  // A dark veil hides more of a bright ground than its alpha says; a mid-grey one does not.
-	  float nycP = mix( 1.6, 1., smoothstep( .04, .4, max( nycA.r, max( nycA.g, nycA.b ) ) ) );
+	  #ifdef NYC_BLEND
+	  float nycP = mix( NYC_VEIL, 1., smoothstep( .45, .8, max( nycA.r, max( nycA.g, nycA.b ) ) ) );
+	  #endif
 	  nycA = clamp( nycA * nycAl, 0., .94 );
 	  #ifdef NYC_ADD
 	    float nycM = max( nycA.r, max( nycA.g, nycA.b ) );
@@ -429,7 +616,12 @@ window.LOOK = (() => {
         {
           vec3 nycV = normalize( vViewPosition );
           float nycF = pow( 1. - clamp( dot( nycV, normal ), 0., 1. ), 4. );
-          totalEmissiveRadiance += getIBLRadiance( nycV, normal, .06 ) * glass * ( .05 + .5 * nycF );
+          totalEmissiveRadiance += getIBLRadiance( nycV, normal, .05 ) * glass * ( .1 + .85 * nycF );
+          #if NUM_DIR_LIGHTS > 0
+            // The sun in the panes: a tight glint and a broad sheen.
+            float nycS = max( dot( reflect( - nycV, normal ), directionalLights[ 0 ].direction ), 0. );
+            totalEmissiveRadiance += directionalLights[ 0 ].color * glass * ( pow( nycS, 220. ) * 2.2 + pow( nycS, 24. ) * .22 );
+          #endif
         }
         #endif`;
   function materials(S, look) {
@@ -446,13 +638,14 @@ window.LOOK = (() => {
         if (m.isMeshStandardMaterial && !m.userData.keepEnv && look.env !== 1 && m.envMapIntensity === 1) m.envMapIntensity = look.env;
         if (L.tier === 'full' && m !== S._blobMat && !m.userData.nycFx) {
           const own = m.isShaderMaterial, chunk = !own || /tonemapping_fragment/.test(m.fragmentShader || '');
-          const add = m.blending === T.AdditiveBlending, veil = m.blending === T.NormalBlending && m.transparent && m.depthWrite === false && !m.premultipliedAlpha;
+          const fxq = q.get('fx') || 'add,veil,gain', add = m.blending === T.AdditiveBlending && fxq.includes('add'), veil = m.blending === T.NormalBlending && m.transparent && m.depthWrite === false && !m.premultipliedAlpha && fxq.includes('veil');
           const d = {};
           if (chunk && (add || veil)) {
-            d[add ? 'NYC_ADD' : 'NYC_BLEND'] = 1; if (add && m.isSpriteMaterial) d.NYC_GAIN = 1;   // single large glows only: stacked particles would compound if (m.toneMapped !== false) d.NYC_TM = 1;
+            d[add ? 'NYC_ADD' : 'NYC_BLEND'] = 1; if (add && m.isSpriteMaterial && fxq.includes('gain')) d.NYC_GAIN = 1; if (veil) d.NYC_VEIL = NIGHT[look.name] ? '1.' : '1.8';   // single large glows only: stacked particles would compound if (m.toneMapped !== false) d.NYC_TM = 1;
             m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = add ? T.SrcAlphaFactor : T.OneMinusSrcAlphaFactor;
             m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor;
           }
+          if (q.get("dbg") && (add || veil || own)) (window.NYCFXLOG = window.NYCFXLOG || []).push([m.type, +own, +chunk, +add, +veil, m.blending, +m.transparent, +m.depthWrite, o.type, o.geometry && o.geometry.type, Object.keys(m.defines || {}).join("+"), o.renderOrder].join("/"));
           if (!own && m.toneMapped === false || d.NYC_ADD || d.NYC_BLEND) { m.userData.nycFx = 1; m.defines = { ...(m.defines || {}), NYC_DISPLAY: (S.exposure || 1).toFixed(3), ...d }; if (own) m.fragmentShader = FXPARS + "\n" + m.fragmentShader; m.needsUpdate = true; }
         }
       }
@@ -466,6 +659,7 @@ window.LOOK = (() => {
     S._sun = sun;
     // Sprites a scene drew to fake bloom: tagged userData.fakeBloom, or a Points cloud named 'Glow'.
     S._fake = []; S.scene.traverse(o => { if (o.userData.fakeBloom || (o.isPoints && o.name === 'Glow')) S._fake.push(o); });
+    normalize(S, look, key);
     if (sun) {
       const big = !S.sunLight;   // the whole-city map builds its own sun and never asked for shadows
       if (big) {
@@ -532,7 +726,7 @@ window.LOOK = (() => {
       vec3 dy = abs( zu - z ) < abs( z - zd ) ? posAt( vUv + vec2( 0., e.y ), zu ) - P : P - posAt( vUv - vec2( 0., e.y ), zd );
       vec3 N = normalize( cross( dx, dy ) );
       // About 1.3 m of reach close up, a fixed share of the picture further out, so blocks shade each other from far away too.
-      float rpx = clamp( 1.3 * pxScale / z, .022 * pxScale, .075 * pxScale );
+      float rpx = clamp( 2.4 * pxScale / z, .03 * pxScale, .1 * pxScale );
       float rw = rpx * z / pxScale;
       float n = fract( 52.9829189 * fract( dot( floor( mod( gl_FragCoord.xy, 4. ) ), vec2( .06711056, .00583715 ) ) ) ) * 6.2831853;
       float sum = 0.;
@@ -544,10 +738,10 @@ window.LOOK = (() => {
         sum += max( dot( v, N ) - .06, 0. ) / ( vv + .08 ) * max( 0., 1. - vv * .55 );
       }
       gl_FragColor = vec4( vec3( clamp( 1. - 1.25 * sum / float( AO_TAPS ), 0., 1. ) ), 1. );
-    }`, { tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()), res: U(v2()), pxScale: U(1) }, { AO_TAPS: 10 });
+    }`, { tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()), res: U(v2()), pxScale: U(1) }, { AO_TAPS: 12 });
   const mOut = pass(`${DEPTH}
     uniform sampler2D tColor, tAO, tBloom; uniform vec2 sAO, mAO, eAO, sBloom, mBloom;
-    uniform float exposure, bloomK, aoK, sat, con, vig, glowK, fogNear, fogFar, aspect;
+    uniform float exposure, bloomK, aoK, sat, con, vig, glowK, fogNear, fogFar, aspect, air; uniform vec3 hazeCol;
     uniform vec3 gain, lift, sunV, sunCol, upV;
     varying vec2 vUv;
     vec3 fit( vec3 v ) { vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
@@ -577,8 +771,13 @@ window.LOOK = (() => {
         // Light sources are not shaded, and occlusion fades with the haze.
         float l = max( col.r, max( col.g, col.b ) );
         ao = mix( ao, 1., max( far, smoothstep( 1.1, 3., l * exposure ) ) );
-        col *= mix( vec3( 1. ), vec3( ao, ao * 1.01, ao * 1.03 ), aoK );
+        ao = pow( ao, 1.5 * aoK );
+        col *= vec3( ao, mix( 1., ao, .97 ), mix( 1., ao, .9 ) );
       #endif
+      // Air: with distance the colour drains and leans to the sky's, well before the fog proper takes over.
+      { float t = air * ( 1. - sky ) * smoothstep( fogNear * .6, fogFar, z );
+        float lum = dot( col, vec3( .2126, .7152, .0722 ) );
+        col = mix( col, vec3( lum ), t * .4 ); col = mix( col, hazeCol * ( .35 + .65 * min( lum / max( dot( hazeCol, vec3( .2126, .7152, .0722 ) ), 1e-3 ), 1.6 ) ), t * .3 ); }
       // Haze toward the sun picks up its colour: on far geometry and in the band of sky at the horizon.
       vec3 ray = normalize( posAt( vUv, 1. ) );
       float s = max( dot( ray, sunV ), 0. ), band = 1. - smoothstep( 0., .12, dot( ray, upV ) );
@@ -592,7 +791,7 @@ window.LOOK = (() => {
       #ifndef NYC_RAW
       float g = dot( col, vec3( .2126, .7152, .0722 ) );
       col = mix( vec3( g ), col, sat );
-      col = ( col - .5 ) * con + .5;
+      col = ( col - .42 ) * con + .42;
       col = col * gain + lift * ( 1. - col );
       vec2 q = ( vUv - .5 ) * vec2( min( aspect, 1.6 ) / 1.6, .8 );
       col *= 1. - vig * smoothstep( .5, 1.2, length( q ) * 1.6 );
@@ -603,7 +802,7 @@ window.LOOK = (() => {
     }`, {
     tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()),
     tColor: U(null), tAO: U(null), tBloom: U(null), sAO: U(v2()), mAO: U(v2()), eAO: U(v2()), sBloom: U(v2()), mBloom: U(v2()),
-    exposure: U(1), bloomK: U(0), aoK: U(0), sat: U(1), con: U(1), vig: U(0), glowK: U(0), fogNear: U(1), fogFar: U(2), aspect: U(1),
+    air: U(0), hazeCol: U(new T.Color(0)), exposure: U(1), bloomK: U(0), aoK: U(0), sat: U(1), con: U(1), vig: U(0), glowK: U(0), fogNear: U(1), fogFar: U(2), aspect: U(1),
     gain: U(new T.Vector3(1, 1, 1)), lift: U(new T.Vector3()), sunV: U(new T.Vector3(0, 1, 0)), sunCol: U(new T.Color(0)), upV: U(new T.Vector3(0, 1, 0)),
   }, {});
 
@@ -675,6 +874,7 @@ window.LOOK = (() => {
   }
 
   function render(rdr, S, cam, target, rect) {
+    if (S._w && S._w.anim) stepWorld(S);
     const look = S._look || lookOf(S);
     if (!S._lookDone) finish(S);
     fitShadow(S, cam, target);
@@ -738,6 +938,7 @@ window.LOOK = (() => {
     u.exposure.value = S.exposure; u.bloomK.value = look.bloom[0] / LEVELS; u.aoK.value = look.ao;
     const g = look.grade; u.sat.value = g.sat; u.con.value = g.con; u.gain.value.fromArray(g.gain); u.lift.value.fromArray(g.lift);
     u.vig.value = look.vig; u.aspect.value = w / h;
+    u.air.value = fog && L.cine ? look.air : 0; if (fog) u.hazeCol.value.copy(sceneLinear(fog.color.getHexString(), S.exposure));
     u.fogNear.value = fog ? fog.near : 1e6; u.fogFar.value = fog ? fog.far : 2e6;
     m3.setFromMatrix4(cam.matrixWorldInverse);
     if (sky && sky.sd && look.glow) { u.sunV.value.copy(sky.sd.value).applyMatrix3(m3).normalize(); u.sunCol.value.copy(sky.sc.value); u.glowK.value = look.glow; }
@@ -757,5 +958,6 @@ window.LOOK = (() => {
     return (performance.now() - t0) / n;
   }
 
-  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; } };
+  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; },
+    world: (t, weather) => world(t, weather), sunDir, setTime, get now() { return LOOK_world; } };
 })();
