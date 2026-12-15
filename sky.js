@@ -16,9 +16,9 @@
   //   turb/ray/mie/g: the scattering sky (Preetham, as in three.js Sky)    gain: its brightness
   //   art: how far the sky leans on the painted gradient top/mid (0 = pure scattering)
   const TIME = {
-    day: { sun: [.5, .7, .35], turb: 2, ray: 2.4, mie: .0008, g: .8, gain: .5, contrast: 2, sat: 1.3, sc: '#fff3dc', li: 3.2, disc: 30,
-      ambTop: '#e3eaf5', ambBot: '#9aaac4', night: 0, stars: 0, silver: .7,
-      clouds: { cover: .42, kind: 'cumulus', cirrus: .3 },
+    day: { sun: [.5, .7, .35], turb: 2, ray: 2.4, mie: .0008, g: .8, gain: .5, contrast: 2, sat: 1.3, top: '#2a66c4', mid: '#8fbbe8', art: .4, sc: '#fff3dc', li: 1.5, disc: 30,
+      ambTop: '#d5dbe6', ambBot: '#9aa3b4', night: 0, stars: 0, silver: .7,
+      clouds: { cover: .5, kind: 'cumulus', cirrus: .3 },
       fog: { color: '#c3ccd3', near: 500, far: 3600, haze: .00018, height: 160, tint: [1.1, 1.05, .96] } },
     golden: { sun: [-.8, .2, .4], turb: 5.5, ray: 2.3, mie: .006, g: .82, gain: .7, sc: '#ffc27a', li: 3.1, disc: 30,
       ambTop: '#b3a4b4', ambBot: '#6a6278', night: 0, stars: 0, silver: 1.5,
@@ -40,10 +40,10 @@
       fog: { color: '#121925', near: 300, far: 2600, haze: .0006, height: 60, bank: .35, tint: [1.12, 1.1, 1.18] } },
   };
   const KIND = {
-    //            base  thick scale(m) soft erode shape dark opacity
-    cumulus: { base: 1400, thick: 800, scale: 1500, soft: .1, erode: .55, shape: .38, dark: 0, opacity: 2.6 },
-    overcast: { base: 700, thick: 500, scale: 2600, soft: .5, erode: .22, shape: 0, dark: .12, opacity: 2.4 },
-    storm: { base: 520, thick: 900, scale: 2300, soft: .32, erode: .36, shape: .06, dark: .62, opacity: 3 },
+    // soft: edge feather   erode: depth of the billows   shape: how fast a heap narrows with height (noise units)
+    cumulus: { base: 1400, thick: 1100, scale: 1700, soft: .04, erode: .15, shape: .3, dark: 0, opacity: 1 },
+    overcast: { base: 700, thick: 500, scale: 2600, soft: .3, erode: .05, shape: 0, dark: .12, opacity: 1.2 },
+    storm: { base: 520, thick: 900, scale: 2300, soft: .2, erode: .09, shape: .05, dark: .6, opacity: 1.5 },
   };
 
   function resolve(p = {}) {
@@ -80,6 +80,8 @@
     const n = 256, d = new Uint8Array(n * n * 4);
     let s = 20120504;
     for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; d[i] = (s >>> 24) & 255; }
+    // green is red moved by (37, 239): one read then gives two neighbouring slices of a 3D noise
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[(y * n + x) * 4 + 1] = d[(((y + 239) % n) * n + (x + 37) % n) * 4];
     noiseTex = new T.DataTexture(d, n, n, T.RGBAFormat);
     noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping; noiseTex.magFilter = noiseTex.minFilter = T.LinearFilter;
     noiseTex.generateMipmaps = false; noiseTex.needsUpdate = true;
@@ -123,7 +125,8 @@
     varying vec3 v;
     void main() { v = position; gl_Position = ( projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. ) ).xyww; }`;
   const FS = `
-    uniform sampler2D nz;
+    uniform sampler2D nz, ct;
+    uniform vec2 bake;   // clouds ready, drift (turn per second)
     uniform vec3 sd, md, ld, sc, lc, mist, fogTint, bR, bM, nTop, nMid, glow, ambTop, ambBot, aTop, aMid, ground;
     uniform vec4 P;    // sun strength, sun fade, mie g, gain
     uniform vec4 Q;    // night, painted-gradient mix, time, horizon band
@@ -137,11 +140,9 @@
     varying vec3 v;
     const mat2 R2 = mat2( 1.6, 1.2, -1.2, 1.6 );
     float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return texture2D( nz, ( i + f + .5 ) / 256. ).r; }
-    float fbm( vec2 p ) { float s = 0., a = .5; for ( int i = 0; i < OCT; i ++ ) { s += a * n2( p ); p = R2 * p + 11.7; a *= .5; } return s / ( 1. - a * 2. ); }
-    float billow( vec2 p ) { float s = 0., a = .5; for ( int i = 0; i < 3; i ++ ) { s += a * abs( 2. * n2( p ) - 1. ); p = R2 * p + 5.3; a *= .5; } return s / .875; }
+    float fbm( vec2 p ) { float s = 0., a = .5; for ( int i = 0; i < 3; i ++ ) { s += a * n2( p ); p = R2 * p + 11.7; a *= .5; } return s / .875; }
     float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( .06711056, .00583715 ) ) ) ); }
     float hash3( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-    float shell( float y, float h ) { const float R = 260000.; return sqrt( R * R * y * y + 2. * R * h + h * h ) - R * y; }
 
     // Preetham scattering, as in three.js examples/js/objects/Sky.js, with the per-frame terms worked out in JS.
     vec3 scatter( vec3 d, out vec3 fex ) {
@@ -158,52 +159,6 @@
       return pow( t, vec3( 1. / ( 1.2 + 1.2 * P.y ) ) );
     }
 
-    // cloud density: a field of flat-based heaps whose tops narrow as they rise
-    float densC( vec2 p, float hf ) {
-      float b = fbm( p ) + .2 * ( n2( p * .21 + 40. ) - .5 );
-      float d = ( b - mix( .8, .2, cA.x ) - cB.w * hf * hf ) / cB.y;
-      return min( d * smoothstep( 0., .12, hf ) * smoothstep( 1., .86, hf ), 1.4 );
-    }
-    // rgb premultiplied, a = cover
-    vec4 clouds( vec3 d, float jit, vec3 amb ) {
-      float h0 = cA.z - cameraPosition.y;
-      if ( cA.x <= 0. || h0 < 40. ) return vec4( 0. );
-      float t0 = shell( d.y, h0 ), t1 = shell( d.y, h0 + cA.w );
-      vec2 o = cameraPosition.xz * cB.x + wind * Q.z;
-      float c = max( dot( d, ld ), 0. );
-      // forward scattering: bright rims toward the light
-      float ph = 1. + cC.w * ( 1.4 * pow( c, 8. ) + 4. * pow( c, 80. ) );
-      vec3 lo = vec3( ld.xz * .22, ld.y * .22 / ( cA.w * cB.x ) );
-      float tr = 1.; vec3 L = vec3( 0. );
-      for ( int i = 0; i < STEPS; i ++ ) {
-        float f = ( float( i ) + jit ) / float( STEPS );
-        vec2 p = d.xz * mix( t0, t1, f ) * cB.x + o;
-        float dc = densC( p, f );
-        if ( dc > 0. ) {
-          float dn = clamp( dc - billow( p * 4.7 + f * 1.9 ) * cB.z * ( 1.25 - .5 * f ), 0., 1. );
-          if ( dn > .004 ) {
-            #ifdef LIGHT_TAP
-              // lit where the cloud thins toward the light, shaded where it thickens
-              float dif = clamp( .42 + 1.5 * ( dc - densC( p + lo.xy, min( f + lo.z, .95 ) ) ), 0., 1. );
-            #else
-              float dif = mix( .25, .9, f );
-            #endif
-            dif *= mix( .6, 1., f );
-            vec3 lit = lc * dif * ph + mix( ambBot, ambTop, f ) * amb * ( 1. - .35 * dn ) + glow * D.w * ( 1. - f );
-            lit *= 1. - cC.z * ( 1. - f * f ) * ( .55 + .45 * dn );
-            float a = clamp( dn * cA.y * 5. / float( STEPS ), 0., 1. );
-            L += tr * a * lit; tr *= 1. - a;
-            if ( tr < .03 ) break;
-          }
-        }
-      }
-      // far cloud melts toward the horizon, and the layer fades out as the camera climbs to it
-      float k = exp( - t0 / 42000. ) * smoothstep( 40., 400., h0 );
-      // firm up the silhouette
-      float a0 = 1. - tr, a1 = smoothstep( .0, .6, a0 );
-      return vec4( L / max( a0, 1e-3 ) * a1, a1 ) * k;
-    }
-
     void main() {
       vec3 d = normalize( v );
       float y = d.y, up = max( y, 0. );
@@ -216,7 +171,7 @@
       vec3 art = mix( aMid, aTop, pow( up, .55 ) );
       art *= mix( vec3( 1. ), mix( vec3( .8, .86, 1.06 ), vec3( 1.22, 1.06, .86 ), toSun * .5 + .5 ), G2.w * ( 1. - up ) );
       col = mix( col, art, Q.y );
-      float c = dot( d, sd ), jit = ign( gl_FragCoord.xy );
+      float c = dot( d, sd );
 
       // night: deep gradient, the glow of the city on the horizon, stars
       vec3 nightCol = mix( nMid, nTop, pow( up, .42 ) ) + glow * exp( - up * 7. );
@@ -259,30 +214,27 @@
         #endif
       }
 
-      if ( cA.x > 0. || cC.x > 0. ) {
-        vec2 o = cameraPosition.xz;
-        float lf = max( dot( d, ld ), 0. );
-        // high thin cloud, combed by the wind
-        if ( cC.x > 0. && cC.y - cameraPosition.y > 500. ) {
-          float t = shell( du.y, cC.y - cameraPosition.y );
-          vec2 p = ( du.xz * t + o ) * .00011 + wind * Q.z * .1;
-          p = vec2( p.x * .82 + p.y * .57, p.y * .82 - p.x * .57 );
-          // patches of fine strands
-          float w = fbm( vec2( p.x, p.y * 5. ) + 1.4 * vec2( n2( p * .8 ), n2( p * .8 + 9. ) ) );
-          float a = smoothstep( .42, .8, w ) * smoothstep( .45, .7, fbm( p * .45 + 3. ) ) * cC.x * exp( - t / 60000. );
-          col = mix( col, lc * ( .42 + cC.w * .8 * pow( lf, 6. ) ) + ambTop * .9, clamp( a, 0., .7 ) );
-        }
-        vec4 cl = clouds( du, jit, mix( vec3( 1. ), sky / max( dot( sky, vec3( .2126, .7152, .0722 ) ), 1e-3 ), G2.z ) );
+      // clouds: baked once as light, shade and cover (see CLOUD), coloured here so they follow the sky
+      float h0 = cA.z - cameraPosition.y;
+      if ( bake.x > 0. && h0 > 40. ) {
+        float az = atan( d.z, d.x ) - Q.z * bake.y;
+        vec4 ck = texture2D( ct, vec2( az * .15915494, sqrt( asin( clamp( du.y, 0., 1. ) ) * .63661977 ) ) ) * smoothstep( 40., 400., h0 ) * bake.x;
+        float lf = max( dot( d, ld ), 0. ), hf = ck.g / max( ck.a, 1e-3 );
+        vec3 amb = mix( vec3( 1. ), sky / max( dot( sky, vec3( .2126, .7152, .0722 ) ), 1e-3 ), G2.z );
+        // forward scattering: thin edges toward the light take a bright rim
+        vec3 cl = lc * ( ck.r * 1.5 + ck.b * cC.w * ( .9 * pow( lf, 6. ) + 4. * pow( lf, 60. ) ) )
+          + mix( ambBot, ambTop, hf ) * amb * ck.a + glow * D.w * ( ck.a - ck.g );
+        cl *= 1. - cC.z * ( 1. - hf * hf );
         #ifdef SHAFTS
           // light fanning out through the gaps
           if ( D.z > 0. && c > 0. ) {
             vec3 ux = normalize( cross( sd, vec3( 0., 1., 0. ) ) ), uy = cross( ux, sd );
             vec2 sq = vec2( dot( d, ux ), dot( d, uy ) ); float r = length( sq ); sq /= max( r, 1e-4 );
             float ray = n2( sq * 5. + Q.z * .01 ) * n2( sq * 13. + 3. - Q.z * .013 );
-            col += sc * D.z * smoothstep( .16, .5, ray ) * smoothstep( .95, .1, r ) * smoothstep( .01, .12, r ) * c * ( .35 + .65 * cl.a );
+            col += sc * D.z * smoothstep( .16, .5, ray ) * smoothstep( .95, .1, r ) * smoothstep( .01, .12, r ) * c * ( .35 + .65 * ck.a );
           }
         #endif
-        col = col * ( 1. - cl.a ) + cl.rgb;
+        col = col * ( 1. - ck.a ) + cl;
       }
       #ifdef ENV_SKY
         col = mix( ground, col, smoothstep( - .03, .02, y ) );
@@ -295,7 +247,7 @@
         float s3 = max( dot( du, sd ), 0. );
         vec3 hz = mist * mix( vec3( 1. ), fogTint, s3 * s3 * s3 );
         gl_FragColor.rgb = mix( linearToOutputTexel( vec4( hz, 1. ) ).rgb, gl_FragColor.rgb, smoothstep( 0., Q.w, y ) );
-        gl_FragColor.rgb += ( jit - .5 ) / 255.;
+        gl_FragColor.rgb += ( ign( gl_FragCoord.xy ) - .5 ) / 255.;
       #endif
     }`;
 
@@ -315,7 +267,7 @@
     const wl = Math.hypot(cl.wind[0], cl.wind[1]) || 1;
     const moon = o.moonDir ? new T.Vector3(...o.moonDir).normalize() : night ? s.clone() : new T.Vector3(-s.x, .5, -s.z).normalize();
     return {
-      nz: U(noise()), sd: U(sun), md: U(moon), ld: U(night ? moon.clone() : new T.Vector3(s.x, Math.max(s.y, .06), s.z).normalize()),
+      nz: U(noise()), ct: U(null), bake: U(new T.Vector2(0, cl.speed / 6000)), sd: U(sun), md: U(moon), ld: U(night ? moon.clone() : new T.Vector3(s.x, Math.max(s.y, .06), s.z).normalize()),
       sc: U(sc), lc: U(sc.clone().multiplyScalar(o.li)), mist: U(C(fog.color || o.mid || '#c3ccd3')),
       fogTint: U(new T.Vector3(...(fog.tint || [1, 1, 1]))), bR: U(bR), bM: U(bM),
       nTop: U(C(o.nTop || '#000')), nMid: U(C(o.nMid || '#000')), glow: U(C(o.glow || '#000')),
@@ -323,7 +275,7 @@
       ground: U(C(o.ground || fog.color || '#555').multiplyScalar(.55)),
       P: U(new T.Vector4(sunE, fade, o.g, o.gain)),
       Q: U(new T.Vector4(o.night, o.top && o.mid ? o.art ?? .4 : 0, 0, o.band ?? .1)),
-      G2: U(new T.Vector4(o.contrast ?? 1, o.sat ?? 1, o.ambSky ?? .5, o.sunSide ?? (o.time === 'golden' || o.time === 'dusk' ? 1 : .3))),
+      G2: U(new T.Vector4(o.contrast ?? 1, o.sat ?? 1, o.ambSky ?? .25, o.sunSide ?? (o.time === 'golden' || o.time === 'dusk' ? 1 : .3))),
       cA: U(new T.Vector4(cl.cover, cl.opacity, cl.base, cl.thick)),
       cB: U(new T.Vector4(1 / cl.scale, cl.soft, cl.erode, cl.shape)),
       cC: U(new T.Vector4(cl.cirrus || 0, cl.cirrusHeight || 7500, cl.dark, o.silver)),
@@ -333,13 +285,103 @@
     };
   }
   function skyMaterial(o, env) {
-    const defines = { STEPS: env ? 5 : FULL ? 12 : 4, OCT: 3 };
-    if (FULL || env) defines.LIGHT_TAP = 1;
+    const defines = {};
     if (FULL && !env) defines.SHAFTS = 1;
     if (env) defines.ENV_SKY = 1;
     return new T.ShaderMaterial({ uniforms: skyUniforms(o), vertexShader: VS, fragmentShader: FS, defines,
       side: T.BackSide, depthWrite: false, depthTest: true, depthFunc: T.LessEqualDepth, fog: false });
   }
+  // ---------- clouds, baked.
+  // The layer is marched properly (many steps, light marched toward the sun) but only once, into a panorama of
+  // the upper sky: r = sunlight reaching the cloud, g = height in the layer (for the shade colour), b = thin edges
+  // toward the light, a = cover; r, g, b premultiplied. The dome reads one texel, so a phone pays what a desktop does.
+  const CLOUD = `
+    uniform sampler2D nz;
+    uniform vec3 ld; uniform vec4 cA, cB, cC; uniform float camY;
+    varying vec2 vUv;
+    const mat2 R2 = mat2( 1.6, 1.2, -1.2, 1.6 );
+    float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return texture2D( nz, ( i + f + .5 ) / 256. ).r; }
+    float n3( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3. - 2. * f );
+      vec2 rg = texture2D( nz, ( i.xy + vec2( 37., 239. ) * i.z + f.xy + .5 ) / 256. ).rg; return mix( rg.x, rg.y, f.z ); }
+    float fbm( vec2 p ) { float s = 0., a = .5; for ( int i = 0; i < 4; i ++ ) { s += a * n2( p ); p = R2 * p + 11.7; a *= .5; } return s / .9375; }
+    float shell( float y, float h ) { const float R = 260000.; return sqrt( R * R * y * y + 2. * R * h + h * h ) - R * y; }
+    // a field of heaps with flat bases, their tops narrowing as they rise, their flanks broken into billows
+    float map( vec3 q, float hf, int fine ) {
+      float b = .5 * n3( q ) + .25 * n3( q * 2.03 + 7.1 ) + .125 * n3( q * 4.1 + 3.7 );
+      b = b / .875 + .22 * ( n2( q.xz * .19 + 40. ) - .5 );
+      float d = b - mix( .8, .2, cA.x ) - cB.w * hf * hf;
+      d *= smoothstep( 0., .09, hf ) * smoothstep( 1., .8, hf );
+      if ( d <= - cB.z ) return 0.;
+      if ( fine > 0 ) { vec3 r = q * 5.3; d -= cB.z * ( .6 * abs( 2. * n3( r ) - 1. ) + .3 * abs( 2. * n3( r * 2.1 + 5. ) - 1. ) + .15 * abs( 2. * n3( r * 4.3 + 9. ) - 1. ) ) * ( 1.2 - .5 * hf ); }
+      return clamp( d / cB.y, 0., 1. );
+    }
+    void main() {
+      float az = vUv.x * 6.2831853, el = vUv.y * vUv.y * 1.5707963;   // more rows near the horizon, where the camera looks
+      vec3 d = vec3( cos( el ) * cos( az ), max( sin( el ), .0005 ), cos( el ) * sin( az ) );
+      vec4 acc = vec4( 0. );
+      float h0 = max( cA.z - camY, 60. );
+      if ( cA.x > 0. ) {
+        float t0 = shell( d.y, h0 ), t1 = shell( d.y, h0 + cA.w ), dt = ( t1 - t0 ) / float( STEPS ), tr = 1.;
+        vec3 ln = normalize( vec3( ld.x, max( ld.y, .12 ), ld.z ) );
+        for ( int i = 0; i < STEPS; i ++ ) {
+          float f = ( float( i ) + .5 ) / float( STEPS ), t = mix( t0, t1, f );
+          vec3 q = vec3( d.x * t, f * cA.w, d.z * t ) * cB.x;
+          float dn = map( q, f, 1 );
+          if ( dn > .002 ) {
+            // how much cloud lies between here and the light
+            float ls = 0.;
+            for ( int j = 1; j <= 5; j ++ ) { float s = float( j ) * float( j ) * 22.; ls += map( q + ln * s * cB.x, f + ln.y * s / cA.w, j < 3 ? 1 : 0 ) * float( j ); }
+            float sun = exp( - .1 * ls ) * ( 1. - exp( - 4. * dn - .3 ) ) * 1.25, thin = exp( - .7 * ls ) * ( 1. - dn * .5 );
+            float a = 1. - exp( - dn * cA.y * dt / 140. );
+            acc.rgb += tr * a * vec3( sun * mix( .7, 1., f ), f, thin ); tr *= 1. - a;
+            if ( tr < .01 ) break;
+          }
+        }
+        // far cloud melts toward the horizon
+        acc = vec4( acc.rgb, 1. - tr ) * exp( - t0 / 42000. );
+      }
+      if ( cC.x > 0. ) {
+        // high thin cloud behind: patches of fine strands combed by the wind
+        float t = shell( d.y, cC.y - camY );
+        vec2 p = d.xz * t * .00011; p = vec2( p.x * .82 + p.y * .57, p.y * .82 - p.x * .57 );
+        float w = fbm( vec2( p.x, p.y * 5. ) + 1.4 * vec2( n2( p * .8 ), n2( p * .8 + 9. ) ) );
+        float a = clamp( smoothstep( .42, .8, w ) * smoothstep( .45, .7, fbm( p * .45 + 3. ) ) * cC.x * exp( - t / 60000. ), 0., .75 );
+        acc += ( 1. - acc.a ) * a * vec4( .3, 1., .55, 1. );
+      }
+      gl_FragColor = acc;
+    }`;
+  const bakes = new Map(), STRIPS = 8;
+  let bakeScene = null, bakeCam = null, bakeMesh = null;
+  // Returns the shared bake for these clouds; call step() until it reports done (a strip per frame keeps slow GPUs smooth).
+  function bakeClouds(renderer, o, camY) {
+    const cl = o.clouds, u = skyUniforms(o), night = o.time === 'night';
+    const key = JSON.stringify([cl.cover, cl.opacity, cl.base, cl.thick, cl.scale, cl.soft, cl.erode, cl.shape, cl.cirrus, u.ld.value.toArray().map(x => +x.toFixed(2)), Math.round(camY / 150), night]);
+    let b = bakes.get(key);
+    if (b) { b.refs++; return b; }
+    const w = Math.min(FULL ? 4096 : 2048, renderer.capabilities.maxTextureSize), h = w / 4;
+    const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, wrapS: T.RepeatWrapping, wrapT: T.ClampToEdgeWrapping });
+    rt.scissorTest = true;
+    const m = new T.ShaderMaterial({ uniforms: { nz: u.nz, ld: u.ld, cA: u.cA, cB: u.cB, cC: u.cC, camY: U(camY) }, defines: { STEPS: FULL ? 64 : 40 },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: CLOUD, depthTest: false, depthWrite: false, toneMapped: false });
+    if (!bakeScene) { bakeScene = new T.Scene(); bakeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); bakeMesh = new T.Mesh(new T.PlaneGeometry(2, 2)); bakeMesh.frustumCulled = false; bakeScene.add(bakeMesh); }
+    b = { rt, refs: 1, key, strip: 0, done: false,
+      step(all) {
+        if (b.done) return true;
+        const keep = renderer.getRenderTarget(), auto = renderer.autoClear;
+        bakeMesh.material = m; renderer.autoClear = false;
+        do {
+          rt.scissor.set(Math.floor(b.strip * w / STRIPS), 0, Math.ceil(w / STRIPS), h);
+          renderer.setRenderTarget(rt); renderer.render(bakeScene, bakeCam);
+        } while (++b.strip < STRIPS && all);
+        renderer.setRenderTarget(keep); renderer.autoClear = auto;
+        if (b.strip >= STRIPS) { b.done = true; m.dispose(); }
+        return b.done;
+      } };
+    bakes.set(key, b);
+    return b;
+  }
+  function releaseBake(b) { if (b && --b.refs <= 0) { b.rt.dispose(); bakes.delete(b.key); } }
+
   let box = null;
   const domeGeo = () => box || (box = new T.BoxGeometry(2, 2, 2));
 
@@ -554,7 +596,8 @@
     }
     const first = add(new T.Mesh(tiny(), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, fog: false })));
     first.renderOrder = -1e9;
-    first.onBeforeRender = () => { G.sun.set(fogSun); G.tint.set(fogTint); G.h.set(fogH); active = h; };
+    let rdr = null, camY = 0, baked = null;
+    first.onBeforeRender = (r, sc, cam) => { G.sun.set(fogSun); G.tint.set(fogTint); G.h.set(fogH); active = h; rdr = r; camY = cam.position.y; };
     const last = add(new T.Mesh(tiny(), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, fog: false, transparent: true })));
     last.renderOrder = 1e9;
     last.onAfterRender = () => { G.tint[3] = 0; G.sun[3] = 0; };
@@ -581,6 +624,11 @@
       update(dt, camera, target) {
         if (dead) return;
         time += dt || 0; u.Q.value.z = time;
+        if (rdr && (o.clouds.cover > 0 || o.clouds.cirrus > 0)) {
+          if (!baked) { baked = bakeClouds(rdr, o, camY); u.ct.value = baked.rt.texture; }
+          // the clouds come in over a second once their panorama is complete
+          if (baked.step(false)) u.bake.value.x = Math.min(1, u.bake.value.x + (dt || .016) * 1.2);
+        }
         // weather is sized to the shot: a box around what the camera is looking at
         let d = 0;
         if (camera && target) d = camera.position.distanceTo(target);
@@ -594,6 +642,7 @@
       dispose() {
         if (dead) return; dead = true;
         for (const x of objs) { if (x.parent) x.parent.remove(x); if (x.geometry !== box) x.geometry.dispose(); x.material.dispose(); }
+        releaseBake(baked);
         if (S.skyMesh === dome) { S.skyMesh = prev.skyMesh; S.skyKey = prev.skyKey; if (prev.skyMesh) scene.add(prev.skyMesh); }
         scene.fog = prev.fog;
         if (active === h) { G.tint[3] = 0; G.sun[3] = 0; active = null; }
@@ -610,10 +659,12 @@
     const key = JSON.stringify(preset || {});
     if (envs.has(key)) return envs.get(key);
     if (pmremFor !== renderer) { pmrem = new T.PMREMGenerator(renderer); pmremFor = renderer; }
-    const sc = new T.Scene(), m = skyMaterial(resolved || resolve(preset), true);
+    const o = resolved || resolve(preset), sc = new T.Scene(), m = skyMaterial(o, true);
+    const b = o.clouds.cover > 0 || o.clouds.cirrus > 0 ? bakeClouds(renderer, o, 60) : null;
+    if (b) { b.step(true); m.uniforms.ct.value = b.rt.texture; m.uniforms.bake.value.x = 1; }
     const mesh = new T.Mesh(domeGeo(), m); mesh.frustumCulled = false; sc.add(mesh);
     const tex = pmrem.fromScene(sc, 0, .1, 100).texture;
-    m.dispose(); envs.set(key, tex);
+    m.dispose(); releaseBake(b); envs.set(key, tex);
     return tex;
   }
 
