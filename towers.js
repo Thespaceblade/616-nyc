@@ -167,27 +167,42 @@
       lamps.push([m,base,gain]);
       return m;
     }
-    function glass(name, color, k, power, pattern=true) {
+    function glass(name, color, k, power, pattern=true, daylight=0) {
       const m = named(name,new T.MeshPhysicalMaterial({
         color, metalness:k, roughness:.145, clearcoat:.3, clearcoatRoughness:.11,
         ...(pattern ? windows() : {}), emissive:0xffffff, envMapIntensity:watch ? .74 : 1
       }));
-      lamps.push([m,0,power]);
+      lamps.push([m,daylight,power]);
       return m;
     }
-    const stone = metal('Precast piers','#b7b3a9',.74,.1);
-    const trim = metal('Satin aluminium',watch ? '#899398' : '#c1c9cc');
+    const stone = watch ? metal('Graphite piers','#404d57',.38,.55) : metal('Precast piers','#b7b3a9',.74,.1);
+    const trim = metal('Satin aluminium',watch ? '#c0ccce' : '#c1c9cc');
     const girder = metal('Spandrels','#495664',.44,.46);
     const black = metal('Recesses','#17232d',.52,.38);
     const paving = metal('Granite','#696e72',.81,.08);
-    const edge = metal('Spine',stark ? '#b99775' : watch ? '#555e68' : '#a8b2bc',.25,.64);
+    const edge = metal('Spine',stark ? '#b99775' : watch ? '#a3b1b7' : '#a8b2bc',.25,.64);
     const brass = metal('Brass','#c59659');
-    const office = glass('Office bays','#bfc6cc',.31,.92);
+    const office = glass('Office bays',watch ? '#596772' : '#bfc6cc',.31,watch ? .3 : .92);
     const skin = glass('Curtain wall',watch ? '#52616c' : stark ? '#8597a4' : '#b3d4e3',.5,watch ? .22 : .4);
     const tint = glass('Canopy glazing',watch ? '#142531' : '#2e5268',.47,0,false);
     const warm = light('Cove lights','#ffd49a',.06,1.3);
     const ice = light('Deck lights','#a1e8ff',.18,1.45);
-    const crown = rebrand ? light('Crown lights','#94e7ff',.95,2.4) : trim;
+    const slot = watch && glass('Amber atrium','#df9a4e',.36,.44,true,.31);
+    if (watch) {
+      slot.emissive.set('#ff9429');
+      slot.envMapIntensity=.42;
+      // Continuous warm light behind the mullions, with brighter ceilings.
+      slot.emissiveMap=K.tex(K.cv(256,256,c=>{
+        c.fillStyle='#b59c84';
+        c.fillRect(0,0,256,256);
+        for (let j=0;j<16;j++) {
+          c.fillStyle='#fff5dc';
+          c.fillRect(0,j*16,256,3);
+          c.fillStyle='#46362a';
+          c.fillRect(j*16,0,1.5,256);
+        }
+      }));
+    }
     const beacon = light('Obstruction lights','#ff5234',.95,1.6);
     g.userData.setLit = value => {
       for (const [m,base,gain] of lamps) m.emissiveIntensity = base + gain*value;
@@ -251,6 +266,8 @@
       for (let j=0;j<6;j++) slab(trim,scale(slabPlan,1.012),74.6+j*.55,.14);
       slab(paving,scale(slabPlan,1.024),78,1);
       for (const s of sides) {
+        // The west plant bay becomes the foot of the glass blade.
+        if (watch && s<0) continue;
         hvac(s*47,35,0,5);
         hvac(s*38,79,0,4);
         for (let j=0;j<3;j++) box(girder,s*(41+j*.5),35.35,0,.28,.6,34);
@@ -278,10 +295,12 @@
       }
       return hi;
     }
-    const rake = y => 26-(y-79)*.26;
+    // The wider steel shoulders of the conversion flank the amber slot.
+    const toe=watch ? 30 : 26, slope=.26+(toe-26)/(joint-79);
+    const rake = y => toe-(y-79)*slope;
     function shaft() {
       const back = rear(15,18);
-      curtain(skin,back,79,125);
+      curtain(watch ? edge : skin,back,79,125);
       const bow = seq(24,t => [4+2.8*sin(t*PI),10*cos(t*PI)]);
       const face = y => [[rake(y),y,15.8],...bow.map(([x,z]) => [rake(y)+x,y,z]),[rake(y),y,-15.8]];
       wall(edge,face(79),face(joint),0,1);
@@ -310,40 +329,50 @@
             quad(m,a,b,c,d,[u(a),u(b),u(c),u(d)]);
           };
           const tip = Y => [wing(Y),18];
-          strip(skin,()=>[-15,18],tip);
+          strip(watch ? edge : skin,()=>[-15,18],tip);
           strip(edge,tip,Y=>[wing(Y),15.8]);
-          if (y<joint) strip(watch ? skin : office,Y=>[wing(Y),15.8],Y=>[rake(Y),15.8]);
+          if (y<joint) strip(watch ? (y<119 ? skin : slot) : office,Y=>[wing(Y),15.8],Y=>[rake(Y),15.8]);
           else strip(girder,Y=>[wing(Y),15.8],Y=>[lerp(rake(joint),tipX+.12,progress(Y)),15.8]);
         }
       }
       for (const s of sides) {
         rail(edge,ys.map(y=>[wing(y),y,s*17.95]),1.42,1.2);
         rail(trim,ys.map(y=>[wing(y)-.48,y,s*18.55]),.24,.22);
-        beam(edge,[26,79,s*15.8],[rake(joint),joint,s*15.8],2.55,1.6);
-        beam(trim,[24.7,79,s*16.48],[rake(joint)-1.3,joint,s*16.48],.32);
-        for (let i=-14;i<26;i+=2.5) {
-          const end = Math.min(joint,79+(26-i)/.26,wingHeight(i));
-          box(watch ? girder : stone,i,(79+end)/2,s*15.95,.38,end-79,.55);
+        beam(edge,[toe,79,s*15.8],[rake(joint),joint,s*15.8],watch ? 4.1 : 2.55,1.6);
+        beam(trim,[toe-1.3,79,s*16.48],[rake(joint)-1.3,joint,s*16.48],.32);
+        for (let i=-14;i<toe;i+=2.5) {
+          const end = Math.min(joint,79+(toe-i)/slope,wingHeight(i));
+          box(watch ? black : stone,i,(79+end)/2,s*15.95,watch ? .21 : .38,end-79,.55);
         }
+        if (watch) continue;
         for (let i=-14;i<tipX-1;i+=stark ? 3.85 : 4) {
           const y = wingHeight(i);
           box(stark ? edge : girder,i,(y+204)/2,s*18.12,stark ? 2.5 : .13,204-y,stark ? .98 : .28);
         }
       }
-      for (let i=0;i<32;i+=2) {
+      if (!watch) for (let i=0;i<32;i+=2) {
         const [x,z]=back[i];
         box(stark ? edge : girder,x,141.5,z,stark ? 2.08 : .18,125,stark ? .98 : .25,-i*PI/32);
       }
       for (let y=80;y<204;y+=4) {
         const w=wing(y);
         const path=[[w,-18],...back,[w,18]];
-        rail(stark ? girder : trim,path.map(q=>at(q,y)),stark ? .14 : .22);
+        if (!watch) rail(stark ? girder : trim,path.map(q=>at(q,y)),stark ? .14 : .22);
+        else if (y%12===0 && y<180) rail(girder,path.map(q=>at(q,y)),.075);
         if (y<joint) for (const s of sides)
           beam(watch ? girder : stone,[w,y,s*15.87],[rake(y),y,s*15.87],.46,.41);
       }
-      if (watch) for (let y=183;y<=203;y+=1.6) {
-        const w=wing(y);
-        rail(trim,[[w,-18.3],...rear(15.3,18.3),[w,18.3]].map(q=>at(q,y)),.46);
+      if (!watch) return;
+      // Recessed black band and horizontal metal blades below the deck.
+      const collar = (y,k) => [[wing(y)-.35,-18-k],...rear(15+k,18+k),[wing(y)-.35,18+k]].map(q=>at(q,y));
+      for (let i=0;i<18;i++) {
+        const y=181.5+i*1.2;
+        wall(black,collar(y,.12),collar(y+1.2,.12));
+        rail(trim,collar(y,.43),.29,.46);
+      }
+      for (const s of sides) for (const x of [-14,-5,4,13,22]) {
+        const bottom=Math.max(181.5,wingHeight(x+.6));
+        box(edge,x,(bottom+203.35)/2,s*18.25,.32,203.35-bottom,.48);
       }
     }
 
@@ -355,7 +384,7 @@
       slab(black,plate(15.8,18.8),204.62,.38);
       slab(stark ? paving : girder,plate(15.45,18.45),205,.1);
       const path = arc(nose,0,18.6,18.6,PI/2,-PI/2,48);
-      rail(watch ? crown : ice,path.map(p=>at(p,204.8)),.16);
+      rail(watch ? warm : ice,path.map(p=>at(p,204.8)),.16);
       for (let i=0;i<=48;i+=2) {
         const [x,z]=path[i];
         box(i%12 ? ice : beacon,x,205.19,z,.39,.16,.39);
@@ -366,13 +395,19 @@
         parapet(seq(13,t=>[-15+48*t,s*18.32]),205.1);
       }
       if (watch) {
-        // The old runway is now an observation terrace.
-        parapet(arc(nose,0,18.25,18.25,PI/2,-PI/2,48),205.1);
-        for (let i=0;i<13;i++) box(paving,29+i*1.55,205.14,0,1.45,.08,27);
+        // Clear helicopter apron, with flush landing lights and steps
+        // up to the recessed doors under the bridge.
+        slab(paving,circle(44,0,15.6),205.1,.08);
+        rail(trim,closed(circle(44,0,13.9)).map(p=>at(p,205.19)),.14);
+        for (let i=0;i<20;i++) {
+          const a=i*TAU/20;
+          box(warm,44+14.8*cos(a),205.2,14.8*sin(a),.23,.1,.56,a);
+        }
+        for (let i=0;i<6;i++)
+          box(girder,28-i*.85,205.2+i*.18,0,.9,.2+i*.36,15);
         for (const s of sides) {
-          box(black,39,205.56,s*12,12,.82,1.4);
-          box(edge,39,206,s*12,12.2,.14,1.5);
-          box(warm,39,205.38,s*11.25,11,.13,.1);
+          beam(trim,[28,206,s*7.5],[23.5,207.8,s*7.5],.14);
+          for (let j=0;j<3;j++) box(edge,24+j*2,206.4-j*.55,s*7.5,.12,1.42,.12);
         }
         return;
       }
@@ -601,14 +636,14 @@
         box(girder,x,211,z,.33,11.8,.33);
       }
       for (const y of [208,211,214])
-        rail(y===214 ? crown : trim,rear(14.08,17.08).map(q=>at(q,y)),.19);
+        rail(trim,rear(14.08,17.08).map(q=>at(q,y)),.19);
       for (const s of sides) {
         box(black,10,210.95,s*14,29,11.7,1);
         relief(girder,[[-6,205.15],[19,205.15],[26,217],[-6,217]],s>0 ? 14.2 : -16.8,2.6,.12);
         for (let j=0;j<5;j++) {
           const y=206.2+2.25*j;
           box(black,7+j*.6,y,s*16.9,23+j*1.2,1.65,.2);
-          box(j===3 ? crown : trim,7+j*.6,y-.64,s*17.2,23+j*1.2,.18,.52);
+          box(trim,7+j*.6,y-.64,s*17.2,23+j*1.2,.18,.52);
         }
         for (let j=0;j<6;j++) {
           box(girder,-2+j*4.55,210.8,s*13.3,.38,11.4,.56);
@@ -635,9 +670,9 @@
       }
       const plan = (x,d,r) => [...rear(r,d),[x-3,d],[x,d-3],[x,3-d],[x-3,-d]];
       slab(edge,plan(29,18,14.3),216.75,1.07);
-      slab(crown,plan(29.3,18.2,14.5),217.82,.35);
+      slab(trim,plan(29.3,18.2,14.5),217.82,.35);
       const lower = closed(plan(28.8,17.55,14.1)), upper = closed(plan(34,18,14.4));
-      const bridge = rebrand ? glass('Illuminated gallery','#7798ab',.44,1.48) : skin;
+      const bridge = watch ? glass('Command level','#476479',.5,.46) : skin;
       wall(bridge,lower.map(q=>at(q,218.17)),upper.map(q=>at(q,232)));
       for (let i=0;i<lower.length-1;i++) {
         const [x,z]=lower[i], [u,v]=lower[i+1];
@@ -649,17 +684,27 @@
       }
       for (const s of sides) {
         for (const x of [7,20]) beam(edge,[x,218,s*18],[x+5.2,232,s*18.35],1.34,.9);
-        if (watch) beam(trim,[7,218,s*18.25],[.5,232,s*18.5],1.34,.92);
-        for (let i=0;i<4;i++) box(crown,12+i*4,216.51,s*15,2.8,.44,.82);
+        if (watch) {
+          relief(edge,[[-15,218.15],[2.4,218.15],[-4,232.15],[-15,232.15]],s>0 ? 17.96 : -18.64,.68,.07);
+          beam(trim,[7,218,s*18.25],[.5,232,s*18.5],1.34,.92);
+          beam(trim,[2.4,218,s*18.3],[-4,232,s*18.55],1.32,.91);
+          beam(warm,[25.9,231.6,s*18.5],[30.8,231.6,s*18.5],.35);
+        }
+        for (let i=0;i<4;i++) box(trim,12+i*4,216.51,s*15,2.8,.44,.82);
       }
-      for (let j=1;j<4;j++) {
+      if (!watch) for (let j=1;j<4;j++) {
         const y=218+j*3.5;
         rail(girder,closed(plan(28.8+1.3*j,17.7+.115*j,14.29)).map(q=>at(q,y)),.26);
       }
-      slab(rebrand ? crown : black,plan(34.3,18.3,14.8),232,.74);
+      slab(black,plan(34.3,18.3,14.8),232,.74);
       slab(trim,plan(35,18.7,15),232.74,1.52);
-      slab(crown,plan(35.2,18.83,15.1),234.26,.44);
+      slab(trim,plan(35.2,18.83,15.1),234.26,.44);
       slab(girder,plan(34.5,18.35,14.85),234.7,.54);
+      if (watch) {
+        watchRoof();
+        if (rebrand) newInsignia();
+        return;
+      }
       // Glazed roof lights with a raised perimeter curb.
       for (let i=0;i<3;i++) {
         const x=15+i*6;
@@ -674,51 +719,156 @@
 
     function sweepRoof() {
       // Twin rails sweep up into the high, offset back of the crown.
-      const height = watch ? 253 : 268;
+      const height = 268;
       const sweep = seq(28,t=>[10-19*sin(t*PI/2),235.24+(height-235.24)*(1-cos(t*PI/2))]);
       const cheek = [[-28,235.24],...sweep,[-22,height],[-22,height-9],[-28,height-11]];
       relief(edge,cheek,-15.6,31.2,.36);
       for (const s of sides) {
         relief(skin,[[-27,235.55],...sweep.map(([x,y])=>[x-1.2,y+.31]),[-21.3,height+.31],[-21.3,height-9.3],[-27,height-11.3]],s>0 ? 16 : -16.25,.25,0);
-        rail(crown,sweep.map(([x,y])=>[x,y,s*16.12]),.82,.57);
-        rail(crown,sweep.map(([x,y])=>[x,y+.35,s*10.4]),.64,.53);
+        rail(trim,sweep.map(([x,y])=>[x,y,s*16.12]),.82,.57);
+        rail(trim,sweep.map(([x,y])=>[x,y+.35,s*10.4]),.64,.53);
         for (let j=0;j<5;j++) box(girder,-19.5+j*2.2,(235+height)/2,s*16.3,.21,height-235,.18);
       }
       for (let i=1;i<sweep.length;i++) {
         const [x,y]=sweep[i-1], [u,v]=sweep[i];
         quad(tint,[x+.39,y+.39,10],[x+.39,y+.39,-10],[u+.39,v+.39,-10],[u+.39,v+.39,10]);
-        if (i%3===0) box(crown,u+.52,v+.52,0,.22,.22,20.5);
+        if (i%3===0) box(trim,u+.52,v+.52,0,.22,.22,20.5);
       }
-      if (watch) {
-        // The conversion exposes part of the dark steel frame above the
-        // silver cowl. Keep the skyline identical after the rebranding.
-        for (const s of sides) {
-          const post = (i,t) => [-28+5.4*i+t*(4-1.4*i),235+t*(44-i*2),s*(13-t*3)];
-          for (let i=0;i<4;i++) {
-            beam(edge,post(i,0),post(i,1),1.3,1.25);
-            beam(crown,post(i,.45),post(i,1),.54,1.4);
-            if (i===3) continue;
-            for (let j=0;j<9;j++) {
-              const a=post(i,j/9), b=post(i+1,j/9);
-              const c=post(i+1,(j+1)/9), d=post(i,(j+1)/9);
-              beam(girder,a,b,.48);
-              if (j<8-i) {
-                if (s>0) quad(tint,a,b,c,d);
-                else quad(tint,b,a,d,c);
-              } else beam(edge,a,c,.36);
+      serviceWall(-28,235.8,256.5,28);
+      serviceWall(-22,259.5,267.7,28);
+      for (const s of sides) box(beacon,-20,268.6,s*14,.43,.58,.43);
+    }
+
+    function watchRoof() {
+      // Low silver cowl over the command room. Its upturned heel meets
+      // the narrower tower of glass behind it.
+      const sweep=seq(24,t=>[13-22*sin(t*PI/2),235.25+17.5*(1-cos(t*PI/2))]);
+      relief(edge,[[-21,235.25],...sweep,[-17,252.75]],-16.6,33.2,.27);
+      for (const s of sides) {
+        rail(trim,sweep.map(([x,y])=>[x,y+.24,s*16.5]),.42);
+        for (let j=0;j<6;j++) {
+          const [x,y]=sweep[12+j*2];
+          beam(girder,[x,235.32,s*16.9],[x,y,s*16.9],.09);
+        }
+        hvac(28,235.24,s*9,2);
+      }
+      for (let j=3;j<24;j+=3) {
+        const [x,y]=sweep[j];
+        box(girder,x+.25,y+.26,0,.13,.13,32.8);
+      }
+      box(girder,19,235.44,0,11,.4,25);
+      for (let j=-3;j<=3;j++) box(tint,19,235.7,j*3.5,10.6,.15,3.27);
+
+      const obsidian=glass('West blade glass','#637f91',.53,.14);
+      obsidian.roughness=.105;
+      obsidian.envMapIntensity=1.22;
+      const crystal=glass('Spire glass',rebrand ? '#b6d3e3' : '#486777',.4,0,false);
+      crystal.roughness=.12;
+      crystal.envMapIntensity=1.08;
+      const graphite=metal('Fin edges','#293d49',.22,.65);
+      const mullion=metal('Blade mullions','#6a8291',.26,.63);
+
+      // The west blade grows out of the podium, then pulls away from the
+      // shaft. Keep the inner edge clear even at the widest floor (25 m).
+      const lens=closed([[-1,0],[-.84,.57],[-.48,.9],[.03,1],[.53,.87],[.86,.56],
+        [1,.08],[.94,-.43],[.65,-.83],[.12,-1],[-.43,-.88],[-.81,-.55]]);
+      function bladeSection(y) {
+        const t=Math.max(0,(y-79)/(285-79));
+        const width=y<79 ? lerp(16,25,(y-34.97)/(79-34.97)) : 25*(1-t**1.55);
+        const east=-34.8-3.3*t, depth=11.6*(1-t*t);
+        return lens.map(([x,z])=>[east+(x-1)*width/2,y,z*depth]);
+      }
+      // Asymmetric planes meeting at a single vertex keep the glazed
+      // crown sharp, with broad uninterrupted reflections on its faces.
+      const apex=[-22.4,289,-2.5];
+      const foot=closed([[-29,5],[-26,14],[-16,15],[-9,8],[-9,-9],[-17,-15],[-27,-13],[-29,-6]]);
+      const spireSection=y=>foot.map(([x,z])=>{
+        const t=(y-235.24)/(apex[1]-235.24);
+        return [lerp(x,apex[0],t),y,lerp(z,apex[2],t)];
+      });
+      function glaze(section,levels,tip,material,openFrom) {
+        const fin=material===obsidian;
+        let a=section(levels[0]);
+        for (let j=1;j<levels.length;j++) {
+          const y=levels[j-1], b=section(levels[j]);
+          const open=!rebrand && y>=openFrom;
+          // Each bay spans two panes until the section narrows near the tip.
+          const panes=y<212 ? 2 : 1;
+          for (let k=0;k<a.length-1;k++) {
+            if (open && (k+j)%3!==0) {
+              beam(graphite,a[k],b[k+1],.22);
+            } else {
+              const u=k*panes/16, v=j/16, w=u+panes/16, h=v+1/16;
+              quad(material,a[k],a[k+1],b[k+1],b[k],[[u,v],[w,v],[w,h],[u,h]]);
+            }
+            if (fin || open) beam(open ? girder : graphite,a[k],a[k+1],open ? .36 : .17);
+            beam(open ? girder : fin ? mullion : edge,a[k],b[k],open ? .39 : fin ? .2 : .14);
+            if (fin && panes===2) {
+              const mid=p=>p[k].map((c,i)=>(c+p[k+1][i])/2);
+              beam(graphite,mid(a),mid(b),.12);
             }
           }
-          box(beacon,...post(0,1),.51,.64,.51);
-          if (s>0) for (let j=0;j<8;j++) {
-            const [x,y,z]=post(0,j/8);
-            beam(edge,[x,y,z],[x,y,-z],.47);
-          }
+          a=b;
         }
-        relief(black,[[-27.5,235.6],[-15,235.6],[-17,268],[-24.4,273]],-9.6,19.2,.16);
-      } else {
-        serviceWall(-28,235.8,256.5,28);
-        serviceWall(-22,259.5,267.7,28);
-        for (const s of sides) box(beacon,-20,268.6,s*14,.43,.58,.43);
+        for (let k=0;k<a.length-1;k++) {
+          const p=new T.Vector3(...a[k]);
+          const n=new T.Vector3(...a[k+1]).sub(p).cross(new T.Vector3(...tip).sub(p)).normalize();
+          batch(material).tri(a[k],a[k+1],tip,n.toArray());
+        }
+      }
+      glaze(bladeSection,[34.97,...seq(9,t=>38+t*36),79,...seq(48,t=>84+192*t)],
+        [-38.1,285,0],obsidian,240);
+      glaze(spireSection,[235.24,252,257,262,267,272,277,282],apex,crystal,252);
+      for (const y of [91,143,198]) {
+        box(graphite,-33,y,0,11.4,2.5,4.5);
+        box(tint,-33,y+.18,0,11.35,1.7,4.6);
+        for (const s of sides) box(warm,-33,y-.8,2.33*s,10.8,.11,.08);
+      }
+    }
+
+    // The later exterior uses a drum and a long silver A. The crossbar
+    // tapers out on the left, unlike the 2015 right-facing arrow.
+    function newInsignia() {
+      const red=light('Crimson enamel','#a31820',.17,.57);
+      const silver=light('New Avengers silver','#eef3f6',.19,.89);
+      silver.metalness=.53;
+      silver.roughness=.2;
+      const rim=metal('Oxidised steel bezel','#25262b',.29,.65);
+      const chrome=metal('Logo bevel','#c7d4dc',.17,.74);
+      const cx=.5, cy=116;
+      const disc=r=>circle(cx,cy,r,80);
+      const outline=[[-19,-24],[-1.6,23.7],[-.5,24.6],[6.9,24.6],[7.6,-14.1],
+        [.7,-16.7],[.7,-12.2],[-6.82,-12.2],[-11.2,-24]];
+      const counter=[[-6,-9.65],[.16,4.25],[.65,-9.65]];
+      for (const s of sides) {
+        const place=points=>points.map(([x,y])=>[cx+s*x,cy+y]);
+        function layer(material,shape,start,depth,bevel,holes=[],face=material) {
+          relief(material,shape,s===1 ? start : -start-depth,depth,bevel,holes,face,s);
+        }
+        // Structural backing reaches into the window recess. Three stepped
+        // circular sections create a deep shadow line around the inset red face.
+        for (let i=-1;i<=1;i++) {
+          box(girder,cx+i*9,cy-5,s*16.8,5.7,34-Math.abs(i)*3,3.5);
+          box(black,cx+i*9,cy-4,s*18.4,6.2,32-Math.abs(i)*3,1.5);
+        }
+        for (const [x,y] of [[2,11],[4,-6],[-8,-7],[-2,-11]])
+          box(rim,cx+s*x,cy+y,21.58*s,2,2,1.14);
+        layer(black,disc(18.15),17,3.82,.31);
+        layer(rim,disc(17.95),20.8,.96,.18,[disc(16.98)]);
+        layer(red,disc(17.1),20.78,.61,.12);
+        layer(chrome,disc(17.15),21.76,.13,.045,[disc(16.99)]);
+        // Project the polished face beyond a deeper, dark metal return.
+        const letter=place(outline), holes=[place(counter)];
+        const arrow=place([[-22.4,-9.68],[-10.9,-9.68],[-11.84,-12.15]]);
+        layer(rim,letter,22.1,1.96,.4,holes);
+        layer(chrome,letter,24.21,.43,.24,holes,silver);
+        layer(rim,arrow,22.05,2,.17);
+        layer(chrome,arrow,24.1,.48,.1,[],silver);
+        // The fine circular joint continues across the upper and lower strokes.
+        for (const [a,b] of [[1.15,1.82],[3.81,4.29]]) {
+          const line=arc(0,0,17,17,a,b,18);
+          rail(rim,place(line).map(([x,y])=>[x,y,24.89*s]),.16,.13);
+        }
       }
     }
 
