@@ -158,7 +158,7 @@ window.SC = (() => {
     const p = mg(met, -330, -700), t = mg(met, 0, 0);
     S.cam = cam([p[0], 170, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
     if (heist) { const q = mg(met, 210, -330); S.cam = cam([q[0], 70, q[1]], [t[0], 120, t[1]], 46); }
-    else battleBeats(S, S.cam, [hero[0], deckY, hero[1]], mg(gct, 0, -300));
+    else battleBeats(S, S.cam, [hero[0], deckY, hero[1]], [[...mg(gct, -60, -760), 175], [...mg(gct, 1, -430), 70], [...mg(gct, 1, -200), 24]]);   // swoop in over Murray Hill and down the Park Ave canyon
     const h = mg(met, -700, -900); S.hero = cam([h[0], 260, h[1]], [t[0], 220, t[1]], 40);
   }
   // Camera beats for the battle: the wide view of the portal over Stark Tower, a swoop down Park Avenue to the
@@ -167,20 +167,23 @@ window.SC = (() => {
   function battleBeats(S, wide, c, via) {
     S.camPlanned = true; S.swing = 1e-6;   // keeps the viewer's own swing and auto-rotate out of the way
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const V = (a) => new T.Vector3(a[0], a[1], a[2]), W0 = V(wide.p), WT = V(wide.t), C0 = V(c), A0 = GRID, RC = 6.6;
-    const ctl = V([via[0], 150, via[1]]), ctlT = V([c[0], 40, c[2]]), sm = x => x * x * (3 - 2 * x);
-    const D = { wide: 16, down: 7, circle: 18, up: 7 }, per = D.wide + D.down + D.circle + D.up;
+    const V = (a) => new T.Vector3(a[0], a[1], a[2]), W0 = V(wide.p), WT = V(wide.t), C0 = V(c), A0 = GRID, RC = 6.6, sm = x => x * x * (3 - 2 * x);
+    const D = { wide: 16, down: 8, circle: 18, up: 7 }, per = D.wide + D.down + D.circle + D.up;
     const ringAt = (a, P, Q) => { P.set(C0.x + Math.sin(a) * RC, C0.y + 1.75, C0.z + Math.cos(a) * RC); Q.set(C0.x, C0.y + 1.9, C0.z); };
-    const bez = (a, b, m, u, out) => out.copy(a).multiplyScalar((1 - u) * (1 - u)).addScaledVector(m, 2 * u * (1 - u)).addScaledVector(b, u * u);
     const P = new T.Vector3(), Q = new T.Vector3(), P1 = new T.Vector3(), Q1 = new T.Vector3(), Pw = new T.Vector3();
+    const swayed = (k, out) => { const a = Math.sin(k * Math.PI * 2) * .3, d = W0.clone().sub(WT); out.set(WT.x + d.x * Math.cos(a) + d.z * Math.sin(a), W0.y, WT.z - d.x * Math.sin(a) + d.z * Math.cos(a)); };
+    // the swoop: from the wide view, over the rooftops and down the canyon to chest height beside the group
+    swayed(.5, Pw); ringAt(A0, P1, Q1);
+    const dive = new T.CatmullRomCurve3([Pw.clone(), ...via.map(q => V([q[0], q[2], q[1]])), P1.clone()], false, 'centripetal');
+    const back = new T.CatmullRomCurve3([P1.clone(), ...via.slice().reverse().map(q => V([q[0], q[2], q[1]])), (swayed(0, Pw), Pw.clone())], false, 'centripetal');
+    const look = (u, out) => { const k = sm(Math.min(1, u * 1.5)); out.copy(WT).lerp(Q1, k); };
     function pose(t) {   // -> fov; sets P (camera) and Q (target)
-      const swayed = (k, out) => { const a = Math.sin(k * Math.PI * 2) * .3, d = W0.clone().sub(WT); out.set(WT.x + d.x * Math.cos(a) + d.z * Math.sin(a), W0.y, WT.z - d.x * Math.sin(a) + d.z * Math.cos(a)); };
       if (t < D.wide) { swayed(t / D.wide * .5, P); Q.copy(WT); return wide.fov; }
       t -= D.wide;
-      if (t < D.down) { const u = sm(t / D.down); swayed(.5, Pw); ringAt(A0, P1, Q1); bez(Pw, P1, ctl, u, P); bez(WT, Q1, ctlT, u, Q); return wide.fov + (50 - wide.fov) * u; }
+      if (t < D.down) { const u = sm(t / D.down); dive.getPointAt(u, P); look(u, Q); return wide.fov + (50 - wide.fov) * u; }
       t -= D.down;
       if (t < D.circle) { ringAt(A0 + sm(t / D.circle) * Math.PI * 2, P, Q); return 50; }
-      t -= D.circle; const u = sm(t / D.up); ringAt(A0, P1, Q1); swayed(0, Pw); bez(P1, Pw, ctl, u, P); bez(Q1, WT, ctlT, u, Q); return 50 + (wide.fov - 50) * u;
+      t -= D.circle; const u = sm(t / D.up); back.getPointAt(u, P); look(1 - u, Q); return 50 + (wide.fov - 50) * u;
     }
     S.beatPose = t => { const f = pose(((t % per) + per) % per); return { p: P.toArray(), t: Q.toArray(), fov: f }; };
     const st = new WeakMap();
