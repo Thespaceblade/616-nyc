@@ -183,11 +183,15 @@ window.K = (() => {
         }
         float closed=step(.56,room.z)*step(1.-room.g*.87,pane.y);
         finish=mix(finish,vec3(.145,.151,.141),.43*closed*glass*detail);
-        finish*=1.+glass*detail*(room.x-.5)*.48;
+        finish*=1.+glass*detail*(room.x-.5)*mix(.48,.22,curtain);
         diffuseColor.rgb=finish*(.77+.23*smoothstep(0.,.83,level));
         float on=step(1.-nycType.z*(.42+floorKey.z),room.x)*(1.-belt);
         float light=on*(.28+room.g*.72)*(1.-.58*closed);
+        // Office glazing reads as a continuous floor at distance.
+        float office=curtain*(1.-detail);
+        light=mix(light,(.025+.28*step(.81,floorKey.z))*(1.-belt),office);
         vec3 lamp=mix(vec3(1.,.54,.22),vec3(.51,.72,1.),step(.73,room.y));
+        lamp=mix(lamp,vec3(.92,.79,.61),office);
         // Preserve the mullions and the sash across lit windows.
         float subpane=fract(pane.x*nycType.w);
         float frame=smoothstep(.012,.041,min(subpane,1.-subpane))*smoothstep(.014,.034,abs(pane.y-nycSash));
@@ -871,10 +875,11 @@ window.K = (() => {
   }
   function roofTint(st,year,built,rand) {
     const newer=built>=1980 || STY[st].cw;
+    if (year>=2000 && newer && rand()<.033) return C('#566453');
     const cool=year>=1980 && rand() < (newer ? .46 : year>=2010 ? .19 : .07);
     const options=cool ? ['#c4c5c1','#d2d2cc','#b7bbba'] :
       newer ? ['#868885','#777b80','#51585e','#95958f'] :
-      ['#484847','#626059','#524f49','#36393c','#797871','#484e50'];
+      ['#484847','#62615d','#674d42','#36393c','#797871','#484e50'];
     return C(options[Math.floor(rand()*options.length)]).multiplyScalar(.86+.29*rand());
   }
   function realCity(S, D, o = {}) {
@@ -958,33 +963,181 @@ window.K = (() => {
     for (const h of p.slice(1)) s.holes.push(new T.Path(toPts(h).map(([x, z]) => new T.Vector2(x, -z))));
     return s;
   }
-  // Round the coarse census outline only. Limit corner cuts to protect
-  // narrow channels and leave the detailed NYC pier geometry intact.
-  function softenCoast(flat) {
-    const ring = toPts(flat), out = [];
-    ring.forEach(([x,z], i) => {
-      for (const j of [i + ring.length - 1, i + 1]) {
-        const [a,b] = ring[j % ring.length], dx = a-x, dz = b-z;
-        const k = Math.min(.23, 85 / Math.max(1, Math.hypot(dx,dz)));
-        out.push(10 * (x + dx*k), 10 * (z + dz*k));
+  // Seamless value noise in world metres. Mipmaps integrate tree crowns and
+  // ripples into larger swaths of colour as the camera rises.
+  function terrainMap(size, metres, seed, paint) {
+    const random = rng(seed);
+    const values = Float32Array.from({length:256*256}, () => random()-.5);
+    const at = (i,j) => values[(i&255) + ((j&255)<<8)];
+    const smooth = a => a*a*(3-2*a);
+    function noise(x,y,count) {
+      x *= count/size; y *= count/size;
+      const i = Math.floor(x), j = Math.floor(y);
+      const a = smooth(x-i), b = smooth(y-j);
+      const u = (i+1)%count, v = (j+1)%count;
+      return (1-b)*((1-a)*at(i,j)+a*at(u,j))+b*((1-a)*at(i,v)+a*at(u,v));
+    }
+    const map = tex(cv(size,size,g => {
+      const pixels = g.createImageData(size,size);
+      for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+        const rgb = paint(x,y,noise,random);
+        const i = 4*(x+size*y);
+        pixels.data[i] = rgb[0]; pixels.data[i+1] = rgb[1];
+        pixels.data[i+2] = rgb[2]; pixels.data[i+3] = 255;
       }
-    });
-    return out;
+      g.putImageData(pixels,0,0);
+    }));
+    map.repeat.setScalar(1/metres);
+    return map;
   }
 
-  // A low-contrast, mipmapped backdrop for the unmodelled mainland.
-  function mainlandMap() {
-    const R = rng(37);
-    const map = tex(cv(512, 512, c => {
-      c.fillStyle = '#aab6b0'; c.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 1100; i++) {
-        const x = Math.floor(R()*32)*16, y = Math.floor(R()*64)*8;
-        c.fillStyle = R() < .25 ? '#718f7c' : R() < .5 ? '#cbd1cf' : '#94a5a8';
-        c.fillRect(x+1, y+1, 14, 6);
+  // Overview only. A 64 m roof tile stores membrane reflectance in R and
+  // neutral fittings in G. The two contributions add in linear light so a
+  // galvanized fan box stays the same colour over tar or a white roof.
+  function overviewRoof() {
+    return tex(cv(1024,1024,g => {
+      const r=rng(1249);
+      const rect=(x,y,w,h,col)=>{
+        g.fillStyle=col; g.fillRect(x,y,w,h);
+      };
+      rect(0,0,1024,1024,'#c80000');
+      for (let j=0; j<1024; j+=32) {
+        rect(0,j,1024,32,'rgba(255,0,0,'+r()*.32+')');
+        rect(0,j,1024,1,'#660000');
+        rect(0,j+1,1024,1,'#ed0000');
+        for (let x=r()*224; x<1024; x+=224) rect(x,j,1,32,'#920000');
       }
+      for (let i=0; i<200; i++)
+        rect(r()*1024,r()*1024,8+r()*124,4+r()*52,r()<.5?'#3a000020':'#ff00002a');
+      for (let i=0; i<64; i++) {
+        const x=8+i%8*128+r()*42, y=32+(i>>3)*128+r()*43;
+        if (r()<.66) continue;
+        const count=1+Math.floor(r()*3), w=24*count;
+        rect(x+12,y-12,w+7,38,'#100000aa');
+        rect(x-3,y-4,w+6,38,'#000900');
+        rect(x,y,w,32,'#004900');
+        rect(x,y+29,w,3,'#009700');
+        for (let j=0; j<count; j++) {
+          const u=x+j*24;
+          rect(u,y,2,32,'#002600');
+          if (i%3) {
+            for (const [radius,col] of [[10,'#001700'],[8,'#000800'],[3,'#006400']]) {
+              g.beginPath(); g.arc(u+12,y+14,radius,0,2*Math.PI); g.fillStyle=col; g.fill();
+            }
+          } else for(let k=0;k<6;k++) rect(u+4,y+3+k*4,17,2,'#001a00');
+        }
+        if (r()<.5) {
+          rect(x+7,y+32,9,41,'#340000');
+          rect(x+3,y+32,9,40,'#006400');
+        }
+      }
+    }),false);
+  }
+
+  function canopyMap() {
+    return terrainMap(1024, 1780, 716, (x,y,n,r) => {
+      const crown = n(x,y,256);
+      const mass = n(x,y,8)+.75*n(x,y,32)+.53*n(x,y,64)+.43*crown;
+      const trees = T.MathUtils.smoothstep(mass,-.35,.09);
+      // Bright southwest faces and a darker northeast edge on each crown.
+      const light = crown-n(x+1.6,y+1.2,256);
+      const v = 228 + 21*mass + 12*r() + trees*(-79+52*crown+55*light);
+      return [v-20*trees,v,v+13*trees];
+    });
+  }
+
+  let currents;
+  function estuary(material) {
+    // The ripples move on an 80 m repeat. Broad colour variation has a
+    // separate, fixed projection so the entire harbour doesn't slide.
+    currents ??= shared(terrainMap(512, 4096, 118, (x,y,n) => {
+      const tide = n(x,y,4)+.6*n(x,y,8)+.35*n(x,y,32)+.17*n(x,y,128);
+      return [220+43*tide,224+28*tide,226+12*tide];
     }));
-    map.rotation = .36; map.repeat.set(1/3600, 1/3600);
-    return map;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.estuary = {value:currents};
+      shader.vertexShader = 'varying vec2 estuaryUV;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', `#include <begin_vertex>
+        estuaryUV = position.xy/4096.;`);
+      // A second, rotated sample nine times larger hides the 4 km repeat
+      // from whole-city altitude, where mipmaps have averaged the first.
+      shader.fragmentShader = 'varying vec2 estuaryUV; uniform sampler2D estuary;\n' + shader.fragmentShader.replace(
+        '#include <map_fragment>', `
+        vec2 reach = mat2(.8,.6,-.6,.8)*estuaryUV*.113 + .37;
+        diffuseColor.rgb *= mix(texture2D(estuary,estuaryUV).rgb,texture2D(estuary,reach).rgb,.62);`);
+    };
+  }
+
+  // Citywide street colour layer. One pair of overlapping ribbons per
+  // segment, with pavement below asphalt so crossings stay continuous.
+  // Endpoints are delta-coded integer metres (tools/overview.py).
+  function streetSurface(S, encoded, shade) {
+    const tiles = new Map(), point = new T.Vector3();
+    let cursor = 0, x = 0, z = 0;
+    function read() {
+      let value = 0, shift = 0, digit;
+      do {
+        digit = encoded.charCodeAt(cursor++)-63;
+        value |= (digit&31)<<shift;
+        shift += 5;
+      } while (digit>=32);
+      return (value>>>1)^-(value&1);
+    }
+    while (cursor<encoded.length) {
+      const width = read(), count = read();
+      for (let j=0; j<count; j++) {
+        const a=x, b=z;
+        x+=read(); z+=read();
+        if (!j || (x===a && z===b)) continue;
+        const walk = width>0 && width<=32;
+        const key = 2*(Math.floor(a/8000)*16 + Math.floor(b/8000)) + Number(walk);
+        if (!tiles.has(key)) tiles.set(key, {segments:[], bounds:new T.Box3(), walk});
+        const {segments,bounds} = tiles.get(key);
+        segments.push(a,b,x-a,z-b,width);
+        bounds.expandByPoint(point.set(a,0,b));
+        bounds.expandByPoint(point.set(x,0,z));
+      }
+    }
+    const mat = new T.MeshLambertMaterial({vertexColors:true});
+    mat.onBeforeCompile = shader => {
+      shader.vertexShader = 'attribute vec4 street; attribute float section;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', `
+        vec2 axis = normalize(street.zw);
+        float lane = position.y;
+        float w = section>32. ? section-32. : abs(section);
+        float walk = section>0. && section<=32. ? clamp(.26*w,2.2,4.6) : 0.;
+        float halfWidth = .5*w + (1.-lane)*walk;
+        vec2 p = street.xy + position.x*street.zw + halfWidth*(
+          axis*(position.x-.5)*1.4 + vec2(-axis.y,axis.x)*position.z);
+        vec3 transformed = vec3(p.x,.41+.17*lane,p.y);
+      `).replace('#include <color_vertex>', `#include <color_vertex>
+        if (section<0.) vColor = vec3(.196,.176,.142);`);
+    };
+    shade?.apply(mat);
+    const corners = [], normals = [], colors = [];
+    for (const lane of [0,1]) {
+      const col = C(lane ? '#404449' : '#898983');
+      for (const [i,j] of [[0,1],[1,1],[1,-1],[0,-1]]) {
+        corners.push(i,lane,j); normals.push(0,1,0);
+        colors.push(col.r,col.g,col.b);
+      }
+    }
+    for (const {segments,bounds,walk} of tiles.values()) {
+      const g = new T.InstancedBufferGeometry();
+      g.setIndex(walk ? [0,1,2,0,2,3,4,5,6,4,6,7] : [4,5,6,4,6,7]);
+      g.setAttribute('position',new T.Float32BufferAttribute(corners,3));
+      g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const buffer = new T.InstancedInterleavedBuffer(new Float32Array(segments),5);
+      g.setAttribute('street',new T.InterleavedBufferAttribute(buffer,4,0));
+      g.setAttribute('section',new T.InterleavedBufferAttribute(buffer,1,4));
+      g.instanceCount = buffer.count;
+      g.boundingBox = bounds.expandByScalar(32);
+      g.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      const mesh = new T.Mesh(g,mat);
+      mesh.name = 'Street surfaces';
+      S.add(mesh);
+    }
   }
 
   // Depth fog alone misses map boundaries seen from high above or across a
@@ -1025,13 +1178,23 @@ window.K = (() => {
     const wy = o.wy ?? -1.2, size = o.size || 8000;
     // Extend beyond the fully fogged range, preserving the ripple wavelength.
     const width = Math.max(size, (S.scene.fog?.far || 4000) * 6);
-    const river=water(S, { col: o.water || '#081d28', y: wy, rep: (o.rep || 125) * width / size, w: width, d: width });
-    if(!o.overview)edgeMist(river.material,D);
+    const river=water(S, { col: o.water || '#172e39', y: wy, rep: (o.rep || 125) * width / size, w: width, d: width });
+    river.name = 'Harbour';
+    estuary(river.material);
+    if (o.overview) {
+      Object.assign(river.material, {roughness:.68, envMapIntensity:.3, clearcoat:0, specularIntensity:.5, depthWrite:false});
+      river.material.normalScale.set(.43,.36);
+      // The sea is the lowest surface and hundreds of km wide. Interpolated
+      // depth across it is too coarse to sort against land 3 m above from
+      // a low camera, so draw it first and let everything else cover it.
+      river.renderOrder = -900;
+    } else edgeMist(river.material,D);
     const shore = new Batch(), edge = [];
     const add = (list, mat, y, coast = false) => {
       if (!list?.length) return;
       const g = new T.ShapeGeometry(list.map(polyShape), 1);
       if(!o.overview)edgeMist(mat,D);
+      else o.shade?.apply(mat);
       const m = new T.Mesh(g, mat);
       m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; S.add(m);
       if (!coast) return;
@@ -1048,12 +1211,30 @@ window.K = (() => {
     };
     const lt = cv(256, 256, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); const R = rng(9); for (let i = 0; i < 6000; i++) { const v = R() < .5 ? 0 : 255; c.fillStyle = `rgba(${v},${v},${v},.06)`; c.fillRect(R() * 256, R() * 256, 2, 2); } });
     const t = tex(lt); t.repeat.set(.05, .05);
-    add(D.land, new T.MeshStandardMaterial({ color: o.land || '#3b3c3f', map: t, roughness: o.rough ?? .93, metalness: o.metal || 0 }), 0, true);
-    const nj = o.overview ? D.nj.map(p => p.map(softenCoast)) : D.nj;
-    add(nj, new T.MeshStandardMaterial({ color: o.nj || '#313236', map: o.overview ? mainlandMap() : null, roughness: .95 }), 0, true);
+    // A mottled ground plane in the spaces between footprints, with
+    // courtyards and verges breaking up otherwise uniform grey blocks.
+    const baseMap = o.overview ? terrainMap(512,1180,13,(x,y,n,r)=>{
+      const patch = n(x,y,32) + .6*n(x,y,128);
+      const green = T.MathUtils.smoothstep(patch,.12,.55);
+      const v = 220 + 24*n(x,y,8) + 16*r() - green*23;
+      return [v-green*30,v,v-green*32];
+    }) : t;
+    add(D.land, new T.MeshStandardMaterial({ color: o.land || '#3b3c3f', map: baseMap, roughness: o.rough ?? .93, metalness: o.metal || 0 }), 0, true);
     if (shore.i.length) S.add(shore.mesh(edgeMist(new T.MeshLambertMaterial({ color: '#283941', side: T.DoubleSide }),o.overview?null:D), false));
     if (edge.length) lines(S, edge, '#152f3c', .45, false);
-    add(D.parks, new T.MeshStandardMaterial({ color: o.park || '#3f5a33', map:grassSurface(), roughness: .95 }), o.py ?? .045);
+    const green = o.park || (S.key==='rockefeller' ? '#665f50' : '#46593a');
+    if (!o.overview) {
+      add(D.parks, std(green,.95,0,{map:grassSurface()}), o.py ?? .045);
+      return;
+    }
+    const trees = canopyMap();
+    add(D.parks, std(green,.96,0,{map:trees}), o.py ?? .08);
+    add(D.cemetery, std('#69775a',.97,0,{map:trees}), .12);
+    add(D.wood, std('#455d40',.98,0,{map:trees}), .16);
+    add(D.meadow, std('#657553',.96,0,{map:grassSurface()}), .18);
+    add(D.beaches, std('#a49a83',.98,0,{map:t}), .22);
+    add(D.lakes, std('#263e41',.5,.08,{envMapIntensity:.28}), .29);
+    if (D.streets) streetSurface(S,D.streets,o.shade);
   }
   // lat/lon -> scene-local metres
   const ll = (D, lat, lon) => [(lon - D.c[1]) * Math.cos(D.c[0] * Math.PI / 180) * 111320, -(lat - D.c[0]) * 110574];
@@ -1061,6 +1242,6 @@ window.K = (() => {
   const GRID = -0.506, UP = [Math.sin(.506), -Math.cos(.506)], EAST = [Math.cos(.506), Math.sin(.506)];
   const mg = (o, east, up) => [o[0] + EAST[0] * east + UP[0] * up, o[1] + EAST[1] * east + UP[1] * up];
 
-  return { realCity, streets, lod2, landSea, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
+  return { realCity, streets, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
     T, rng, cv, tex, C, OUT, shared, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
 })();
