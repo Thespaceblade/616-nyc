@@ -212,26 +212,30 @@ window.CHI = (function () {
       cone(seg, V3(s * .98, -.12, -.2), V3(s * 1.3, -.2, -1.0), .16, COL.brass, 5, .5); cone(seg, V3(s * .8, .58, -.3), V3(s * 1.0, .82, -1.05), .12, COL.hull2, 5, .5);
       slab(sg, V3(s * 1.0, -.33, -.05), V3(.03, .045, .34), COL.dark, new T.Euler(0, 0, s * .3));
     }
-    // ---- head: armoured wedge skull with a frilled crown, hinged lower jaw, rows of teeth
-    const UP = [[-3, 9.7, 7.6, 0], [4, 11.4, 8.8, .2], [10, 10.6, 7.8, .1], [18, 8.6, 5.9, -.5], [25, 6.2, 4.0, -1.3], [30, 3.4, 2.2, -2.2], [32.5, .7, .6, -2.9]];
+    // ---- head: long, narrow armoured wedge (the body tapers into it), shingled skull plates, hinged lower jaw, rows of teeth
+    const UP = [[-3, 5.5, 4.5, 0], [5, 6.2, 5.0, .1], [14, 5.4, 4.0, -.1], [24, 4.0, 2.8, -.6], [32, 2.7, 1.8, -1.2], [37, 1.5, 1.0, -1.7], [39, .4, .3, -2.0]];
     const head = new Kit(), hg = new Kit(), jaw = new Kit();
-    head.add(loft(UP.map(([z, w, h, y]) => arc(z, w, h, -14, 194, 24, (a, s) => mix(COL.brass, mix(COL.hull2, COL.hull, s * 1.2), s * 4 + .25), y, .1))));
-    head.add(loft([[-3, 9.5, 4.9], [2, 9.9, 5.0], [8, 9.3, 3.2]].map(([z, w, h]) => arc(z, w, h, 190, 350, 14, bel))));   // throat
-    head.add(loft([[8, 9.4, .6, 0], [18, 8.2, .5, -.5], [25, 5.9, .4, -1.3], [30, 3.2, .3, -2.2], [32.5, .6, .1, -2.9]].map(([z, w, h, y]) => arc(z, w, h, 180, 360, 8, () => COL.maw, y - 1.2))));   // palate
-    for (let z = 9.5; z < 32; z += 1.45) { const [, w, , y] = tab(UP, z), L = z > 28 ? 3.2 : 1.5 + (z * 7 % 3) * .3; for (const s of [-1, 1]) cone(head, V3(s * w * .95, y - 1.3, z), V3(s * w * .93, y - 1.3 - L, z + .3), .46, COL.bone, 5); }
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 4; i++) cone(head, V3(s * (10.6 - i * .5), 2.5 + i * 1.9, 3 - i), V3(s * (14.5 - i * 1.6), 4 + i * 2.6, -9 - i * 1.5), 1.9 - i * .25, i % 2 ? COL.hull2 : COL.brass, 5, .32);   // crown frill
-      cone(head, V3(s * 7.6, 3.6, 21), V3(s * 9.4, 5.6, 12.5), 1.1, COL.brass, 5, .5);   // brow ridge
-      for (let i = 0; i < 3; i++) slab(hg, V3(s * (8.7 - i * .75), 1.6 - i * .45, 15.5 + i * 2.6), V3(.3, .5, 1.5), COL.dark, new T.Euler(0, s * .18, s * .5));   // eye slits
-      cone(head, V3(s * 9.6, -1.2, 8.5), V3(s * 12.2, -4.6, 22), 1.0, COL.bone, 5, .6);   // cheek tusk
+    head.add(loft(UP.map(([z, w, h, y]) => arc(z, w, h, -14, 194, 22, (a, s) => mix(COL.brass, mix(COL.hull2, COL.hull, s * 1.2), s * 4 + .25), y, .1))));
+    for (let i = 0; i < 5; i++) {   // overlapping skull plates, each flaring over the next
+      const z1 = 31 - i * 7, z0 = z1 - 8.5, rings = [0, .5, 1].map(f => { const z = z1 + (z0 - z1) * f, [, w, h, y] = tab(UP, z), k = 1.03 + f * .11; return arc(z, w * k, h * k, 8, 172, 16, (a, s) => f === 1 ? COL.brass : mix(COL.hull2, COL.hull, s * 1.4 - i % 2 * .5), y, .14); });
+      head.add(loft(rings));
     }
-    for (let i = 0; i < 5; i++) cone(head, V3(0, 8.4 - i * .75, 5 + i * 4.2), V3(0, 12.2 - i * 1.3, -2 + i * 4.2), 1.3 - i * .12, COL.brass, 5, .25);   // skull crest
-    ball(hg, V3(0, -1.5, 8.5), V3(4.5, 2.2, 3), COL.dark, null, 8, 5);   // throat glow
-    const LO = [[-1, 9.3, 4.6, 0], [6, 8.4, 4.2, 0], [14, 6.2, 3.1, .2], [20, 3.6, 2.0, .5], [23.5, .7, .5, .9]];   // jaw, origin at the hinge
+    head.add(loft([[-3, 5.3, 3.4], [3, 5.6, 3.4], [9, 5.0, 2.2]].map(([z, w, h]) => arc(z, w, h, 190, 350, 14, bel))));   // throat
+    head.add(loft([[9, 5.3, .5, 0], [14, 5.3, .4, -.1], [24, 3.9, .3, -.6], [32, 2.6, .3, -1.2], [37, 1.4, .2, -1.7], [39, .3, .1, -2]].map(([z, w, h, y]) => arc(z, w, h, 180, 360, 8, () => COL.maw, y - 1.0))));   // palate
+    for (let z = 10; z < 38.6; z += 1.3) { const [, w, , y] = tab(UP, z), L = z > 34 ? 2.4 : 1.2 + (z * 7 % 3) * .25; for (const s of [-1, 1]) cone(head, V3(s * w * .95, y - 1.1, z), V3(s * w * .93, y - 1.1 - L, z + .25), .34, COL.bone, 5); }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) cone(head, V3(s * (5.6 - i * .6), 2 + i * 1.4, 4 - i), V3(s * (7.4 - i * 1.2), 3.2 + i * 2, -9 - i * 2), 1.1 - i * .15, i % 2 ? COL.hull2 : COL.brass, 5, .4);   // swept horns
+      cone(head, V3(s * 4.3, 2.6, 24), V3(s * 5.6, 4.3, 13), .8, COL.brass, 5, .5);   // brow ridge
+      for (let i = 0; i < 3; i++) slab(hg, V3(s * (5.2 - i * .45), 1.2 - i * .3, 17 + i * 2.4), V3(.25, .4, 1.3), COL.dark, new T.Euler(0, s * .14, s * .5));   // eye slits
+      cone(head, V3(s * 5.3, -1, 9.5), V3(s * 6.5, -3.4, 22), .7, COL.bone, 5, .6);   // cheek tusk
+    }
+    for (let i = 0; i < 5; i++) cone(head, V3(0, 5.0 - i * .5, 6 + i * 5), V3(0, 7.8 - i * .9, -1 + i * 5), 1.0 - i * .1, COL.brass, 5, .25);   // skull crest
+    ball(hg, V3(0, -1.2, 9.5), V3(2.8, 1.5, 2.5), COL.dark, null, 8, 5);   // throat glow
+    const LO = [[-1, 5.2, 3.3, 0], [7, 4.8, 3.0, 0], [16, 3.6, 2.2, .1], [24, 2.3, 1.4, .3], [28.5, .5, .4, .6]];   // jaw, origin at the hinge
     jaw.add(loft(LO.map(([z, w, h, y]) => arc(z, w, h, 180, 360, 16, (a, s) => mix(COL.brass, mix(COL.belly2, COL.belly, -s * 1.3), -s * 5), y))));
     jaw.add(loft(LO.map(([z, w, h, y]) => arc(z, w * .98, .3, 0, 180, 8, () => COL.maw, y - .2))));
-    for (let z = 2; z < 23; z += 1.5) { const [, w, , y] = tab(LO, z), L = z > 19.5 ? 2.8 : 1.4 + (z * 5 % 3) * .3; for (const s of [-1, 1]) cone(jaw, V3(s * w * .9, y, z), V3(s * w * .88, y + L, z + .25), .44, COL.bone, 5); }
-    cone(jaw, V3(0, -3.8, 8), V3(0, -6.5, -1), 1.6, COL.brass, 5, .3);
+    for (let z = 2; z < 28; z += 1.35) { const [, w, , y] = tab(LO, z), L = z > 24.5 ? 2.2 : 1.1 + (z * 5 % 3) * .25; for (const s of [-1, 1]) cone(jaw, V3(s * w * .9, y, z), V3(s * w * .88, y + L, z + .2), .32, COL.bone, 5); }
+    cone(jaw, V3(0, -2.8, 9), V3(0, -4.8, 0), 1.1, COL.brass, 5, .3);
     // ---- pectoral fin (span 24 along +x), dorsal sail
     const fin = new Kit(), fs = new T.Shape(); fs.moveTo(0, 5); fs.quadraticCurveTo(14, 4, 24, -7); fs.quadraticCurveTo(23, -10.5, 20, -11); fs.quadraticCurveTo(10, -3, 0, -5); fs.lineTo(0, 5);
     fin.add(new T.ExtrudeGeometry(fs, { depth: .5, bevelEnabled: false, curveSegments: 6 }).rotateX(PI / 2).translate(0, .25, 0), COL.hull);
@@ -245,13 +249,13 @@ window.CHI = (function () {
   // pts: [[x, y, z], ...] flight path. o: speed (m/s), loop (default true), phase (0..1 along the path), len, riders, still
   function leviathan(S, pts, o = {}) {
     const G = levKit(), M = mats(), closed = o.loop !== false, path = new T.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], p[2])), closed, 'centripetal'); path.arcLengthDivisions = 400;
-    const Lp = path.getLength(), LEN = o.len || 210, k = LEN / 210, HEAD = 30 * k, N = 46, segL = (LEN - HEAD) / N;
-    const wOf = i => (1.2 + 8.6 * Math.pow(1 - (i + .5) / N, .9)) * k, hOf = i => wOf(i) * .8;
+    const Lp = path.getLength(), LEN = o.len || 210, k = LEN / 210, HEAD = 36 * k, N = 46, segL = (LEN - HEAD) / N;
+    const wOf = i => { const f = (i + .5) / N, n = Math.min(1, f / .2); return (1.1 + 7.6 * Math.pow(1 - f, .9)) * (.62 + .38 * n * n * (3 - 2 * n)) * k; }, hOf = i => wOf(i) * .8;
     const head = new T.Group(), hm = new T.Mesh(G.head, M.hide), hgl = new T.Mesh(G.headGlow, M.glow), jaw = new T.Mesh(G.jaw, M.hide);
-    jaw.position.set(0, -1.6, 8); hm.castShadow = jaw.castShadow = true; head.add(hm, hgl, jaw); head.scale.setScalar(k); head.matrixAutoUpdate = false; S.add(head);
+    jaw.position.set(0, -1.3, 9); hm.castShadow = jaw.castShadow = true; head.add(hm, hgl, jaw); head.scale.setScalar(k); head.matrixAutoUpdate = false; S.add(head);
     const body = new T.InstancedMesh(G.seg, M.hide, N), bglow = new T.InstancedMesh(G.segGlow, M.glow, N);
-    const finAt = [[3, 1], [12, .62], [22, .46], [31, .3], [N - 1, .34]], fins = new T.InstancedMesh(G.fin, M.hide, finAt.length * 2);
-    const sailAt = []; for (let i = 1; i < N - 2; i += 2) sailAt.push([i, (i < 16 ? 1.25 : 1) * wOf(i) / 9.8 * (i % 4 === 1 ? 1 : .7)]);
+    const finAt = [[7, .9], [15, .6], [22, .46], [31, .3], [N - 1, .34]], fins = new T.InstancedMesh(G.fin, M.hide, finAt.length * 2);
+    const sailAt = []; for (let i = 1; i < N - 2; i += 2) sailAt.push([i, (i < 16 ? 1.25 : 1) * wOf(i) / 8.7 * (i % 4 === 1 ? 1 : .7)]);
     const sails = new T.InstancedMesh(G.sail, M.hide, sailAt.length);
     [body, fins, sails].forEach(m => { m.castShadow = true; }); [body, bglow, fins, sails].forEach(m => { m.frustumCulled = false; S.add(m); });
     // soldiers clinging to the flanks, ready to drop
@@ -304,46 +308,64 @@ window.CHI = (function () {
   }
 
   // =============================================================== the whole invasion for the Midtown battle
-  // o: { met, gct, chr: [x, z] landmarks, pc: [x, y, z] portal centre, heist, spots: [[x, z, ang]] street positions }
+  // Raise (never lower) a flight path until a body of half-width halfW clears every roof under it by `clear` metres.
+  function clearPath(pts, closed, hAt, halfW, clear) {
+    for (let it = 0; it < 10; it++) {
+      const c = new T.CatmullRomCurve3(pts.map(p => V3(p[0], p[1], p[2])), closed, 'centripetal'), n = Math.ceil(c.getLength() / 6), segs = closed ? pts.length : pts.length - 1, p = V3(); let bad = 0;
+      for (let i = 0; i <= n; i++) {
+        c.getPoint(i / n, p); const need = hAt(p.x, p.z, halfW); if (!need || p.y >= need + clear) continue; bad++;
+        const f = i / n * segs; for (const j of [Math.floor(f) % pts.length, Math.ceil(f) % pts.length]) pts[j][1] = Math.max(pts[j][1], need + clear + 3);
+      }
+      if (!bad) break;
+    }
+    return pts;
+  }
+  // o: { met, gct, chr: [x, z] landmarks, pc: [x, y, z] portal centre, heist, spots: [[x, z, ang]] street positions,
+  //      ix: building index (ix.inside(x, z, pad) -> { h }) used to keep every flight path clear of roofs, hero: [x, y, z] where the Avengers stand }
   function invasion(S, o) {
-    const { met, gct, pc, heist } = o, mg = K.mg, R = rng(612), at = (c, e, u, y) => { const q = mg(c, e, u); return [q[0], y, q[1]]; };
+    const { met, gct, chr, pc, heist, ix } = o, mg = K.mg, R = rng(612), E = K.EAST, U = K.UP, v = V3();
+    const obs = [[met[0], met[1], 75, 300], [gct[0], gct[1], 60, 50]]; if (chr) obs.push([chr[0], chr[1], 36, 325]);
+    const hAt = (x, z, pad) => { let h = 0; if (ix) { const l = ix.inside(x, z, pad) || ix.inside(x, z, pad * .5); if (l) h = l.h; } for (const b of obs) if (Math.hypot(x - b[0], z - b[1]) < b[2] + pad) h = Math.max(h, b[3]); return h; };
+    // centre line of the open street nearest a guessed line through c along ax
+    const street = (c, ax, half) => { let best = c, bs = 1e9; for (let k = 0; k <= 16; k++) { const d = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3, q = [c[0] - ax[1] * d, c[1] + ax[0] * d]; let n = 0; for (let t = -half; t <= half; t += 15) if (hAt(q[0] + ax[0] * t, q[1] + ax[1] * t, 9)) n++; if (n < bs) { bs = n; best = q; } } return best; };
+    const c42 = street(mg(gct, 0, -78), E, 300), cPn = street(mg(met, 0, 560), U, 300), cPs = street(mg(gct, 0, -420), U, 250);
+    const P3 = (c, e, u, y) => { const q = mg(c, e, u); return [q[0], y, q[1]]; };
     // Leviathans: one down Park Avenue and round the tower, one along 42nd St past Grand Central, one nose-down out of the portal
-    const park = [[0, 760, 175], [0, 520, 150], [-6, 330, 190], [-75, 190, 215], [-112, 60, 185], [-104, -60, 140], [-50, -170, 105], [0, -290, 90], [6, -470, 95], [110, -660, 140], [340, -600, 215], [450, -250, 250], [400, 250, 245], [220, 640, 215]].map(([e, u, y]) => at(met, e, u, y));
-    const lev = leviathan(S, park, { speed: 20, phase: .19, seed: 1 });
-    const st42 = [[560, -78, 100], [300, -78, 74], [60, -80, 66], [-200, -78, 72], [-440, -80, 100], [-560, -260, 170], [-260, -420, 215], [240, -430, 205], [620, -280, 150]].map(([e, u, y]) => at(gct, e, u, y));
-    leviathan(S, st42, { speed: 18, phase: .12, seed: 2 });
+    const park = [P3(cPn, 0, 200, 175), P3(cPn, 0, -40, 150), P3(met, -6, 330, 190), P3(met, -85, 200, 215), P3(met, -125, 60, 190), P3(met, -112, -60, 150), P3(met, -55, -180, 110), P3(cPs, 0, 230, 90), P3(cPs, 0, -50, 95), P3(met, 110, -660, 140), P3(met, 340, -600, 215), P3(met, 450, -250, 250), P3(met, 400, 250, 245), P3(met, 220, 640, 215)];
+    const st42 = [P3(c42, 560, 0, 100), P3(c42, 300, 0, 74), P3(c42, 60, 0, 66), P3(c42, -200, 0, 72), P3(c42, -440, 0, 100), P3(gct, -560, -260, 170), P3(gct, -260, -420, 215), P3(gct, 240, -430, 205), P3(gct, 620, -280, 150)];
+    const levs = [leviathan(S, clearPath(park, true, hAt, 11, 13), { speed: 20, phase: .19, seed: 1 }), leviathan(S, clearPath(st42, true, hAt, 11, 13), { speed: 18, phase: .12, seed: 2 })];
     if (!heist) {
-      const dive = [[70, 60, pc[1] + 30], [72, 66, pc[1] - 90], [84, 96, 395], [130, 190, 300], [165, 400, 235], [120, 720, 215], [-40, 1150, 260], [-420, 1700, 380], [-900, 2500, 560]].map(([e, u, y]) => at(met, e, u, y));
-      leviathan(S, dive, { speed: 20, loop: false, phase: .075, seed: 3, amp: .7 });
+      const dive = [[92, 60, pc[1] + 30], [94, 66, pc[1] - 90], [104, 96, 395], [140, 190, 320], [165, 400, 260], [120, 720, 230], [-40, 1150, 270], [-420, 1700, 380], [-900, 2500, 560]].map(([e, u, y]) => P3(met, e, u, y));
+      levs.push(leviathan(S, clearPath(dive, false, hAt, 11, 13), { speed: 20, loop: false, phase: .075, seed: 3, amp: .7 }));
     }
     // Skiffs: a stream spiralling out of the portal, orbits round the tower thinning with distance, and low runs along the street canyons
-    const fl = [], f = heist ? .4 : 1, E = K.EAST, U = K.UP;
+    const fl = [], f = heist ? .4 : 1;
     if (!heist) for (let i = 0; i < 96; i++) {
-      const p = [R() * 6.283, Math.sqrt(R()) * 125, R(), .6 + R() * .8, R() < .5 ? -1 : 1], spd = .016 * p[3];
-      const kOf = t => (t * spd + p[2]) % 1;
-      fl.push({ pos(t, v) { const k = kOf(t), a = p[0] + p[4] * k * 3.4, rad = p[1] * (1 - k * .3) + k * (110 + p[2] * 300); v.set(pc[0] + Math.cos(a) * rad, pc[1] - 6 - k * (pc[1] - 70 - p[2] * 150), pc[2] + Math.sin(a) * rad); }, scale: t => Math.min(1, kOf(t) / .03) });
+      const p = [R() * 6.283, Math.sqrt(R()) * 125, R(), .6 + R() * .8, R() < .5 ? -1 : 1], spd = .016 * p[3], kOf = t => (t * spd + p[2]) % 1;
+      fl.push({ period: 1 / spd, w: kOf, pos(t, q) { const k = kOf(t), a = p[0] + p[4] * k * 3.4, rad = p[1] * (1 - k * .3) + k * (110 + p[2] * 300); q.set(pc[0] + Math.cos(a) * rad, pc[1] - 6 - k * (pc[1] - 70 - p[2] * 150) + (this.lift || 0) * k, pc[2] + Math.sin(a) * rad); }, scale: t => Math.min(1, kOf(t) / .03) });
     }
-    const loop = (c, ax, a, b, y, dy, v, ph, dirn) => fl.push({ pos(t, out) { const q = ph + dirn * t * v / Math.max(a, b), cs = Math.cos(q), sn = Math.sin(q); out.set(c[0] + ax[0] * a * cs - ax[1] * b * sn, y + Math.sin(q * 2 + ph) * dy, c[1] + ax[1] * a * cs + ax[0] * b * sn); } });
-    for (let i = 0; i < 64 * f; i++) { const r = 70 + R() * R() * 620, e = .7 + R() * .6; loop(met, [Math.cos(i), Math.sin(i)], r, r * e, 170 + R() * 260 - Math.min(90, r * .1), 8 + R() * 22, 38 + R() * 26, R() * 6.283, R() < .5 ? -1 : 1); }
-    const c42 = mg(gct, 0, -78), cPn = mg(met, 0, 520), cPs = mg(gct, 0, -420);
-    for (let i = 0; i < 24 * f; i++) loop(c42, E, 180 + R() * 330, 3 + R() * 7, 22 + R() * 55, 3 + R() * 5, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
-    for (let i = 0; i < 20 * f; i++) loop(cPn, U, 150 + R() * 240, 4 + R() * 10, 30 + R() * 90, 4 + R() * 8, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
-    for (let i = 0; i < 14 * f; i++) loop(cPs, U, 120 + R() * 200, 4 + R() * 8, 24 + R() * 60, 3 + R() * 6, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
+    const loop = (c, ax, a, b, y, dy, sp, ph, dirn) => fl.push({ period: 6.283 * Math.max(a, b) / sp, pos(t, q) { const g = ph + dirn * t * sp / Math.max(a, b), cs = Math.cos(g), sn = Math.sin(g); q.set(c[0] + ax[0] * a * cs - ax[1] * b * sn, y + Math.sin(g * 2 + ph) * dy + (this.lift || 0), c[1] + ax[1] * a * cs + ax[0] * b * sn); } });
+    for (let i = 0; i < 64 * f; i++) { const r = 95 + R() * R() * 600, e = .7 + R() * .6; loop(met, [Math.cos(i), Math.sin(i)], r, r * e, 170 + R() * 260 - Math.min(90, r * .1), 8 + R() * 22, 38 + R() * 26, R() * 6.283, R() < .5 ? -1 : 1); }
+    for (let i = 0; i < 24 * f; i++) loop(c42, E, 180 + R() * 330, 2 + R() * 4, 22 + R() * 55, 3 + R() * 5, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
+    for (let i = 0; i < 20 * f; i++) loop(cPn, U, 150 + R() * 240, 2 + R() * 6, 30 + R() * 90, 4 + R() * 8, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
+    for (let i = 0; i < 14 * f; i++) loop(cPs, U, 120 + R() * 200, 2 + R() * 5, 24 + R() * 60, 3 + R() * 6, 40 + R() * 22, R() * 6.283, i % 2 ? 1 : -1);
+    // lift any skiff whose circuit would touch a roof
+    fl.forEach(q => { let need = 0; for (let i = 0; i < 64; i++) { const t = i / 64 * q.period; q.pos(t, v); const h = hAt(v.x, v.z, 5); if (h && v.y < h + 8) need = Math.max(need, (h + 8 - v.y) / (q.w ? Math.max(.25, q.w(t)) : 1)); } q.lift = need; });
     swarm(S, fl);
     // Foot soldiers at real size: on the viaduct around the Avengers, climbing Grand Central's front, in squads on the streets
-    const tr = [], far = [], face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z), hero = mg(gct, 0, -78), poses = ['aim', 'aim', 'crouch', 'run'];
-    const put = (e, u, y) => { const q = mg(gct, e, u); tr.push([q[0], y, q[1], face(q[0], q[1], hero[0], hero[1]) + (R() - .5) * .5, poses[Math.floor(R() * 4)]]); };
+    const tr = [], far = [], face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z), hero = o.hero || [...mg(gct, 0, -50)], hx = hero[0], hz = hero.length > 2 ? hero[2] : hero[1], poses = ['aim', 'aim', 'crouch', 'run'];
+    const put = (e, u, y) => { const q = mg(gct, e, u); if (Math.hypot(q[0] - hx, q[1] - hz) < 4.5) return; tr.push([q[0], y, q[1], face(q[0], q[1], hx, hz) + (R() - .5) * .5, poses[Math.floor(R() * 4)]]); };
     const nv = heist ? 10 : 30;
-    for (let i = 0; i < nv; i++) put((R() - .5) * 13, -37 - R() * 20, 9.47);                                   // deck north of the fight
+    for (let i = 0; i < nv; i++) put((R() - .5) * 13, -36.5 - R() * 23, 9.47);                                 // centre deck, around the fight
     for (let i = 0; i < nv; i++) { const e = (R() < .5 ? -1 : 1) * (10 + R() * 50); put(e, -34.5 - R() * 11, 9.42); }   // cross deck
-    for (let i = 0; i < nv * .7; i++) { const u = -100 - R() * 18; put((R() - .5) * 13, u, 5.2 - (-u - 90) * .149); }     // ramp
+    for (let i = 0; i < nv * .7; i++) { const u = -64 - R() * 50; put((R() - .5) * 13, u, 5.2 - (-u - 90) * .149); }     // ramp
     for (let i = 0; i < (heist ? 8 : 26); i++) {                                                             // facade climbers
       const hi = R() < .4, lx = hi ? (R() - .5) * 90 : [-41, -13, 13, 41][Math.floor(R() * 4)] + (R() - .5) * 6, q = mg(gct, lx, -38.35);
       tr.push([q[0], hi ? 36 + R() * 6 : 11 + R() * 24, q[1], K.GRID + PI + (R() - .5) * .3, 'climb']);
     }
-    (o.spots || []).forEach(([x, z], i) => { if (heist && i % 3) return; const n = 2 + Math.floor(R() * 3), a0 = R() * 6.283; for (let j = 0; j < n; j++) { const a = a0 + j * 2.2, px = x + Math.cos(a) * 1.3, pz = z + Math.sin(a) * 1.3; (Math.hypot(x - hero[0], z - hero[1]) < 90 ? tr : far).push([px, 0, pz, face(px, pz, hero[0], hero[1]) + (R() - .5) * 1.2, poses[Math.floor(R() * 4)]]); } });
+    (o.spots || []).forEach(([x, z], i) => { if (heist && i % 3) return; const n = 2 + Math.floor(R() * 3), a0 = R() * 6.283; for (let j = 0; j < n; j++) { const a = a0 + j * 2.2, px = x + Math.cos(a) * 1.3, pz = z + Math.sin(a) * 1.3; (Math.hypot(x - hx, z - hz) < 90 ? tr : far).push([px, 0, pz, face(px, pz, hx, hz) + (R() - .5) * 1.2, poses[Math.floor(R() * 4)]]); } });
     troops(S, tr); troops(S, far, { lod: 1, shadow: false });
-    return { lev };
+    return { lev: levs[0], levs, paths: { park, st42 } };
   }
 
   return { soldier, troops, skiff, swarm, leviathan, invasion, soldierKit, skiffKit, POSES };

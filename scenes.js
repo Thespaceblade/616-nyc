@@ -106,17 +106,6 @@ window.SC = (() => {
   const staged = S => !!(window.STAGE && STAGE[S.key]);
   function cast(S, list) { if (staged(S)) { (S.castDefaults = S.castDefaults || []).push(...list); return []; } if (!window.CH) return []; return list.map(([kind, x, y, z, o = {}]) => { try { const k = CH.kinds.includes(kind) ? kind : kind.split('-')[0]; return CH.figure(S, k, x, z, { y, ...o }); } catch (e) { console.warn('figure', kind, e); return null; } }).filter(Boolean); }
   function rideAlong(S, obj, kind, o = {}) { if (staged(S)) { (S.rides = S.rides || []).push({ obj, kind, o }); return null; } if (!window.CH || !obj) return null; const S0 = { add: g => obj.add(g), up: f => S.up(f), label: () => {} }; let f; try { f = CH.figure(S0, CH.kinds.includes(kind) ? kind : kind.split('-')[0], 0, 0, o); } catch (e) { return null; } obj.children.forEach(c => { if (c !== f && c.isMesh) c.visible = false; }); return f; }
-  // Chitauri chariots pouring out of the portal and spiralling down over Midtown.
-  function chitauriStream(S, pc, r, n) {
-    const body = new T.CapsuleGeometry(.6, 2.4, 3, 8).rotateX(Math.PI / 2), wing = new T.BoxGeometry(4.2, .16, 1.1);
-    const metal = std('#5d625c', .45, .7), A = new T.InstancedMesh(body, metal, n), W = new T.InstancedMesh(wing, metal, n);
-    const G = new T.InstancedMesh(new T.SphereGeometry(.55, 6, 4), emis('#8ad0ff', 6), n);
-    [A, W].forEach(m => { m.castShadow = true; S.add(m); }); S.add(G);
-    const R = rng(612), P = Array.from({ length: n }, () => [R() * 6.283, Math.sqrt(R()) * r * .85, R(), .6 + R() * .8, (R() < .5 ? -1 : 1)]);
-    const o = new T.Object3D(), q = new T.Vector3(), q2 = new T.Vector3();
-    const at = (p, k, out) => { const a = p[0] + p[4] * k * 3.2, rad = p[1] * (1 - k * .3) + k * (120 + p[2] * 260); return out.set(pc[0] + Math.cos(a) * rad, pc[1] - 6 - k * (pc[1] - 60 - p[2] * 140), pc[2] + Math.sin(a) * rad); };
-    S.up(t => { for (let i = 0; i < n; i++) { const p = P[i], k = ((t * .018 * p[3]) + p[2]) % 1; at(p, k, q); at(p, Math.min(1, k + .004), q2); o.position.copy(q); o.lookAt(q2); o.scale.setScalar(k < .03 ? k / .03 : 1); o.updateMatrix(); A.setMatrixAt(i, o.matrix); W.setMatrixAt(i, o.matrix); G.setMatrixAt(i, o.matrix); } A.instanceMatrix.needsUpdate = W.instanceMatrix.needsUpdate = G.instanceMatrix.needsUpdate = true; });
-  }
   function midtownCore(S, D, o) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
     const B = base(S, D, o.pre, { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 600, at: [met[0], 0, met[1]] });
@@ -137,7 +126,9 @@ window.SC = (() => {
     S.up(t => { beam.material.opacity = .7 + Math.sin(t * 13) * .15; halo.scale.x = halo.scale.z = 1 + Math.sin(t * 7) * .15; });
     glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
     // Leviathans, skiff swarm and foot soldiers: chitauri.js
-    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
+    // Real scale: the Avengers stand on the viaduct deck in front of Grand Central, 1.8 m tall among 2 m soldiers.
+    const hero = mg(gct, 0, -50), deckY = 9.45;
+    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
     const fires = [mg(gct, -70, 95), mg(gct, 90, 140), mg(gct, -140, -60), mg(chr, -40, 30), mg(gct, 30, 230), mg(met, 120, 120)];
@@ -156,9 +147,9 @@ window.SC = (() => {
       for (let k = 0; k < 3; k++) streak(S, (t, v) => { const a = t * 2 + k * 2.1; v.set(qa[0] + Math.cos(a) * (6 + k * 2), ((t * 30 + k * 40) % 120), qa[1] + Math.sin(a) * (6 + k * 2)); }, k === 1 ? '#ff6a5a' : '#f4fbff', 30);
       S.label('Quantum arrivals, 2023', qa[0], 130, qa[1]);
     }
-    if (!heist) { const v1 = mg(gct, -6, -70), v2 = mg(gct, 6, -78), v3 = mg(gct, 0, -90), im = mg(met, -60, -90), th = mg(chr, 0, 0);
-      cast(S, [['cap', v1[0], 10, v1[1], { pose: 'fight', scale: 4, ry: GRID }], ['blackwidow', v2[0], 10, v2[1], { pose: 'fight', scale: 4, ry: GRID + .6 }], ['hulk', v3[0], 10, v3[1], { pose: 'fight', scale: 4, ry: GRID - .4 }], ['ironman', im[0], 170, im[1], { pose: 'fly', scale: 5, ry: GRID + 1.2 }], ['thor', th[0], 246, th[1], { pose: 'stand', scale: 5 }], ['hawkeye', v1[0] + 40, 62, v1[1] - 30, { pose: 'fight', scale: 4 }], ['loki', met[0], 205, met[1] - 20, { pose: 'stand', scale: 4 }]]); }
-    else { const lob = mg(met, 0, -30); cast(S, [['loki-muzzled', lob[0] + 4, 0, lob[1] + 4, { pose: 'run', scale: 2.5 }]]); }
+    if (!heist) { const v1 = mg(gct, -1.7, -49), v2 = mg(gct, 1.9, -51), v3 = mg(gct, 0, -54.5), im = mg(met, -60, -90), th = mg(chr, 0, 0), hq = mg(gct, 34, -100), roof = B.ix.near(hq[0], hq[1]);
+      cast(S, [['cap', v1[0], deckY, v1[1], { pose: 'fight', ry: GRID }], ['blackwidow', v2[0], deckY, v2[1], { pose: 'fight', ry: GRID + .6 }], ['hulk', v3[0], deckY, v3[1], { pose: 'fight', ry: GRID - .4 }], ['ironman', im[0], 170, im[1], { pose: 'fly', ry: GRID + 1.2 }], ['thor', th[0], 246, th[1], { pose: 'stand' }], ['hawkeye', roof ? roof.x : hq[0], roof ? roof.h : 62, roof ? roof.z : hq[1], { pose: 'fight' }], ['loki', met[0], 205, met[1] - 20, { pose: 'stand' }]]); }
+    else { const lob = mg(met, 0, -30); cast(S, [['loki-muzzled', lob[0] + 4, 0, lob[1] + 4, { pose: 'run' }]]); }
     const p = mg(met, -330, -700), t = mg(met, 0, 0);
     S.cam = cam([p[0], 150, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
     if (heist) { const q = mg(met, 210, -330); S.cam = cam([q[0], 70, q[1]], [t[0], 120, t[1]], 46); }
