@@ -9,6 +9,15 @@
     <p class="src">${e.film} <span>(${e.rel})</span></p>
     <a class="btn" href="map.html#${e.id}">See it on the map</a>`;
 
+  // Keep the timeline heading's count in step with the event list.
+  {
+    const words = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+    const tens = { 2: 'twenty', 3: 'thirty', 4: 'forty' };
+    const say = n => n < 20 ? words[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + words[n % 10] : '');
+    const h = document.getElementById('tl-title'), n = say(E.length);
+    if (h) h.textContent = h.textContent.replace(/^\S+/, n[0].toUpperCase() + n.slice(1));
+  }
+
   // Behind the title: the Sanctum at dusk, today.
   N.makeView(document.getElementById('cover-stage'), 'sanctumToday', { passive: true });
 

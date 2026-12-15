@@ -3,14 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>616 NYC</title>
+<title>616 NYC · JasonInData</title>
 <meta name="claude:search" content="616 NYC is an unofficial fan anthology of the Marvel Cinematic Universe's New York: twenty-one events from 1943 to the late 2020s, each rebuilt as a looping 3D diorama on the real neighborhood. A front page with a clickable timeline, and a fullscreen map of every building in New York with event pins and the city's MCU landmarks. Black, red and white comic-cinema styling with condensed headline type.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
-<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="assets/logo-616-512.png" sizes="512x512" type="image/png"><link rel="apple-touch-icon" href="assets/logo-616.png">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png"><link rel="icon" href="assets/icon-512.png" sizes="512x512" type="image/png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="description" content="Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Void over Midtown, rebuilt in 3D on the real city.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JasonInData">
+<meta property="og:title" content="616 NYC · JasonInData">
+<meta property="og:description" content="Every time the Marvel Cinematic Universe came to New York, rebuilt in 3D on the real city.">
+<meta property="og:url" content="https://616nyc.jasonindata.com/">
+<meta property="og:image" content="https://616nyc.jasonindata.com/assets/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://616nyc.jasonindata.com/assets/og.png">
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="front">
+<jid-bar project="616-nyc" name="616 NYC" theme="dark"></jid-bar>
+<script src="https://www.jasonindata.com/brand/jid-bar.js" defer></script>
 <div class="gl-clip" aria-hidden="true"><canvas id="gl"></canvas></div>
 <header>
   <a class="mark" href="#top" aria-label="616 NYC, home"><span class="box">616</span></a>
@@ -29,7 +41,7 @@
 
   <section id="timeline" class="tl">
     <div class="band tl-head">
-      <h2>Twenty-five New York events, 1943 to the Void</h2>
+      <h2 id="tl-title">Twenty-one New York events, 1943 to the Void</h2>
       <div class="rail" id="rail"></div>
     </div>
     <div class="tl-body">
