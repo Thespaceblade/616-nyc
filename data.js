@@ -73,7 +73,7 @@ window.EVENTS = [
   { id: 'rockefeller', y: 2024.9, year: '2024', title: 'Christmas at Rockefeller Center', place: 'Rockefeller Plaza', boro: 'Manhattan', film: 'Hawkeye', rel: '2021',
     text: "The Tracksuit Mafia crash Eleanor Bishop's Christmas party at Rockefeller Center. Clint Barton and Kate Bishop fight them across the rink and around the tree with every trick arrow they have left.",
     after: "Kate faces Wilson Fisk, who has had her mother on his payroll. Yelena Belova comes to kill Clint for her sister's death and leaves without doing it." },
-  { id: 'gargantos', y: 2025, year: 'c. 2025', title: 'Gargantos in Midtown', place: 'Midtown Manhattan', boro: 'Manhattan', film: 'Doctor Strange in the Multiverse of Madness', rel: '2022',
+  { id: 'gargantos', y: 2025, year: 'c. 2025', title: 'Gargantos in SoHo', place: 'Spring Street, SoHo', boro: 'Manhattan', film: 'Doctor Strange in the Multiverse of Madness', rel: '2022',
     text: "Stephen Strange is a guest at Christine Palmer's wedding when a one-eyed giant covered in tentacles rips through the street outside, hunting America Chavez.",
     after: 'Strange and Wong bring Gargantos down in the street. It turns out Wanda Maximoff sent it.' },
   { id: 'josie', y: 2025.5, year: 'c. 2025', title: "Last call at Josie's", place: "Josie's bar, Hell's Kitchen", boro: 'Manhattan', film: 'Daredevil: Born Again', rel: '2025',
