@@ -52,7 +52,7 @@ def seed(name, lat, lon, radius, far=0, year=None):
             dist = p.centroid.distance(sh.Point(0, 0))
             if dist <= limit and (dist <= radius or h >= 45) and p.area >= 3:
                 d["b"].append([round(h * 10), y, *encode(p.simplify(0.3 if dist <= radius else 1.5))])
-    # Reuse the repo's clipped NYC, NJ and parks geography in scene coordinates.
+    # Reuse the repo's clipped NYC and parks geography in scene coordinates.
     world = json.loads((DATA.parent / "land.json").read_bytes())
     win = sh.box(-1, -1, 1, 1)
     win = sh.affinity.scale(win, limit * 1.25, limit * 1.25, origin=(0, 0))
@@ -65,7 +65,7 @@ def seed(name, lat, lon, radius, far=0, year=None):
     def polygons(g):
         return [encode(p) for p in sh.get_parts(g) if p.geom_type == "Polygon" and p.area >= 2]
 
-    for key, dst in [("ny", "land"), ("nj", "nj"), ("parks", "parks")]:
+    for key, dst in [("ny", "land"), ("parks", "parks")]:
         d[dst] = []
         for outer, *holes in world[key]:
             p = Polygon(ring(outer), [ring(h) for h in holes])
