@@ -18,7 +18,8 @@
   const SG = -Math.atan2(41, 64);                  // Spring Street bearing in scene axes (measured centreline)
   const NF = -6.68, SF = 8.08, CN = -4.0, CS = 5.1;
   const LOOP = 48;
-  SC.gargantos.data = 'gargantos-soho';
+  // Spring Street between Greene and Mercer, not the Midtown origin the scene list gives
+  SC.gargantos.at = [40.72362, -74.00000]; SC.gargantos.r = 480; SC.gargantos.sky = 1500;
 
   H.P.sohoDay = {
     sky: { top: '#5f8fc4', mid: '#d6dee4', bot: '#a8adb0', sun: [-.35, .62, .7], sunCol: '#fff1d8', fog: '#c9d0d6', near: 260, far: 2600 },
