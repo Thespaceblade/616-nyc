@@ -5,6 +5,7 @@
   renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.setScissorTest(true);
+  window.LOOK?.init(renderer);
   const pmrem = new T.PMREMGenerator(renderer), environments = new Map();
   const header = document.querySelector('header'), overlay = document.body.dataset.overlay != null;
   const fmt = n => n.toLocaleString('en-US');
@@ -92,6 +93,7 @@
       sk.material.dispose();
     }
     S.scene.environment = environments.get(S.skyKey).texture;
+    window.LOOK?.finish(S, v.key);
     const cfg = S.cam;
     v.cam = new T.PerspectiveCamera(cfg.fov, 1, S.near || 1, S.far || 9000);
     v.cam.position.set(...cfg.p);
@@ -321,11 +323,12 @@
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
-    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75) * (window.LOOK?.state.scale || 1);
     // Size the buffer and the element together, in px: 100vh is not innerHeight on mobile.
     if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); }
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
+    window.LOOK?.govern();
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
@@ -367,7 +370,7 @@
       renderer.setScissor(r.left, sy, r.width, Math.max(0, st));
       renderer.toneMappingExposure = S.exposure;
       if (S.cull) { v.cam.updateMatrixWorld(); S.cull(v.cam); }
-      renderer.render(S.scene, v.cam);
+      if (window.LOOK) LOOK.render(renderer, S, v.cam, v.controls.target, r); else renderer.render(S.scene, v.cam);
       // Keep labels off the stage's own buttons. Their box only moves when the stage is resized.
       if (v.ctl && (v.ctlW !== r.width || v.ctlH !== r.height)) {
         v.ctlW = r.width; v.ctlH = r.height; const c = v.ctl;
@@ -399,5 +402,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { makeView, show, fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }

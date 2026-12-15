@@ -194,9 +194,9 @@ window.K = (() => {
         vec3 spill=vec3(.078,.035,.011)*(1.-smoothstep(.0,.22,abs(rim)));
         totalEmissiveRadiance*=mix(vec3(.057,.038,.022)*glass,
           (lamp*glass*mix(.28,1.,frame)+spill)*light, .43+.57*detail);
-      `);
+      `+(window.LOOK?LOOK.GLASS:''));
     };
-    mat.customProgramCacheKey=()=> 'nyc-district-1';
+    mat.customProgramCacheKey=()=> 'nyc-district-2';
     return mat;
   }
 
@@ -327,12 +327,13 @@ window.K = (() => {
     d.shadow.camera.updateProjectionMatrix();
     d.shadow.bias = -.000045; d.shadow.normalBias = .55 * (2 * sz / d.shadow.mapSize.x);
     S.add(h, d, d.target);
-    S.sunLight = d;
+    S.sunLight = d; S.hemiLight = h; S.sunSize = sz;
     // The event builder assigns its camera after building the neighbourhood.
     // Preserve the sun vector and never widen a hand-tuned shadow volume.
     const offset=d.position.clone().sub(d.target.position);
     S.fitSun = () => {
-      if (!S.cam?.t || !S.cam.p) return;
+      // look.js refits the shadow to each view every frame.
+      if (window.LOOK || !S.cam?.t || !S.cam.p) return;
       const target = new T.Vector3(...S.cam.t);
       const distance = target.distanceTo(new T.Vector3(...S.cam.p));
       const r = Math.min(sz, Math.max(38, distance * .74), 270);
@@ -818,7 +819,7 @@ window.K = (() => {
         }
       }
       const mt = new T.MeshStandardMaterial({ map, color: col, roughness: rough, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-      if (o.wet) { mt.roughness = .18; mt.metalness = .25; }
+      if (o.wet) { if (window.LOOK && map === asphaltTex) LOOK.wet(mt); else { mt.roughness = .18; mt.metalness = .25; } }
       const m = new T.Mesh(g, edgeMist(mt,D)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; S.add(m); return m;
     };
     const road = mk(D.road, asphaltTex, 9, o.road || '#ffffff', .04, .93);

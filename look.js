@@ -1,0 +1,649 @@
+// 616 NYC — the shared look. One place for what makes a view read as finished:
+// film-accurate light presets, a sun shadow fitted to each view, contact shadows,
+// and (on desktop) the screen passes: ambient occlusion, sun haze, bloom, grade.
+// Load after three.js and before scenes.js.
+window.LOOK = (() => {
+  const T = THREE, q = new URLSearchParams(location.search), C = v => new T.Color(v);
+
+  // ---------- tier: phones get the light path (small shadow map, no screen passes)
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  const pinned = q.get('look');
+  const L = {
+    tier: pinned === 'lite' || pinned === 'full' ? pinned
+      : (innerWidth < 760 || (coarse && Math.min(screen.width, screen.height) < 820)) ? 'lite' : 'full',
+    ao: q.get('ao') !== '0', bloom: q.get('bloom') !== '0', blobs: q.get('blobs') !== '0',
+    stats: { ms: 0, fps: 0, level: 0 }, scale: 1,
+  };
+
+  // ---------- presets. sky/li/lit/exp/wet are what scenes.js base() consumes; the rest drives this module.
+  //   soft: shadow penumbra growth per metre between caster and receiver    blob: contact shadow opacity
+  //   ao: occlusion strength    bloom: [amount, threshold]    glow: sun haze    env: reflection strength
+  //   grade: sat(uration), con(trast), gain and lift (shadow tint) in display space    vig: vignette
+  const P = {
+    dawn: { sky: { top: '#3b3f78', mid: '#f2a58c', bot: '#5a4a5e', sun: [.86, .07, .3], sunCol: '#ffb48a', fog: '#c49a98', near: 400, far: 3200 },
+      li: { sky: '#e9b7b0', ground: '#3a3442', hemi: .85, sunCol: '#ffb58c', sun: 2.1, dir: [.86, .28, .3] }, lit: .8, exp: 1,
+      soft: .05, blob: .34, ao: .8, bloom: [.5, 1.7], glow: .5, env: 1, grade: { sat: 1.04, con: 1.03, gain: [1.02, 1, 1.01], lift: [.012, .004, .02] }, vig: .26 },
+    morning: { sky: { top: '#4a7db8', mid: '#d3dde6', bot: '#9aa5ad', sun: [.62, .42, .3], sunCol: '#fff0d2', fog: '#c8d2da', near: 500, far: 3600 },
+      li: { sky: '#dbe6f2', ground: '#4b453b', hemi: 1.1, sunCol: '#ffeccc', sun: 2.6, dir: [.62, .52, .3] }, lit: .1, exp: 1,
+      soft: .04, blob: .3, ao: .85, bloom: [.3, 2.6], glow: .3, env: 1, grade: { sat: 1.04, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
+    overcast: { sky: { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', near: 350, far: 2600 },
+      li: { sky: '#cfd5d9', ground: '#46443f', hemi: 1.35, sunCol: '#f2f2ee', sun: 1.3, dir: [.3, .8, .4] }, lit: .2, exp: 1,
+      soft: .22, blob: .5, ao: 1, bloom: [.25, 2.2], glow: 0, env: .9, grade: { sat: .94, con: 1.05, gain: [1, 1, 1.01], lift: [0, .002, .006] }, vig: .22 },
+    midday: { sky: { top: '#4f7fb5', mid: '#cdd8e1', bot: '#9aa4ab', sun: [.5, .55, .35], sunCol: '#fff1d6', fog: '#c3ccd3', near: 500, far: 3600 },
+      li: { sky: '#d9e4ef', ground: '#4b4439', hemi: 1.15, sunCol: '#fff0d8', sun: 2.7, dir: [.5, .7, .35] }, lit: .1, exp: 1,
+      soft: .035, blob: .3, ao: .85, bloom: [.28, 2.8], glow: .22, env: 1, grade: { sat: 1.05, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
+    golden: { sky: { top: '#3d5f8a', mid: '#f3c48d', bot: '#7a6a5e', sun: [-.8, .12, .4], sunCol: '#ffcf8a', fog: '#d8b48e', near: 350, far: 2600 },
+      li: { sky: '#f6d3a8', ground: '#4a3f33', hemi: .95, sunCol: '#ffc37d', sun: 2.6, dir: [-.8, .35, .45] }, lit: .4, exp: 1,
+      soft: .05, blob: .32, ao: .85, bloom: [.42, 2.3], glow: .55, env: 1, grade: { sat: 1.05, con: 1.03, gain: [1.02, 1, .98], lift: [.006, .002, .012] }, vig: .24 },
+    dusk: { sky: { top: '#24345c', mid: '#f19a6a', bot: '#5c4652', sun: [-.85, .08, .3], sunCol: '#ffb070', fog: '#b98a7c', near: 400, far: 3000 },
+      li: { sky: '#f1b79a', ground: '#3e3640', hemi: .8, sunCol: '#ffb27c', sun: 2.4, dir: [-.85, .3, .3] }, lit: .9, exp: 1,
+      soft: .05, blob: .34, ao: .8, bloom: [.5, 1.9], glow: .5, env: 1, grade: { sat: 1.04, con: 1.03, gain: [1.01, 1, 1], lift: [.008, .003, .016] }, vig: .26 },
+    night: { sky: { top: '#03050b', mid: '#1a2333', bot: '#0b0f16', stars: 1, sun: [.3, .4, -.6], sunCol: '#1a2233', fog: '#121925', near: 300, far: 2600 },
+      li: { sky: '#40507a', ground: '#141210', hemi: .4, sunCol: '#9fb4ff', sun: .55, dir: [.3, .6, -.5] }, lit: 1.7, exp: 1.15,
+      soft: .06, blob: .5, ao: .9, bloom: [.85, .85], glow: 0, env: 1, grade: { sat: 1.06, con: 1.05, gain: [1, 1, 1.02], lift: [.002, .004, .012] }, vig: .34 },
+    wetNight: { sky: { top: '#04060c', mid: '#1c2534', bot: '#0b0f16', sun: [.3, .4, -.6], sunCol: '#1a2233', fog: '#161d2a', near: 200, far: 2200 },
+      li: { sky: '#43527a', ground: '#15130f', hemi: .42, sunCol: '#9fb4ff', sun: .5, dir: [.3, .6, -.5] }, lit: 1.8, exp: 1.2, wet: true,
+      soft: .08, blob: .5, ao: .9, bloom: [1.05, .75], glow: 0, env: 1.5, grade: { sat: 1.08, con: 1.06, gain: [1, 1, 1.03], lift: [.002, .005, .014] }, vig: .36 },
+    snow: { sky: { top: '#080c18', mid: '#2a3552', bot: '#141a28', sun: [.3, .4, -.6], sunCol: '#222c44', fog: '#27324a', near: 160, far: 1900 },
+      li: { sky: '#7f97c9', ground: '#55607a', hemi: .62, sunCol: '#a9c0ff', sun: .6, dir: [.3, .6, -.5] }, lit: 1.6, exp: 1.2,
+      soft: .08, blob: .42, ao: .9, bloom: [1, .8], glow: 0, env: 1.2, grade: { sat: 1.02, con: 1.04, gain: [.98, 1, 1.05], lift: [.004, .008, .02] }, vig: .32 },
+    smoke: { sky: { top: '#6b7480', mid: '#c9b79c', bot: '#857a6c', sun: [.4, .5, .4], sunCol: '#ffd9a6', fog: '#b5a48c', near: 160, far: 1800 },
+      li: { sky: '#dccfba', ground: '#4a4238', hemi: 1.05, sunCol: '#ffd7ac', sun: 1.9, dir: [.4, .6, .4] }, lit: .15, exp: 1,
+      soft: .1, blob: .42, ao: .95, bloom: [.4, 2], glow: .7, env: .8, grade: { sat: .86, con: 1.04, gain: [1.03, 1, .96], lift: [.01, .006, 0] }, vig: .3 },
+    void: { sky: { top: '#3d4442', mid: '#8e938c', bot: '#454845', fog: '#7d8279', near: 250, far: 2000 },
+      li: { sky: '#b5bab0', ground: '#2c2c2a', hemi: 1.1, sunCol: '#e9ecdf', sun: 1, dir: [.3, .8, .3] }, lit: .1, exp: .95,
+      soft: .2, blob: .55, ao: 1.1, bloom: [.2, 2.4], glow: 0, env: .6, grade: { sat: .5, con: 1.12, gain: [.98, 1, 1], lift: [0, 0, 0] }, vig: .46 },
+    incursion: { sky: { top: '#04070f', mid: '#16263e', bot: '#0a1018', stars: 1, sun: [.3, .4, -.6], sunCol: '#1a2a44', fog: '#101c2c', near: 300, far: 2800 },
+      li: { sky: '#3d5c8a', ground: '#10141a', hemi: .45, sunCol: '#a8c4ff', sun: .6, dir: [.3, .6, -.5] }, lit: 1.5, exp: 1.15,
+      soft: .06, blob: .5, ao: .9, bloom: [.9, .85], glow: 0, env: 1, grade: { sat: .96, con: 1.07, gain: [.95, 1, 1.07], lift: [0, .006, .02] }, vig: .38 },
+    // Kept for scene files that still ask for them by name.
+    violet: { sky: { top: '#07040f', mid: '#2b1c3d', bot: '#0d0a14', stars: 1, fog: '#1e1530', near: 250, far: 2000 },
+      li: { sky: '#5d4a86', ground: '#120e14', hemi: .45, sunCol: '#b9a6ff', sun: .5, dir: [-.3, .6, .5] }, lit: 1.6, exp: 1.2,
+      soft: .06, blob: .5, ao: .9, bloom: [.95, .85], glow: 0, env: 1, grade: { sat: 1.06, con: 1.05, gain: [1.02, .99, 1.05], lift: [.008, 0, .02] }, vig: .36 },
+    quantum: { sky: { top: '#123642', mid: '#9cc5c4', bot: '#4c6566', sun: [.4, .5, .4], sunCol: '#e9fff6', fog: '#8fb4b2', near: 400, far: 3000 },
+      li: { sky: '#cdeee9', ground: '#36403c', hemi: 1.1, sunCol: '#f4fff6', sun: 2.1, dir: [.5, .7, .3] }, lit: .2, exp: 1,
+      soft: .05, blob: .34, ao: .85, bloom: [.4, 2.2], glow: .3, env: 1, grade: { sat: 1, con: 1.04, gain: [.98, 1.01, 1], lift: [0, .008, .008] }, vig: .26 },
+    // The whole-city map keeps the sky and sun engine.js gives it; only the passes are tuned here.
+    map: { soft: .03, blob: 0, ao: .75, bloom: [.2, 2.6], glow: .3, env: 1, grade: { sat: 1.03, con: 1.03, gain: [1, 1, 1], lift: [0, .002, .008] }, vig: .18 },
+  };
+  // The names scenes.js used before this module.
+  const LEGACY = { day: 'midday', haze: 'smoke', grey: 'overcast', dusk: 'dusk', gold: 'golden', night: 'night', violet: 'violet', quantum: 'quantum', void: 'void' };
+  // Each event's film time of day and weather (research dossiers). A scene may override with S.lookAs = '<preset>'
+  // before it calls base(), or by passing base() a preset it defined itself.
+  const SCENES = {
+    today: 'map', sanctumToday: 'dusk',
+    rebirth: 'midday', expo43: 'night', expo: 'night', harlem: 'night', times: 'overcast',
+    battle: 'midday', heist: 'midday', centralpark: 'midday', damage: 'smoke', ultron: 'night',
+    sanctum: 'morning', ferry: 'morning', coney: 'night', queens: 'midday', thor: 'overcast', village: 'morning',
+    grc: 'night', reveal: 'golden', bridge: 'midday', liberty: 'night', rockefeller: 'snow',
+    gargantos: 'midday', josie: 'wetNight', kitchen: 'wetNight', void: 'void', incursion: 'incursion',
+  };
+  // Called by scenes.js base(): the preset for this scene, in base()'s own shape.
+  function pick(S, pre, own) {
+    if (own && own[pre] && !(pre in LEGACY)) { S.lookName = S.lookAs || SCENES[S.key] || 'midday'; return own[pre]; }
+    const name = S.lookAs || SCENES[S.key] || LEGACY[pre] || 'midday';
+    S.lookName = name;
+    return P[name].sky ? P[name] : P[LEGACY[pre] || 'midday'];
+  }
+  function lookOf(S, key) {
+    if (S._look) return S._look;
+    let name = S.lookAs || S.lookName || SCENES[S.key || key];
+    if (!name) { const sun = findSun(S); name = sun && sun.intensity < 1 ? 'night' : 'midday'; }
+    return S._look = { name, ...P[name] };
+  }
+  function findSun(S) {
+    if (S.sunLight) return S.sunLight;
+    let best = null;
+    S.scene.children.forEach(o => { if (o.isDirectionalLight && (!best || o.intensity > best.intensity)) best = o; });
+    return best;
+  }
+
+  // ---------- shadows: a filter whose penumbra grows with the distance to the caster
+  // (crisp where a thing meets the ground, soft at the far end of a long shadow).
+  const TAPS = +q.get('taps') || (L.tier === 'full' ? 10 : 5), SEARCH = q.get('search') != null ? +q.get('search') : L.tier === 'full' ? 5 : 0;
+  function patchShadowChunk() {
+    const chunk = T.ShaderChunk.shadowmap_pars_fragment;
+    const a = chunk.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = chunk.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+    const g = chunk.indexOf('float getShadow(');
+    if (a < 0 || b < a || g < 0 || g > a) return false;
+    const helper = `
+	float nycCmp( sampler2D m, vec2 uv, float cmp ) { return step( cmp, unpackRGBAToDepth( textureLod( m, uv, 0. ) ) ); }
+	float nycLerp( sampler2D m, vec2 size, vec2 uv, float cmp ) {
+		vec2 t = uv * size - .5, f = fract( t ), e = 1. / size, o = ( floor( t ) + .5 ) * e;
+		return mix( mix( nycCmp( m, o, cmp ), nycCmp( m, o + vec2( e.x, 0. ), cmp ), f.x ),
+			mix( nycCmp( m, o + vec2( 0., e.y ), cmp ), nycCmp( m, o + e, cmp ), f.x ), f.y );
+	}
+	`;
+    const body = `#if defined( SHADOWMAP_TYPE_PCF )
+			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+			// How the receiver's own depth changes across the map, so a wide filter on a surface the sun
+			// only grazes does not shade itself.
+			vec3 nycDx = dFdx( shadowCoord.xyz ), nycDy = dFdy( shadowCoord.xyz );
+			float nycDet = nycDx.x * nycDy.y - nycDx.y * nycDy.x;
+			vec2 nycSlope2 = abs( nycDet ) > 1e-12 ? vec2( nycDy.y * nycDx.z - nycDx.y * nycDy.z, nycDx.x * nycDy.z - nycDy.x * nycDx.z ) / nycDet : vec2( 0. );
+			float nycZ = shadowCoord.z - min( ( abs( nycSlope2.x ) + abs( nycSlope2.y ) ) * texelSize.x, .0012 );
+			float nycN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) * 6.2831853;
+			// shadowRadius carries two numbers: the widest penumbra in texels, and its growth per unit of depth.
+			float nycMax = max( floor( shadowRadius / 4096. ), 1.25 ), nycGrow = ( shadowRadius - floor( shadowRadius / 4096. ) * 4096. ) * 16.;
+			float nycRad = 1.25, nycHit = 1.;
+			#if ${SEARCH} > 0
+				float nycGap = 0.; nycHit = 0.;
+				for ( int i = 0; i < ${SEARCH}; i ++ ) {
+					float fi = float( i ), th = nycN + fi * 2.39996323;
+					vec2 o = sqrt( ( fi + .5 ) / ${SEARCH}. ) * vec2( cos( th ), sin( th ) ) * nycMax * .8 * texelSize;
+					float dz = nycZ + clamp( dot( nycSlope2, o ), -.002, .002 ) - unpackRGBAToDepth( textureLod( shadowMap, shadowCoord.xy + o, 0. ) );
+					if ( dz > 0. ) { nycGap += dz; nycHit += 1.; }
+				}
+				if ( nycHit > 0. ) nycRad = clamp( nycGrow * nycGap / nycHit, 1.25, nycMax );
+			#endif
+			if ( nycHit > 0. ) {
+				shadow = 0.;
+				for ( int i = 0; i < ${TAPS}; i ++ ) {
+					float fi = float( i ), th = nycN + fi * 2.39996323;
+					vec2 o = sqrt( ( fi + .5 ) / ${TAPS}. ) * vec2( cos( th ), sin( th ) ) * nycRad * texelSize;
+					shadow += nycLerp( shadowMap, shadowMapSize, shadowCoord.xy + o, nycZ + clamp( dot( nycSlope2, o ), -.002, .002 ) );
+				}
+				shadow /= ${TAPS}.;
+			} else shadow = nycLerp( shadowMap, shadowMapSize, shadowCoord.xy, nycZ );
+			// Ease out at the rim of the fitted volume instead of ending on a line.
+			vec2 nycRim = min( shadowCoord.xy, 1. - shadowCoord.xy );
+			shadow = mix( 1., shadow, smoothstep( 0., .06, min( nycRim.x, nycRim.y ) ) );
+		`;
+    T.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, g) + helper + chunk.slice(g, a) + body + chunk.slice(b);
+    return true;
+  }
+  // Materials marked toneMapped: false (signs, glows, neon) were authored as the colour on screen. In the
+  // linear scene target they are run through the tone curve backwards, so the last pass lands them where they were.
+  function patchDisplayChunk() {
+    T.ShaderChunk.tonemapping_pars_fragment += `
+      #ifdef NYC_DISPLAY
+      vec3 nycUnfit( vec3 y ) { y = clamp( y, 0., .96 ); vec3 a = 1. - .983729 * y, b = .0245786 - .432951 * y, c = - ( .000090537 + .238081 * y ); return ( - b + sqrt( max( b * b - 4. * a * c, 0. ) ) ) / ( 2. * a ); }
+      vec3 nycUntone( vec3 c ) {
+        const mat3 Oi = mat3( .643038, .059269, .005962, .311187, .931436, .063929, .045775, .009295, .930118 );
+        const mat3 Ii = mat3( 1.764741, -.147028, -.036337, -.675778, 1.160252, -.162436, -.088963, -.013224, 1.198773 );
+        return max( Ii * nycUnfit( Oi * clamp( c, 0., 1. ) ), 0. ) * ( .6 / NYC_DISPLAY );
+      }
+      #endif`;
+    T.ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
+	gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+#elif defined( NYC_ADD )
+	gl_FragColor.rgb = nycUntone( gl_FragColor.rgb * gl_FragColor.a ) / max( gl_FragColor.a, .002 );
+#elif defined( NYC_DISPLAY )
+	gl_FragColor.rgb = nycUntone( gl_FragColor.rgb );
+#endif`;
+  }
+
+  let renderer = null, soft = false, canPost = false, maxMap = 2048;
+  function init(r) {
+    renderer = r;
+    const gl = r.getContext(), gl2 = r.capabilities.isWebGL2;
+    soft = gl2 && patchShadowChunk();
+    r.shadowMap.type = soft ? T.PCFShadowMap : T.PCFSoftShadowMap;
+    maxMap = L.tier === 'full' && r.capabilities.maxTextureSize >= 4096 ? 4096 : innerWidth < 760 ? 1024 : 2048;
+    canPost = gl2 && !!gl.getExtension('EXT_color_buffer_float');
+    if (!canPost) L.tier = 'lite';
+    // In the full tier every material writes linear light; the last screen pass does the tone mapping.
+    if (L.tier === 'full') { patchDisplayChunk(); r.toneMapping = T.NoToneMapping; }
+    L.maxSamples = gl2 ? gl.getParameter(gl.MAX_SAMPLES) : 0;
+  }
+
+  // Fit the sun's shadow volume to what this view is looking at, every frame. The radius follows
+  // the zoom in steps and the centre moves in whole texels, so the shadows do not swim.
+  const _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3(), _c = new T.Vector3(), _up = new T.Vector3(0, 1, 0);
+  function fitShadow(S, cam, target) {
+    const d = S._sun; if (!d || !d.castShadow || !target) return;
+    const look = S._look, fit = S._fit, sh = d.shadow;
+    const dist = cam.position.distanceTo(target);
+    let r = Math.max(fit.min, dist * .74);
+    r = fit.min * Math.pow(2, Math.ceil(Math.log2(r / fit.min) * 3) / 3);
+    r = Math.min(r, fit.max);
+    _z.copy(fit.dir); _x.crossVectors(_up, _z).normalize(); _y.crossVectors(_z, _x);
+    const texel = 2 * r / sh.mapSize.x;
+    _c.copy(target); if (fit.ground) _c.y = Math.min(_c.y, r * .5);
+    const sx = Math.round(_c.dot(_x) / texel) * texel, sy = Math.round(_c.dot(_y) / texel) * texel, sz = _c.dot(_z);
+    _c.set(0, 0, 0).addScaledVector(_x, sx).addScaledVector(_y, sy).addScaledVector(_z, sz);
+    const reach = fit.reach + r;
+    d.target.position.copy(_c); d.position.copy(_c).addScaledVector(_z, reach);
+    d.target.updateMatrixWorld(); d.updateMatrixWorld();
+    const cs = sh.camera;
+    if (fit.r !== r) {
+      fit.r = r;
+      cs.left = -r; cs.right = r; cs.top = r; cs.bottom = -r; cs.near = 5; cs.far = 2 * reach + 100;
+      cs.updateProjectionMatrix();
+      sh.normalBias = 1.3 * r / sh.mapSize.x;
+      sh.bias = -.00002 * 1700 / cs.far;
+      // Penumbra, in texels per unit of shadow depth: a slope in metres over the texel size.
+      sh.radius = soft ? Math.round(T.MathUtils.clamp(fit.pen / texel, 2.5, 22)) * 4096 + Math.min(4095, Math.round(look.soft * (cs.far - cs.near) / texel / 16)) : 1;
+    }
+  }
+
+  // ---------- contact shadows: a soft dark patch under every small thing that stands on the ground
+  let blobTex = null;
+  function blobTexture() {
+    if (blobTex) return blobTex;
+    const n = 64, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = Math.abs((i + .5) / n * 2 - 1), y = Math.abs((j + .5) / n * 2 - 1);
+      // A rounded box that is full under the body and gone at the rim.
+      const d = Math.pow(Math.pow(x, 3) + Math.pow(y, 3), 1 / 3), a = Math.pow(Math.max(0, 1 - d), 1.35) * 1.55;
+      const v = Math.min(255, a * 255) | 0, o = (j * n + i) * 4;
+      im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    blobTex = new T.CanvasTexture(c); blobTex.userData.shared = true;
+    return blobTex;
+  }
+  function contacts(S, look) {
+    if (!L.blobs || !look.blob) return;
+    const scene = S.scene; scene.updateMatrixWorld(true);
+    const boxes = new Map(), tmp = new T.Box3(), inv = new T.Matrix4(), rel = new T.Matrix4();
+    // World bounds of the shadow-casting meshes under each node, bottom-up.
+    const measure = o => {
+      if (!o.visible || o.userData.noContact || o === S.skyMesh || o.isLight || o.isSprite || o.isPoints || o.isLine || o.isInstancedMesh) return null;
+      let b = null;
+      if (o.isMesh && o.castShadow && o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      }
+      for (const c of o.children) { const cb = measure(c); if (cb) b = b ? b.union(cb) : cb.clone(); }
+      if (b) boxes.set(o, b);
+      return b;
+    };
+    const prop = (w, d, h, y0) => Math.max(w, d) <= 16 && Math.min(w, d) >= .12 && h >= .3 && h <= 15 && y0 > -.7 && y0 < .75;
+    const items = [];
+    // The footprint in the node's own frame, so a car parked at an angle gets a patch at that angle.
+    const local = o => {
+      const out = new T.Box3(); inv.copy(o.matrixWorld).invert();
+      o.traverse(m => {
+        if (!m.isMesh || m.isInstancedMesh || !m.castShadow || !m.geometry || !boxes.has(m)) return;
+        tmp.copy(m.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, m.matrixWorld)); out.union(tmp);
+      });
+      return out;
+    };
+    const walk = o => {
+      const b = boxes.get(o); if (!b) return;
+      const w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y;
+      if (o !== scene && prop(w, d, h, b.min.y)) { items.push({ o, box: local(o) }); return; }
+      for (const c of o.children) walk(c);
+    };
+    measure(scene); walk(scene);
+    const inst = [];
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !o.castShadow || !o.visible || o.userData.noContact || o.count > 5000 || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox, w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y;
+      if (Math.max(w, d, h) > 40) return;
+      inst.push(o);
+    });
+    const cap = Math.min(9000, items.length + inst.reduce((n, o) => n + o.count, 0));
+    if (!cap) return;
+    const geo = new T.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
+    const mat = new T.MeshBasicMaterial({ color: 0x000000, alphaMap: blobTexture(), transparent: true, opacity: look.blob, depthWrite: false, toneMapped: false });
+    // Sit just in front of the ground it lies on (the depth buffer is logarithmic, so polygon offset has no effect).
+    mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF_EXT\n vFragDepth = 1. + gl_Position.w * .988;\n#endif'); };
+    mat.customProgramCacheKey = () => 'nyc-blob';
+    const mesh = new T.InstancedMesh(geo, mat, cap);
+    mesh.name = 'Contact shadows'; mesh.frustumCulled = false; mesh.renderOrder = -6; mesh.castShadow = mesh.receiveShadow = false; mesh.userData.noContact = true;
+    const m4 = new T.Matrix4(), m5 = new T.Matrix4(), full = new T.Matrix4(), p = new T.Vector3(), ax = new T.Vector3(), az = new T.Vector3(), ay = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0);
+    // Place one patch from a box given in the frame whose world matrix is `m`.
+    const put = (i, m, b) => {
+      const e = m.elements;
+      ax.set(e[0], e[1], e[2]); ay.set(e[4], e[5], e[6]); az.set(e[8], e[9], e[10]);
+      const sx = ax.length(), sy = ay.length(), sz = az.length();
+      let hx, hz, yaw, y0, tall;
+      if (sy > 1e-6 && Math.abs(ay.y) / sy > .92) {
+        p.set((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2).applyMatrix4(m);
+        hx = (b.max.x - b.min.x) / 2 * sx; hz = (b.max.z - b.min.z) / 2 * sz; yaw = Math.atan2(-ax.z, ax.x); y0 = p.y; tall = (b.max.y - b.min.y) * sy;
+      } else {
+        tmp.copy(b).applyMatrix4(m); tmp.getCenter(p); y0 = tmp.min.y;
+        hx = (tmp.max.x - tmp.min.x) / 2; hz = (tmp.max.z - tmp.min.z) / 2; yaw = 0; tall = tmp.max.y - tmp.min.y;
+      }
+      // Off the ground the patch thins out and goes.
+      const lift = T.MathUtils.clamp(1 - (y0 - .75) / 1.6, 0, 1);
+      if (!lift || !prop(hx * 2, hz * 2, tall, Math.min(y0, .7))) { mesh.setMatrixAt(i, zero); return; }
+      const k = 1.32 * lift, pad = .14, cx = p.x, cz = p.z;
+      m4.makeRotationY(yaw); m4.scale(p.set(hx * k + pad, 1, hz * k + pad));
+      m4.setPosition(cx, Math.max(Math.min(y0, .75), 0) + .03, cz);
+      mesh.setMatrixAt(i, m4);
+    };
+    let n = 0;
+    for (const it of items) { if (n >= cap) break; it.i = n++; it.sig = sig(it.o.matrixWorld); put(it.i, it.o.matrixWorld, it.box); }
+    const groups = [];
+    for (const o of inst) {
+      if (n + o.count > cap) break;
+      const gI = { o, at: n, v: -1 }; groups.push(gI); n += o.count;
+    }
+    const sync = gI => {
+      const o = gI.o; gI.v = o.instanceMatrix.version; gI.w = sig(o.matrixWorld);
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m5); full.multiplyMatrices(o.matrixWorld, m5); put(gI.at + i, full, o.geometry.boundingBox); }
+    };
+    groups.forEach(sync);
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+    S.add(mesh); S._blobs = mesh;
+    // Follow anything that moves.
+    S.up(() => {
+      let dirty = false;
+      for (const it of items) { if (it.i == null) continue; const s = sig(it.o.matrixWorld); if (s !== it.sig) { it.sig = s; put(it.i, it.o.matrixWorld, it.box); dirty = true; } }
+      for (const gI of groups) if (gI.o.instanceMatrix.version !== gI.v || sig(gI.o.matrixWorld) !== gI.w) { sync(gI); dirty = true; }
+      if (dirty) mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+  const sig = m => { const e = m.elements; return e[12] * 3.1 + e[13] * 7.7 + e[14] * 13.3 + e[0] * 1.7 + e[8] * 2.9 + e[5]; };
+
+  // ---------- materials
+  // Wet asphalt: standing water in the low spots, damp tarmac between, both darker than dry.
+  function wet(mat) {
+    const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.roughness = .5; mat.metalness = 0; mat.envMapIntensity = 1.6;
+    mat.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.vertexShader = 'varying vec2 vNycWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vNycWet = ( modelMatrix * vec4( transformed, 1. ) ).xz;');
+      sh.fragmentShader = `varying vec2 vNycWet;
+        float nycH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+        float nycV( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
+          return mix( mix( nycH( i ), nycH( i + vec2( 1., 0. ) ), f.x ), mix( nycH( i + vec2( 0., 1. ) ), nycH( i + 1. ), f.x ), f.y ); }
+        ` + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float nycPool = nycV( vNycWet * .11 ) * .6 + nycV( vNycWet * .37 + 9. ) * .3 + nycV( vNycWet * 1.3 ) * .1;
+        nycPool = smoothstep( .5, .62, nycPool );
+        roughnessFactor = mix( .34, .035, nycPool );
+        diffuseColor.rgb *= mix( .5, .16, nycPool );`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( .0, .55, nycPool );');
+    };
+    mat.customProgramCacheKey = () => key + '-nycWet';
+    return mat;
+  }
+  // Glass in the district facade shader: panes pick up the sky at a glancing angle.
+  // `glass` is that shader's pane mask; this text goes in right after it is final.
+  const GLASS = `
+        #ifdef USE_ENVMAP
+        {
+          vec3 nycV = normalize( vViewPosition );
+          float nycF = pow( 1. - clamp( dot( nycV, normal ), 0., 1. ), 4. );
+          totalEmissiveRadiance += getIBLRadiance( nycV, normal, .06 ) * glass * ( .05 + .5 * nycF );
+        }
+        #endif`;
+  function materials(S, look) {
+    const seen = new Set();
+    S.scene.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) {
+        if (seen.has(m)) continue; seen.add(m);
+        if (m.isMeshStandardMaterial && !m.userData.keepEnv && look.env !== 1 && m.envMapIntensity === 1) m.envMapIntensity = look.env;
+        if (L.tier === 'full' && m.toneMapped === false && !m.isShaderMaterial && m !== S._blobMat) { m.defines = { ...(m.defines || {}), NYC_DISPLAY: (S.exposure || 1).toFixed(3) }; if (m.blending === T.AdditiveBlending) m.defines.NYC_ADD = 1; m.needsUpdate = true; }
+      }
+    });
+  }
+
+  // Once per built scene, before its first frame.
+  function finish(S, key) {
+    if (S._lookDone) return; S._lookDone = true;
+    const look = lookOf(S, key), sun = findSun(S);
+    S._sun = sun;
+    if (sun) {
+      const big = !S.sunLight;   // the whole-city map builds its own sun and never asked for shadows
+      if (big) {
+        sun.castShadow = true; if (!sun.target.parent) S.scene.add(sun.target);
+        // The city tiles are culled by S.cull; three's own test would use the unit box they are instanced from.
+        S.scene.traverse(o => { if (o.isInstancedMesh && o.material && o.material.isMeshLambertMaterial) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+      }
+      const size = S.sunSize || (big ? 1e9 : 520);
+      if (sun.shadow.mapSize.x !== maxMap) { sun.shadow.mapSize.setScalar(maxMap); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+      const dir = sun.position.clone().sub(sun.target.position).normalize();
+      S._fit = { dir, min: big ? 60 : 38, max: big ? 16000 : Math.min(size, L.tier === 'full' ? 520 : 270), reach: big ? 2500 : Math.min(size, 520) + 500, ground: true, r: 0, pen: big ? 1e9 : .85 };
+    }
+    materials(S, look);
+    try { contacts(S, look); } catch (e) { console.warn('contact shadows', e); }
+  }
+
+  // ---------- screen passes (desktop)
+  const tri = new T.BufferGeometry();
+  tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const quad = new T.Mesh(tri, null); quad.frustumCulled = false;
+  const pScene = new T.Scene(); pScene.add(quad); pScene.matrixAutoUpdate = false;
+  const pCam = new T.Camera();
+  const VS = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4( position.xy, 0., 1. ); }';
+  const pass = (fragmentShader, uniforms, defines) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, defines: defines || {}, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+  const U = v => ({ value: v }), v2 = () => new T.Vector2();
+  const mBright = pass(`uniform sampler2D tSrc; uniform vec2 scale, texel, uvMax; uniform float th; varying vec2 vUv;
+    vec3 tap( vec2 o ) { vec3 c = texture2D( tSrc, min( vUv * scale + o * texel, uvMax ) ).rgb; return c == c ? min( c, vec3( 60. ) ) : vec3( 0. ); }
+    void main() {
+      vec3 a = tap( vec2( -1., -1. ) ), b = tap( vec2( 1., -1. ) ), c = tap( vec2( -1., 1. ) ), d = tap( vec2( 1., 1. ) );
+      vec4 w = 1. / ( 1. + vec4( max( a.r, max( a.g, a.b ) ), max( b.r, max( b.g, b.b ) ), max( c.r, max( c.g, c.b ) ), max( d.r, max( d.g, d.b ) ) ) );
+      vec3 col = ( a * w.x + b * w.y + c * w.z + d * w.w ) / ( w.x + w.y + w.z + w.w );
+      float l = max( col.r, max( col.g, col.b ) ), knee = th * .5;
+      float s = clamp( l - th + knee, 0., 2. * knee ); s = s * s / ( 4. * knee + 1e-4 );
+      gl_FragColor = vec4( col * max( s, l - th ) / max( l, 1e-4 ), 1. );
+    }`, { tSrc: U(null), scale: U(v2()), texel: U(v2()), uvMax: U(v2()), th: U(1) });
+  const mDown = pass(`uniform sampler2D tSrc; uniform vec2 scale, texel, uvMax; varying vec2 vUv;
+    vec3 tap( vec2 o ) { return texture2D( tSrc, min( vUv * scale + o * texel, uvMax ) ).rgb; }
+    void main() { gl_FragColor = vec4( ( tap( vec2( 0. ) ) * 4. + tap( vec2( -1., -1. ) ) + tap( vec2( 1., -1. ) ) + tap( vec2( -1., 1. ) ) + tap( vec2( 1., 1. ) ) ) / 8., 1. ); }`,
+    { tSrc: U(null), scale: U(v2()), texel: U(v2()), uvMax: U(v2()) });
+  const mUp = pass(`uniform sampler2D tSrc, tAdd; uniform vec2 scale, texel, uvMax, scaleAdd, maxAdd; uniform float spread; varying vec2 vUv;
+    vec3 tap( vec2 o ) { return texture2D( tSrc, min( vUv * scale + o * texel, uvMax ) ).rgb; }
+    void main() {
+      vec3 lo = ( tap( vec2( -2., 0. ) ) + tap( vec2( 2., 0. ) ) + tap( vec2( 0., -2. ) ) + tap( vec2( 0., 2. ) )
+        + 2. * ( tap( vec2( -1., -1. ) ) + tap( vec2( 1., -1. ) ) + tap( vec2( -1., 1. ) ) + tap( vec2( 1., 1. ) ) ) ) / 12.;
+      gl_FragColor = vec4( texture2D( tAdd, min( vUv * scaleAdd, maxAdd ) ).rgb + lo * spread, 1. );
+    }`, { tSrc: U(null), tAdd: U(null), scale: U(v2()), texel: U(v2()), uvMax: U(v2()), scaleAdd: U(v2()), maxAdd: U(v2()), spread: U(.85) });
+  const DEPTH = `uniform sampler2D tDepth; uniform vec2 sDepth, mDepth; uniform float logFar; uniform vec4 proj;
+    float rawDepth( vec2 uv ) { return textureLod( tDepth, min( uv * sDepth, mDepth ), 0. ).x; }
+    float zOf( float d ) { return exp2( d * logFar ) - 1.; }
+    vec3 posAt( vec2 uv, float z ) { return vec3( ( ( uv * 2. - 1. ) + proj.zw ) * proj.xy * z, -z ); }`;
+  const mAO = pass(`${DEPTH} uniform vec2 res; uniform float pxScale; varying vec2 vUv;
+    void main() {
+      float d = rawDepth( vUv );
+      if ( d > .99999 ) { gl_FragColor = vec4( 1. ); return; }
+      float z = zOf( d ); vec3 P = posAt( vUv, z );
+      vec2 e = 1. / res;
+      float zr = zOf( rawDepth( vUv + vec2( e.x, 0. ) ) ), zl = zOf( rawDepth( vUv - vec2( e.x, 0. ) ) );
+      float zu = zOf( rawDepth( vUv + vec2( 0., e.y ) ) ), zd = zOf( rawDepth( vUv - vec2( 0., e.y ) ) );
+      vec3 dx = abs( zr - z ) < abs( z - zl ) ? posAt( vUv + vec2( e.x, 0. ), zr ) - P : P - posAt( vUv - vec2( e.x, 0. ), zl );
+      vec3 dy = abs( zu - z ) < abs( z - zd ) ? posAt( vUv + vec2( 0., e.y ), zu ) - P : P - posAt( vUv - vec2( 0., e.y ), zd );
+      vec3 N = normalize( cross( dx, dy ) );
+      // About 1.3 m of reach close up, a fixed share of the picture further out, so blocks shade each other from far away too.
+      float rpx = clamp( 1.3 * pxScale / z, .022 * pxScale, .075 * pxScale );
+      float rw = rpx * z / pxScale;
+      float n = fract( 52.9829189 * fract( dot( floor( mod( gl_FragCoord.xy, 4. ) ), vec2( .06711056, .00583715 ) ) ) ) * 6.2831853;
+      float sum = 0.;
+      for ( int i = 0; i < AO_TAPS; i ++ ) {
+        float fi = float( i ), th = n + fi * 2.39996323, r = sqrt( ( fi + .5 ) / float( AO_TAPS ) );
+        vec2 uv = vUv + r * rpx * vec2( cos( th ), sin( th ) ) * e;
+        vec3 v = ( posAt( uv, zOf( rawDepth( uv ) ) ) - P ) / rw;
+        float vv = dot( v, v );
+        sum += max( dot( v, N ) - .06, 0. ) / ( vv + .08 ) * max( 0., 1. - vv * .55 );
+      }
+      gl_FragColor = vec4( vec3( clamp( 1. - 1.25 * sum / float( AO_TAPS ), 0., 1. ) ), 1. );
+    }`, { tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()), res: U(v2()), pxScale: U(1) }, { AO_TAPS: 10 });
+  const mOut = pass(`${DEPTH}
+    uniform sampler2D tColor, tAO, tBloom; uniform vec2 sAO, mAO, eAO, sBloom, mBloom;
+    uniform float exposure, bloomK, aoK, sat, con, vig, glowK, fogNear, fogFar, aspect;
+    uniform vec3 gain, lift, sunV, sunCol, upV;
+    varying vec2 vUv;
+    vec3 fit( vec3 v ) { vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return a / b; }
+    vec3 aces( vec3 c ) {
+      const mat3 I = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 );
+      const mat3 O = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
+      return clamp( O * fit( I * ( c * exposure / .6 ) ), 0., 1. );
+    }
+    void main() {
+      vec2 uvC = min( vUv * sDepth, mDepth );
+      vec3 col = texture2D( tColor, uvC ).rgb;
+      if ( !( col == col ) ) col = vec3( 0. );
+      float d = texture2D( tDepth, uvC ).x, z = zOf( d ), sky = step( .99999, d );
+      float far = max( sky, smoothstep( fogNear, fogFar, z ) );
+      #ifdef USE_AO
+        vec2 a = vUv * sAO;
+        float ao = .25 * ( texture2D( tAO, min( a + eAO * vec2( -1., -1. ), mAO ) ).x + texture2D( tAO, min( a + eAO * vec2( 1., -1. ), mAO ) ).x
+          + texture2D( tAO, min( a + eAO * vec2( -1., 1. ), mAO ) ).x + texture2D( tAO, min( a + eAO, mAO ) ).x );
+        // Light sources are not shaded, and occlusion fades with the haze.
+        float l = max( col.r, max( col.g, col.b ) );
+        ao = mix( ao, 1., max( far, smoothstep( 1.1, 3., l * exposure ) ) );
+        col *= mix( vec3( 1. ), vec3( ao, ao * 1.01, ao * 1.03 ), aoK );
+      #endif
+      // Haze toward the sun picks up its colour: on far geometry and in the band of sky at the horizon.
+      vec3 ray = normalize( posAt( vUv, 1. ) );
+      float s = max( dot( ray, sunV ), 0. ), band = 1. - smoothstep( 0., .12, dot( ray, upV ) );
+      col += sunCol * ( pow( s, 5. ) * .16 + pow( s, 40. ) * .32 ) * glowK * mix( smoothstep( fogNear * .5, fogFar, z ), band, sky );
+      #ifdef USE_BLOOM
+        col += texture2D( tBloom, min( vUv * sBloom, mBloom ) ).rgb * bloomK;
+      #endif
+      col = aces( col );
+      col = mix( 12.92 * col, 1.055 * pow( col, vec3( .41666 ) ) - .055, step( .0031308, col ) );
+      #ifndef NYC_RAW
+      float g = dot( col, vec3( .2126, .7152, .0722 ) );
+      col = mix( vec3( g ), col, sat );
+      col = ( col - .5 ) * con + .5;
+      col = col * gain + lift * ( 1. - col );
+      vec2 q = ( vUv - .5 ) * vec2( min( aspect, 1.6 ) / 1.6, 1. );
+      col *= 1. - vig * smoothstep( .38, 1.05, length( q ) * 1.55 );
+      #endif
+      // A grain of noise below one 8-bit step keeps the sky gradient from banding.
+      col += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.;
+      gl_FragColor = vec4( col, 1. );
+    }`, {
+    tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()),
+    tColor: U(null), tAO: U(null), tBloom: U(null), sAO: U(v2()), mAO: U(v2()), eAO: U(v2()), sBloom: U(v2()), mBloom: U(v2()),
+    exposure: U(1), bloomK: U(0), aoK: U(0), sat: U(1), con: U(1), vig: U(0), glowK: U(0), fogNear: U(1), fogFar: U(2), aspect: U(1),
+    gain: U(new T.Vector3(1, 1, 1)), lift: U(new T.Vector3()), sunV: U(new T.Vector3(0, 1, 0)), sunCol: U(new T.Color(0)), upV: U(new T.Vector3(0, 1, 0)),
+  }, {});
+
+  // Render targets cover the whole canvas; each view uses the corner it needs.
+  const LEVELS = 5, R = { w: 0, h: 0 };
+  function targets(w, h) {
+    const buf = renderer.getDrawingBufferSize(v2());
+    const W = Math.max(w, buf.x), H = Math.max(h, buf.y);
+    if (R.scene && R.w === W && R.h === H) return;
+    dispose();
+    R.w = W; R.h = H;
+    const samples = q.get('msaa') != null ? +q.get('msaa') : Math.min(L.maxSamples || 0, W * H > 2.8e6 ? 2 : 4);
+    const depth = new T.DepthTexture(W, H, T.UnsignedIntType); depth.minFilter = depth.magFilter = T.NearestFilter;
+    R.scene = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+    R.scene.scissorTest = true;
+    const mk = (i, type) => { const t = new T.WebGLRenderTarget(Math.ceil(W / (1 << i)), Math.ceil(H / (1 << i)), { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }); t.scissorTest = true; return t; };
+    R.ao = mk(1, T.UnsignedByteType);
+    R.down = []; R.up = [];
+    for (let i = 1; i <= LEVELS; i++) { R.down.push(mk(i, T.HalfFloatType)); if (i < LEVELS) R.up.push(mk(i, T.HalfFloatType)); }
+  }
+  function dispose() {
+    if (!R.scene) return;
+    R.scene.depthTexture.dispose(); [R.scene, R.ao, ...R.down, ...R.up].forEach(t => t.dispose());
+    R.scene = null;
+  }
+  // The used corner of a target at level i (0 = full size) for a view w x h.
+  const used = (t, w, h, i) => ({ w: Math.max(1, Math.ceil(w / (1 << i))), h: Math.max(1, Math.ceil(h / (1 << i))), t });
+  const setSrc = (u, s, sc, mx, tx) => {
+    sc.value.set(s.w / s.t.width, s.h / s.t.height);
+    mx.value.set((s.w - .5) / s.t.width, (s.h - .5) / s.t.height);
+    if (tx) tx.value.set(1 / s.t.width, 1 / s.t.height);
+  };
+  function draw(mat, dst) {
+    quad.material = mat;
+    if (dst) { dst.t.viewport.set(0, 0, dst.w, dst.h); dst.t.scissor.set(0, 0, dst.w, dst.h); }
+    renderer.setRenderTarget(dst ? dst.t : null);
+    renderer.render(pScene, pCam);
+  }
+
+  // The fog and the horizon band are authored as the colour they should have on screen. The scene target is
+  // linear light before tone mapping, so work out which linear value lands on that colour.
+  const inverse = new Map();
+  function sceneLinear(hex, exposure) {
+    const key = hex + '|' + exposure; let v = inverse.get(key);
+    if (v) return v;
+    const c = new T.Color('#' + hex), lin = [c.r, c.g, c.b].map(x => Math.min(.985, x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)));
+    const Oi = new T.Matrix3().set(1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602).invert();
+    const Ii = new T.Matrix3().set(.59719, .35458, .04823, .07600, .90834, .01566, .02840, .13383, .83777).invert();
+    const t = new T.Vector3(...lin).applyMatrix3(Oi);
+    const un = y => { y = Math.min(Math.max(y, 0), .99); const a = 1 - .983729 * y, b = .0245786 - .432951 * y, cc = -(.000090537 + .238081 * y); return (-b + Math.sqrt(Math.max(0, b * b - 4 * a * cc))) / (2 * a); };
+    t.set(un(t.x), un(t.y), un(t.z)).applyMatrix3(Ii).multiplyScalar(.6 / exposure);
+    v = new T.Color(Math.max(0, t.x), Math.max(0, t.y), Math.max(0, t.z));
+    inverse.set(key, v); return v;
+  }
+
+  const keepFog = new T.Color(), keepMist = new T.Color(), m3 = new T.Matrix3(), v3 = new T.Vector3();
+  let level = 0, ema = 16, slow = 0, lastT = 0;
+  // Hold the frame rate: if a machine cannot keep up, drop the occlusion pass, then the screen passes.
+  function govern() {
+    const now = performance.now(), dt = now - lastT; lastT = now;
+    if (dt < 4 || dt > 250 || document.hidden) return;
+    ema += (dt - ema) * .05; L.stats.ms = ema; L.stats.fps = 1000 / ema;
+    if (pinned || q.get('bench') || level > 3 || L.tier !== 'full') return;
+    slow = ema > 27 ? slow + 1 : Math.max(0, slow - 2);
+    // 1: no occlusion pass. 2: no bloom. 3, 4: fewer pixels (engine.js reads state.scale).
+    if (slow > 150) { level++; slow = 0; L.stats.level = level; if (level > 2) L.scale = level > 3 ? .6 : .8; }
+  }
+
+  function render(rdr, S, cam, target, rect) {
+    const look = S._look || lookOf(S);
+    if (!S._lookDone) finish(S);
+    fitShadow(S, cam, target);
+    if (L.tier !== 'full') { rdr.render(S.scene, cam); return; }
+    const dpr = rdr.getPixelRatio(), w = Math.max(1, Math.floor(rect.width * dpr)), h = Math.max(1, Math.floor(rect.height * dpr));
+    targets(w, h);
+    const full = used(R.scene, w, h, 0), fog = S.scene.fog, sky = S.skyMesh && S.skyMesh.material.uniforms;
+    // Scene, in linear light.
+    if (fog) { keepFog.copy(fog.color); fog.color.copy(sceneLinear(keepFog.getHexString(), S.exposure)); }
+    if (sky && sky.mist) { keepMist.copy(sky.mist.value); sky.mist.value.copy(sceneLinear(keepMist.getHexString(), S.exposure)); }
+    R.scene.viewport.set(0, 0, w, h); R.scene.scissor.set(0, 0, w, h);
+    rdr.setRenderTarget(R.scene);
+    rdr.render(S.scene, cam);
+    if (fog) fog.color.copy(keepFog);
+    if (sky && sky.mist) sky.mist.value.copy(keepMist);
+    const auto = rdr.autoClear; rdr.autoClear = false;
+    const pe = cam.projectionMatrix.elements, proj = mOut.uniforms.proj.value.set(1 / pe[0], 1 / pe[5], pe[8], pe[9]);
+    const logFar = Math.log2(cam.far + 1), useAO = L.ao && level < 1 && look.ao > 0, useBloom = L.bloom && level < 2 && look.bloom[0] > 0;
+    if (useAO) {
+      const dst = used(R.ao, w, h, 1), u = mAO.uniforms;
+      u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
+      u.logFar.value = logFar; u.proj.value.copy(proj); u.res.value.set(dst.w, dst.h); u.pxScale.value = dst.h * .5 * pe[5];
+      draw(mAO, dst);
+    }
+    if (useBloom) {
+      let src = full, u = mBright.uniforms;
+      u.tSrc.value = R.scene.texture; setSrc(u, src, u.scale, u.uvMax, u.texel); u.th.value = look.bloom[1] / S.exposure;
+      const down = R.down.map((t, i) => used(t, w, h, i + 1)), up = R.up.map((t, i) => used(t, w, h, i + 1));
+      draw(mBright, down[0]);
+      u = mDown.uniforms;
+      for (let i = 1; i < LEVELS; i++) { u.tSrc.value = down[i - 1].t.texture; setSrc(u, down[i - 1], u.scale, u.uvMax, u.texel); draw(mDown, down[i]); }
+      u = mUp.uniforms; src = down[LEVELS - 1];
+      for (let i = LEVELS - 2; i >= 0; i--) {
+        u.tSrc.value = src.t.texture; setSrc(u, src, u.scale, u.uvMax, u.texel);
+        u.tAdd.value = down[i].t.texture; setSrc(u, down[i], u.scaleAdd, u.maxAdd);
+        draw(mUp, up[i]); src = up[i];
+      }
+    }
+    // To the canvas: the engine has already set this view's viewport and scissor.
+    const u = mOut.uniforms;
+    if ((mOut.defines.USE_AO != null) !== useAO || (mOut.defines.USE_BLOOM != null) !== useBloom || !mOut.userData.set) {
+      mOut.userData.set = true;
+      mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; mOut.needsUpdate = true;
+    }
+    u.tColor.value = R.scene.texture; u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
+    u.logFar.value = logFar;
+    const ao = used(R.ao, w, h, 1), bl = used(R.up[0], w, h, 1);
+    u.tAO.value = R.ao.texture; setSrc(u, ao, u.sAO, u.mAO, u.eAO);
+    u.tBloom.value = R.up[0].texture; setSrc(u, bl, u.sBloom, u.mBloom);
+    u.exposure.value = S.exposure; u.bloomK.value = look.bloom[0] / LEVELS; u.aoK.value = look.ao;
+    const g = look.grade; u.sat.value = g.sat; u.con.value = g.con; u.gain.value.fromArray(g.gain); u.lift.value.fromArray(g.lift);
+    u.vig.value = look.vig; u.aspect.value = w / h;
+    u.fogNear.value = fog ? fog.near : 1e6; u.fogFar.value = fog ? fog.far : 2e6;
+    m3.setFromMatrix4(cam.matrixWorldInverse);
+    if (sky && sky.sd && look.glow) { u.sunV.value.copy(sky.sd.value).applyMatrix3(m3).normalize(); u.sunCol.value.copy(sky.sc.value); u.glowK.value = look.glow; }
+    else u.glowK.value = 0;
+    u.upV.value.set(0, 1, 0).applyMatrix3(m3).normalize();
+    draw(mOut, null);
+    rdr.autoClear = auto;
+  }
+
+  // Milliseconds for one full frame of a view with the GPU drained, for the performance report.
+  function bench(S, cam, target, rect, n = 40) {
+    const gl = renderer.getContext(), px = new Uint8Array(4);
+    render(renderer, S, cam, target, rect); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) { if (S.cull) S.cull(cam); render(renderer, S, cam, target, rect); }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return (performance.now() - t0) / n;
+  }
+
+  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; } };
+})();
