@@ -24,6 +24,7 @@ body.night { color:#e5f4ff; background:#091622 }
 @media(max-width:680px),(max-height:640px) {
   h1 { font-size:18px }
   header { padding:10px 2vw }
+  header section { max-width:55%; justify-content:flex-end }
   small { font-size:9px }
   button,select { padding:8px; font-size:12px }
   nav button { min-width:0; padding:8px 6px }
@@ -39,11 +40,12 @@ body.night { color:#e5f4ff; background:#091622 }
     <select id="sign" aria-label="Stark lettering">
       <option>STARK</option><option value="A">After battle · A</option><option value="">No sign</option>
     </select>
+    <button id="sunset" aria-pressed="false">Golden hour</button>
     <button id="time">Night view</button>
   </section>
 </header>
 <footer>
-  <div id="help">Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Select a tower to inspect its crown</div>
+  <div id="help">Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Select a tower for a closer look</div>
   <nav aria-label="Camera views"><button id="all">All towers<span>Reset view</span></button></nav>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -85,9 +87,11 @@ body.night { color:#e5f4ff; background:#091622 }
   const names=['Stark','Avengers','Watchtower','New Avengers'];
   const nav=document.querySelector('nav'), sign=document.querySelector('#sign');
   const time=document.querySelector('#time'), all=document.querySelector('#all');
+  const sunset=document.querySelector('#sunset');
   const groups=[], buttons=[], spacing=158;
   const X=i=>(i-1.5)*spacing;
-  let night=false, focus=-1;
+  let night=false, golden=false, focus=-1;
+  const intensity=()=>night ? 2.3 : golden ? .46 : 0;
   function build(i) {
     if (groups[i]) {
       scene.remove(groups[i]);
@@ -96,7 +100,7 @@ body.night { color:#e5f4ff; background:#091622 }
         if(m.material) m.material.dispose();
       });
     }
-    const g=groups[i]=L.tower(S,X(i),0,{variant:variants[i],sign:sign.value||null,lit:night?2.3:0,ry:-.24});
+    const g=groups[i]=L.tower(S,X(i),0,{variant:variants[i],sign:sign.value||null,lit:intensity(),ry:-.24});
     let count=0;
     g.traverse(m=>{
       if (m.isMesh) count+=(m.geometry.index || m.geometry.attributes.position).count/3;
@@ -116,10 +120,11 @@ body.night { color:#e5f4ff; background:#091622 }
   const pmrem=new T.PMREMGenerator(renderer), skies=[];
   function lighting() {
     const preset=night ?
-      {top:'#040c1b',mid:'#193657',bot:'#0c111a',fog:'#11243b',stars:.85} :
+      {top:'#040c1b',mid:'#193657',bot:'#0c111a',fog:'#11243b',stars:.85} : golden ?
+      {top:'#46718e',mid:'#f4c198',bot:'#525764',fog:'#ccb9a3',sun:[-.69,.29,.68],sunCol:'#ffce84'} :
       {top:'#5491c5',mid:'#d2e7f4',bot:'#747e89',fog:'#c6dae8',sun:[.49,.63,.59],sunCol:'#ffecce'};
     if (S.skyMesh) scene.remove(S.skyMesh);
-    const i=+night;
+    const i=golden ? 2 : +night;
     if (!skies[i]) {
       K.sky(S,preset);
       const env=new T.Scene(), sky=S.skyMesh.clone();
@@ -132,11 +137,15 @@ body.night { color:#e5f4ff; background:#091622 }
     scene.add(S.skyMesh=skies[i].mesh);
     scene.environment=skies[i].map.texture;
     scene.fog=new T.Fog(preset.fog,controls.getDistance()+330,controls.getDistance()+1350);
-    sun.color.set(night ? 0xb6d7ff : 0xfff1d9);
-    sun.intensity=night ? .33 : 2.25;
-    skyLight.intensity=night ? .22 : 1.15;
+    if (golden) sun.position.set(-560,365,550);
+    else sun.position.set(410,640,460);
+    sun.shadow.needsUpdate=true;
+    sun.color.set(night ? 0xb6d7ff : golden ? 0xffd095 : 0xfff1d9);
+    sun.intensity=night ? .33 : golden ? 2.6 : 2.25;
+    skyLight.intensity=night ? .22 : golden ? .7 : 1.15;
     floor.material.color.set(night ? '#283949' : '#a9b9c6');
-    groups.forEach(g=>g.userData.setLit(night?2.3:0));
+    groups.forEach(g=>g.userData.setLit(intensity()));
+    sunset.setAttribute('aria-pressed',golden);
     time.textContent=night?'Day view':'Night view';
     document.body.classList.toggle('night',night);
     draw();
@@ -151,12 +160,12 @@ body.night { color:#e5f4ff; background:#091622 }
   function view(i) {
     focus=i;
     // Frame the 2012 terrace from above, with the sign and landing target in view.
-    const stark=i===0;
-    const halfHeight=i<0 ? 220 : stark ? 85 : 97;
+    const stark=i===0, watch=i>=2;
+    const halfHeight=i<0 ? 220 : watch ? 146 : stark ? 85 : 97;
     const halfWidth=i<0 ? 355 : stark ? 62 : 85;
     const distance=Math.max(halfHeight,halfWidth/camera.aspect)/Math.tan(camera.fov*Math.PI/360);
-    controls.target.set(i<0 ? 0 : X(i)+8,i<0 ? 134 : stark ? 210 : 199,0);
-    camera.position.set(i<0 ? .025 : stark ? .32 : .21,i<0 ? .21 : stark ? .4 : .29,1)
+    controls.target.set(i<0 ? 0 : X(i)+8,i<0 ? 134 : watch ? 185 : stark ? 210 : 199,0);
+    camera.position.set(i<0 ? .025 : watch ? .04 : stark ? .32 : .21,i<0 ? .21 : stark ? .4 : .29,1)
       .normalize().multiplyScalar(distance).add(controls.target);
     controls.update();
     [all,...buttons].forEach((b,j)=>b.setAttribute('aria-pressed',i===j-1));
@@ -172,7 +181,8 @@ body.night { color:#e5f4ff; background:#091622 }
   controls.addEventListener('change',draw);
   addEventListener('resize',resize);
   all.onclick=()=>view(-1);
-  time.onclick=()=>{night=!night;lighting()};
+  time.onclick=()=>{night=!night;golden=false;lighting()};
+  sunset.onclick=()=>{golden=!golden;night=false;lighting()};
   sign.onchange=()=>{build(0);draw()};
   resize();
   lighting();
