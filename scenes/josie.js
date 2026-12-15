@@ -33,9 +33,9 @@
     const M = A.M, brick = '#7a3527', paint = '#141a17', wood = '#3a2416', trimC = '#cfc4b0';
     const W = X1 - X0, Dp = Z1 - Z0, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2;
     // upper storeys: solid walk-up from the ground-floor ceiling up, windows on both street faces
-    HK.walkup(A, { x0: X0, x1: X1, z0: Z0, z1: Z1, floors: NF, ground: GH, storey: ST, solidFrom: GH, brick, trim: trimC, seed: 48, lit: .45,
+    HK.walkup(A, { x0: X0, x1: X1, z0: Z0, z1: Z1, floors: NF, ground: GH, storey: ST, solidFrom: GH, brick, trim: trimC, seed: 48, lit: .34,
       bulk: [24.5, -17], bulkOpen: true, ac: 2,
-      faces: [{ side: 's', shop: false, bays: 6, escape: { at: 3.9, span: 2 } }, { side: 'w', shop: false, bays: 7 }] });
+      faces: [{ side: 's', shop: false, bays: 6, escape: { at: 1.0, span: 2 } }, { side: 'w', shop: false, bays: 7 }] });
     // ground floor shell: back and side walls, ceiling slab
     A.box(brick, X1 - .2, GH / 2, cz, .4, GH, Dp, M.brick);
     A.box(brick, cx, GH / 2, Z0 + .2, W, GH, .4, M.brick);
@@ -164,11 +164,61 @@
 
   // The walk-ups beside Josie's on the hand-built part of the block.
   function neighbours(A, R) {
-    HK.walkup(A, { x0: X1, x1: 42.6, z0: -28.2, z1: Z1, floors: 5, brick: '#c9bfae', trim: '#e4dccb', corniceC: '#3d3a36', seed: 31, lit: .4, ac: 1,
+    HK.walkup(A, { x0: X1, x1: 42.6, z0: -28.2, z1: Z1, floors: 5, brick: '#d6cfc2', brickStyle: 2, trim: '#e4dccb', corniceC: '#3d3a36', seed: 31, lit: .3, ac: 1,
       faces: [{ side: 's', bays: 6, shop: { kind: 'laundry', sign: HK.label('LAUNDROMAT', { W: 512, H: 80, bg: '#1e3f73', ink: '#fff', font: 'bold 52px Arial' }), fascia: '#1e3f73' }, escape: { at: 3, span: 2 } }] });
-    HK.walkup(A, { x0: X0, x1: 30, z0: -49.5, z1: Z0, floors: 5, brick: '#6a3b2c', trim: '#d4c8b3', seed: 57, lit: .42, tank: [22, -40], ac: 2,
+    HK.walkup(A, { x0: X0, x1: 30, z0: -49.5, z1: Z0, floors: 5, brick: '#9a6a52', brickStyle: 1, trim: '#d4c8b3', seed: 57, lit: .3, tank: [22, -40], ac: 2,
       faces: [{ side: 'w', bays: 8, shop: { kind: 'deli', sign: HK.label('DELI  GROCERY', { W: 768, H: 96, bg: '#c8102e', ink: '#fff', font: 'bold 60px Arial' }), fascia: '#c8102e', awning: '#b8141c' }, escape: { at: 4.5, span: 2 } }] });
-    HK.walkup(A, { x0: 30, x1: 42.6, z0: -49.5, z1: -28.2, floors: 3, brick: '#5e3a2e', seed: 77, faces: [], noBulkhead: true, cornice: false });
+    HK.walkup(A, { x0: 30, x1: 42.6, z0: -49.5, z1: -28.2, floors: 3, brick: '#7a5446', brickStyle: 1, seed: 77, faces: [], noBulkhead: true, cornice: false });
+  }
+
+  // ---------------- Karen and Foggy: built on the civilian figure, then given their own hair, clothes
+  // and build. Faces stay neutral. Pieces are added in the rig's head and trunk frames.
+  const CIV_SKIN = ['#d6956e', '#704634', '#bf805d', '#e7b990'];
+  const dressGeo = {};
+  function dressKit() {
+    if (!dressGeo.ball) { dressGeo.ball = K.shared(new T.SphereGeometry(1, 16, 12)); dressGeo.box = K.shared(new T.BoxGeometry()); }
+    const mats = {};
+    const mat = (col, r = .8, m = 0) => mats[col + r] || (mats[col + r] = std(col, r, m));
+    const add = (par, geo, col, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, r) => {
+      const o = new T.Mesh(dressGeo[geo], mat(col, r)); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.castShadow = true; par.add(o); return o;
+    };
+    return { add, mat };
+  }
+  // Karen Page: shoulder-length wavy blonde hair, a knee-length camel wool coat over a dark top.
+  function dressKaren(f) {
+    const r = f.rig, { add, mat } = dressKit(), hairA = '#cfa86a', hairB = '#b08850', coat = '#7d5c3f', coatD = '#5f4430';
+    HK.repaint(f, hex => CIV_SKIN.includes(hex) ? '#edc6a6' : hex === '#301c19' ? hairA : hex === '#282b39' ? coat : null);
+    const h = r.head;
+    add(h, 'ball', hairA, 0, .088, -.02, .148, .1, .152);
+    add(h, 'ball', hairB, .035, .112, .07, .1, .04, .07, 0, 0, .35);
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) add(h, 'ball', i % 2 ? hairB : hairA, sd * (.112 + .012 * i), -.02 - i * .062, -.03 - .012 * i, .046, .078, .082, 0, 0, sd * (i % 2 ? .25 : -.1));
+    for (let i = -2; i <= 2; i++) add(h, 'ball', i % 2 ? hairB : hairA, i * .045, -.13 - Math.abs(i) * .01, -.105, .056, .165, .062, 0, 0, i * .08);
+    const t = r.trunk;
+    const prof = [[.2, -.42], [.192, -.15], [.18, .02], [.176, .15], [.233, .43], [.234, .54], [.146, .615], [.09, .642]].map(([a, b]) => new T.Vector2(a, b));
+    const body = new T.Mesh(new T.LatheGeometry(prof, 22), mat(coat, .9)); body.scale.z = .75; body.castShadow = true; t.add(body);
+    add(t, 'box', '#24242a', 0, .5, .16, .075, .17, .01);
+    for (const sd of [-1, 1]) add(t, 'box', coatD, sd * .07, .5, .158, .055, .22, .014, -.15, 0, sd * .32);
+    for (let i = 0; i < 3; i++) add(t, 'ball', '#2a1d14', .045, .3 - i * .14, .148, .012, .012, .008);
+    add(t, 'box', coatD, 0, .14, .132, .36, .03, .02);
+  }
+  // Foggy Nelson: a bigger build, light-brown hair and short beard, charcoal suit, shirt and tie,
+  // shot in the chest.
+  function dressFoggy(f) {
+    const r = f.rig, { add } = dressKit(), hair = '#7b5634', suit = '#3a3a42';
+    HK.repaint(f, hex => CIV_SKIN.includes(hex) ? '#e6b896' : hex === '#513227' ? hair : hex === '#323541' ? suit : null);
+    r.body.scale.x *= 1.12; r.body.scale.z *= 1.1;
+    const h = r.head;
+    add(h, 'ball', hair, 0, .092, -.012, .15, .1, .156);
+    for (const sd of [-1, 1]) add(h, 'ball', hair, sd * .112, .03, -.03, .045, .08, .09);
+    add(h, 'ball', '#6b4a2e', 0, -.085, .05, .112, .075, .1);
+    add(h, 'ball', '#6b4a2e', 0, -.032, .112, .058, .018, .024);
+    const t = r.trunk;
+    add(t, 'ball', suit, 0, .15, .07, .19, .19, .155);
+    add(t, 'box', '#e9e7e1', 0, .44, .166, .1, .3, .02);
+    add(t, 'box', '#6a1a26', 0, .42, .178, .034, .27, .012);
+    for (const sd of [-1, 1]) add(t, 'box', '#2c2c33', sd * .075, .47, .17, .055, .22, .015, -.1, 0, sd * .35);
+    add(t, 'ball', '#5c0a10', .03, .27, .2, .085, .1, .03, 0, 0, 0, .3);
+    add(t, 'ball', '#4a070c', -.02, .18, .215, .06, .07, .03, 0, 0, 0, .3);
   }
 
   SC.josie.data = 'kitchen';
@@ -187,7 +237,7 @@
     neighbours(A, R);
 
     // ---------------- the street
-    const lamps = [[9.3, -5.7, -half], [36, -5.5, PI], [9.3, 6.2, -half], [-12.6, -14, half]];
+    const lamps = [[9.3, -17, -half], [31, -5.5, 0], [9.3, 6.2, -half], [-12.6, -14, half]];
     for (const [x, z, ry] of lamps) { HK.streetlamp(A, x, z, ry); const p = new T.Vector3(0, 9.2, 2.75).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(new T.Vector3(x, 0, z)); k.light('#ffa24a', 2.8, 26, p.x, p.y - .3, p.z); k.glow('#ffad5a', 4.2, p.x, p.y, p.z, .5); }
     HK.streetSign(A, 9.7, -6.1, 'W 48 St', '11 Av', 0);
     HK.hydrant(A, 9.5, -14.5); HK.mailbox(A, 9.6, -24, -half);
@@ -212,7 +262,7 @@
 
     // ---------------- across 48th Street: Bullseye's nest on the roof of the low building
     const RY = 10.5;
-    A.at(21.5, RY, 9.4, 0, () => {
+    A.at(21.5, RY, 8.95, 0, () => {
       A.box('#1a1b1d', 0, .32, -.2, .06, .1, 1.05, M.metal); A.box('#1a1b1d', 0, .3, .55, .05, .12, .5, M.metal);
       A.cyl('#141516', 0, .34, -.95, .012, .8, M.metal, half); A.cyl('#141516', 0, .41, -.1, .03, .35, M.metal, half);
       A.rod('#1a1b1d', [0, .3, -.55], [-.15, .0, -.7], .008, M.metal); A.rod('#1a1b1d', [0, .3, -.55], [.15, .0, -.7], .008, M.metal);
@@ -225,17 +275,17 @@
     const P = (x, y, z) => w(x, y, z);
     // Foggy, down on the sidewalk outside the door, head in Karen's lap
     HK.pose(S, 'civilian', P(16.1, .3, -7.5), F.ry(-half), { outfit: 'tailored',
-      paint: hex => hex === '#5b3a28' || hex === '#3b2a1e' ? '#a87b4f' : null,
-      set: (r, f) => { f.rotation.set(-half + .12, F.ry(-half), 0, 'YXZ'); r.arms[0].reach(-.3, .2, .12); r.arms[1].reach(.18, .32, .22); r.legs[1].rotation.x = -.3; r.knees[1].rotation.x = .5; r.head.rotation.x = -.35; r.head.rotation.y = .5; } });
+      set: (r, f) => { dressFoggy(f); f.rotation.set(-half + .12, F.ry(-half), 0, 'YXZ'); r.arms[0].reach(-.3, .2, .12); r.arms[1].reach(.18, .32, .22); r.legs[1].rotation.x = -.3; r.knees[1].rotation.x = .5; r.head.rotation.x = -.35; r.head.rotation.y = .5; } });
     HK.pose(S, 'civilian', P(18.55, .16, -7.5), F.ry(-half - .1), { outfit: 'mj',
-      paint: hex => hex === '#301c19' ? '#c9a46a' : hex === '#282b39' ? '#3a3f4a' : null,
-      set: r => { r.body.position.y = -.5; for (const i of [0, 1]) { r.legs[i].rotation.x = .25; r.knees[i].rotation.x = 1.75; r.feet[i].rotation.x = .9; } r.trunk.rotation.x = .78; r.head.rotation.x = .2; r.arms[0].reach(-.16, .02, .5, -1, -1, 0); r.arms[1].reach(.14, -.05, .55, 1, -1, 0); } });
+      set: (r, f) => { dressKaren(f); r.body.position.y = -.5; for (const i of [0, 1]) { r.legs[i].rotation.x = .25; r.knees[i].rotation.x = 1.75; r.feet[i].rotation.x = .9; } r.trunk.rotation.x = .78; r.head.rotation.x = .2; r.arms[0].reach(-.16, .02, .5, -1, -1, 0); r.arms[1].reach(.14, -.05, .55, 1, -1, 0); } });
     // Bullseye, thrown off the roof, falling past the second floor toward the street behind Karen
-    const by = 6.6;
-    const bull = HK.pose(S, 'bullseye', P(21.2, by, -8.2), F.ry(-.4), { pose: 'fall' });
-    if (bull) { bull.rotation.set(-1.0, F.ry(-.4), .3, 'YXZ'); S.up(t => { bull.position.y = by + Math.sin(t * 1.1) * .06; }); }
-    // Daredevil at the parapet, the throw just finished, arms still out over the street
-    HK.pose(S, 'daredevil', P(21.4, H + .06, -11.05), F.ry(.08), {
+    // He goes out over the sidewalk, well clear of the fire escape (x 12.8-18.1), toward the spot behind Karen.
+    const by = 5.0;
+    const bull = HK.pose(S, 'bullseye', P(21.4, by, -6.5), F.ry(-.3), { pose: 'fall' });
+    if (bull) { bull.rotation.set(-1.15, F.ry(-.3), .35, 'YXZ'); S.up(t => { bull.position.y = by + Math.sin(t * 1.1) * .06; }); }
+    { const pool = new T.Mesh(new T.CircleGeometry(.5, 20), std('#2a0306', .15, .1)); pool.rotation.x = -half; pool.scale.set(1.3, .8, 1); pool.position.copy(w(17.1, .186, -7.6)); S.add(pool); }
+    // Daredevil up on the parapet coping, the throw just finished, arms still out over the street
+    HK.pose(S, 'daredevil', P(21.4, TOP + .12, -10.4), F.ry(.08), {
       set: r => {
         r.trunk.rotation.x = .62; r.head.rotation.x = .1;
         r.legs[0].rotation.x = .45; r.knees[0].rotation.x = .3; r.feet[0].rotation.x = -.5; r.legs[1].rotation.x = -.55; r.knees[1].rotation.x = .75;
@@ -250,19 +300,20 @@
     // roof-door light on Daredevil and Cherry; cold moon fill
     k.light('#ffd8a0', 2.2, 9, 23.5, H + 2, -16.2); k.glow('#ffd8a0', 2, 23.2, H + 1.4, -15.3, .5);
     k.light('#9ab0ff', 2.2, 14, 21, H + 2.5, -6.5);
+    k.light('#ffc89a', 1.4, 7, 20.5, 6.8, -4.6);   // street glow catching Bullseye as he falls
     // the street is wet: a glossy sheen over the paving, and the lights streak in it
     k.wet([[-12, 60, -5, 5.2, .055], [-12, 8.7, -60, -5, .055], [-12, 8.7, 5.2, 40, .055], [8.7, 60, -10.2, -5.2, .175], [8.7, 12.8, -60, -10.2, .175], [8.7, 60, 5.2, 8.1, .175], [-17.5, -12, -60, 40, .175]]);
     const eye = w(-16, 17, 25).toArray();
     k.streak('#ff2a2a', X0 + 7, Z1 + 1.4, .19, 7, 2.6, eye, .8); k.streak('#ff2a2a', X0 - 1.4, Z1 - 9, .19, 6, 2.4, eye, .7);
     k.streak('#ff5a3a', X0 - .6, Z1 + .9, .19, 6, 1.2, eye, .6);
-    for (const [x, z] of [[6.55, -5.7], [36, -2.75], [6.55, 6.2]]) k.streak('#ffa24a', x, z, .07, 11, 2.0, eye, .6);
+    for (const [x, z] of [[6.55, -17], [31, -2.75], [6.55, 6.2]]) k.streak('#ffa24a', x, z, .07, 11, 2.0, eye, .6);
     k.streak('#ffd9a0', X0 + 4.9, Z1 + 1, .19, 4, 3.2, eye, .25); k.streak('#ffd9a0', X0 - 1, Z1 - 3.1, .19, 4, 3.2, eye, .22);
     k.mist([[18, .6, -6], [26, .5, -3], [6, .6, -8], [3, .6, 4], [12, .6, 14], [30, .6, 2], [-4, .7, -12], [40, .7, -4], [-6, .8, 10], [20, 1.2, 0], [0, 1.4, -20]], '#87909f', 16, .32);
     K.rain(S, { box: [hero.x - 80, hero.x + 80, hero.z - 80, hero.z + 80, 50], n: 1400, col: '#9fb0c4' });
 
     S.label("Josie's", ...w(X0 + 1, 7.6, Z1 + .5).toArray());
     S.label('Daredevil', ...w(21.4, H + 2.4, -11).toArray());
-    S.label('Bullseye, thrown off the roof', ...w(21.2, by + 1.4, -8.2).toArray());
+    S.label('Bullseye, thrown off the roof', ...w(21.4, by + 1.4, -6.5).toArray());
     S.label('Karen with Foggy', ...w(17.5, 1.9, -7.5).toArray());
     S.label("Bullseye's nest across 48th Street", ...w(21.5, RY + 1.2, 9.4).toArray());
     S.label('Eleventh Avenue at West 48th Street', ...w(-4, 3, 26).toArray());
@@ -270,10 +321,10 @@
     const Wp = (x, y, z) => w(x, y, z).toArray();
     const keys = [
       { p: Wp(-16, 17, 25), t: Wp(21, 6.5, -9), fov: 42, hold: 11, move: 5 },             // wide: the corner, the roof, the nest
-      { p: Wp(14, 17, 1), t: Wp(21.3, 11, -10.5), fov: 48, hold: 8, move: 5 },        // the roof: the throw
+      { p: Wp(20.5, 25, -0.5), t: Wp(21, 7, -9.5), fov: 46, hold: 8, move: 5 },      // the throw: Daredevil at the parapet, Bullseye falling
       { p: Wp(13.4, 1.5, -2.8), t: Wp(19.2, 1.0, -8), fov: 44, hold: 8, move: 5 },        // the sidewalk: Karen and Foggy
       { p: Wp(9.6, 1.75, -19.5), t: Wp(24, 1.5, -19.5), fov: 52, hold: 7, move: 6 },      // through the window into the bar
-      { p: Wp(22.3, 13.4, 9.9), t: Wp(19, 1.0, -8), fov: 40, hold: 7, move: 6, arc: 3 }, // from the nest across the street
+      { p: Wp(22.15, 11.95, 10.35), t: Wp(19.3, 1.0, -8), fov: 42, hold: 7, move: 6, arc: 2 }, // from the nest across the street
     ];
     S.cam = { p: keys[0].p, t: keys[0].t, fov: keys[0].fov };
     HK.loop(S, keys);
