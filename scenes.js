@@ -147,13 +147,51 @@ window.SC = (() => {
       for (let k = 0; k < 3; k++) streak(S, (t, v) => { const a = t * 2 + k * 2.1; v.set(qa[0] + Math.cos(a) * (6 + k * 2), ((t * 30 + k * 40) % 120), qa[1] + Math.sin(a) * (6 + k * 2)); }, k === 1 ? '#ff6a5a' : '#f4fbff', 30);
       S.label('Quantum arrivals, 2023', qa[0], 130, qa[1]);
     }
-    if (!heist) { const v1 = mg(gct, -1.7, -49), v2 = mg(gct, 1.9, -51), v3 = mg(gct, 0, -54.5), im = mg(met, -60, -90), th = mg(chr, 0, 0), hq = mg(gct, 34, -100), roof = B.ix.near(hq[0], hq[1]);
-      cast(S, [['cap', v1[0], deckY, v1[1], { pose: 'fight', ry: GRID }], ['blackwidow', v2[0], deckY, v2[1], { pose: 'fight', ry: GRID + .6 }], ['hulk', v3[0], deckY, v3[1], { pose: 'fight', ry: GRID - .4 }], ['ironman', im[0], 170, im[1], { pose: 'fly', ry: GRID + 1.2 }], ['thor', th[0], 246, th[1], { pose: 'stand' }], ['hawkeye', roof ? roof.x : hq[0], roof ? roof.h : 62, roof ? roof.z : hq[1], { pose: 'fight' }], ['loki', met[0], 205, met[1] - 20, { pose: 'stand' }]]); }
+    if (!heist) {
+      // The circle shot: the six Avengers back to back on the viaduct deck in front of the terminal, at real scale,
+      // Chitauri closing in (chitauri.js puts the troops round them). Loki watches from the tower.
+      const ring = [['cap', 0, 'fight'], ['blackwidow', 1, 'fight'], ['thor', 2, 'fight'], ['hulk', 3, 'fight'], ['hawkeye', 4, 'shoot-bow'], ['ironman', 5, 'hover']];
+      cast(S, ring.map(([k, i, pose]) => { const a = GRID + i * Math.PI / 3, r = k === 'hulk' ? 2.3 : 1.7, x = hero[0] + Math.sin(a) * r, z = hero[1] + Math.cos(a) * r; return [k, x, deckY + (k === 'ironman' ? .35 : 0), z, { pose, ry: a }]; })
+        .concat([['loki', met[0], 205, met[1] - 20, { pose: 'stand' }]]));
+    }
     else { const lob = mg(met, 0, -30); cast(S, [['loki-muzzled', lob[0] + 4, 0, lob[1] + 4, { pose: 'run' }]]); }
     const p = mg(met, -330, -700), t = mg(met, 0, 0);
-    S.cam = cam([p[0], 150, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
+    S.cam = cam([p[0], 170, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
     if (heist) { const q = mg(met, 210, -330); S.cam = cam([q[0], 70, q[1]], [t[0], 120, t[1]], 46); }
+    else battleBeats(S, S.cam, [hero[0], deckY, hero[1]], mg(gct, 0, -300));
     const h = mg(met, -700, -900); S.hero = cam([h[0], 260, h[1]], [t[0], 220, t[1]], 40);
+  }
+  // Camera beats for the battle: the wide view of the portal over Stark Tower, a swoop down Park Avenue to the
+  // Avengers on the viaduct, one slow circle round them at chest height (as in the film), and back up. Any drag,
+  // zoom or fly hands the camera to the viewer; the reset button starts the beats again. S.beatT pins the clock.
+  function battleBeats(S, wide, c, via) {
+    S.camPlanned = true; S.swing = 1e-6;   // keeps the viewer's own swing and auto-rotate out of the way
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const V = (a) => new T.Vector3(a[0], a[1], a[2]), W0 = V(wide.p), WT = V(wide.t), C0 = V(c), A0 = GRID, RC = 6.6;
+    const ctl = V([via[0], 150, via[1]]), ctlT = V([c[0], 40, c[2]]), sm = x => x * x * (3 - 2 * x);
+    const D = { wide: 16, down: 7, circle: 18, up: 7 }, per = D.wide + D.down + D.circle + D.up;
+    const ringAt = (a, P, Q) => { P.set(C0.x + Math.sin(a) * RC, C0.y + 1.75, C0.z + Math.cos(a) * RC); Q.set(C0.x, C0.y + 1.9, C0.z); };
+    const bez = (a, b, m, u, out) => out.copy(a).multiplyScalar((1 - u) * (1 - u)).addScaledVector(m, 2 * u * (1 - u)).addScaledVector(b, u * u);
+    const P = new T.Vector3(), Q = new T.Vector3(), P1 = new T.Vector3(), Q1 = new T.Vector3(), Pw = new T.Vector3();
+    function pose(t) {   // -> fov; sets P (camera) and Q (target)
+      const swayed = (k, out) => { const a = Math.sin(k * Math.PI * 2) * .3, d = W0.clone().sub(WT); out.set(WT.x + d.x * Math.cos(a) + d.z * Math.sin(a), W0.y, WT.z - d.x * Math.sin(a) + d.z * Math.cos(a)); };
+      if (t < D.wide) { swayed(t / D.wide * .5, P); Q.copy(WT); return wide.fov; }
+      t -= D.wide;
+      if (t < D.down) { const u = sm(t / D.down); swayed(.5, Pw); ringAt(A0, P1, Q1); bez(Pw, P1, ctl, u, P); bez(WT, Q1, ctlT, u, Q); return wide.fov + (50 - wide.fov) * u; }
+      t -= D.down;
+      if (t < D.circle) { ringAt(A0 + sm(t / D.circle) * Math.PI * 2, P, Q); return 50; }
+      t -= D.circle; const u = sm(t / D.up); ringAt(A0, P1, Q1); swayed(0, Pw); bez(P1, Pw, ctl, u, P); bez(Q1, WT, ctlT, u, Q); return 50 + (wide.fov - 50) * u;
+    }
+    S.beatPose = t => { const f = pose(((t % per) + per) % per); return { p: P.toArray(), t: Q.toArray(), fov: f }; };
+    const st = new WeakMap();
+    S.scene.onBeforeRender = (r, sc, cam) => {
+      const v = window.NYC && NYC.views.find(v => v.cam === cam && v.S === S); if (!v || !v.controls) return;
+      let s = st.get(v); if (!s) { s = { on: false }; st.set(v, s); }
+      if (!v.swing) { s.on = false; return; }
+      if (!s.on) { s.on = true; s.t0 = S.t; v.controls.minDistance = 3; }
+      const f = pose(S.beatT != null ? S.beatT : (S.t - s.t0) % per);
+      v.controls.target.copy(Q); cam.position.copy(P); cam.lookAt(Q); cam.updateMatrixWorld(); if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
+    };
   }
 
   function voidScene(S, D) {
