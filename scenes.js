@@ -136,11 +136,8 @@ window.SC = (() => {
     halo.position.copy(beam.position); S.add(halo);
     S.up(t => { beam.material.opacity = .7 + Math.sin(t * 13) * .15; halo.scale.x = halo.scale.z = 1 + Math.sin(t * 7) * .15; });
     glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
-    if (!heist) chitauriStream(S, pc, 150, 220);
-    const lp = [[-260, -60, 210], [-120, 120, 175], [60, 260, 150], [240, 120, 135], [260, -120, 125], [90, -300, 140], [-150, -330, 165], [-300, -160, 200]].map(([e, u, y]) => { const q = mg(met, e, u); return [q[0], y, q[1]]; });
-    const lev = L.leviathan(S, lp, { speed: .01 });
-    if (!heist) { const out = [[0, 0, 540], [20, 40, 470], [60, 90, 400], [120, 120, 330], [200, 90, 260], [260, 0, 220], [240, -120, 200], [140, -200, 210]].map(([e, u, y]) => { const q = mg(met, e, u); return [q[0], y, q[1]]; }); L.leviathan(S, out, { speed: .008 }); }
-    L.swarm(S, heist ? 46 : 110, [met[0], 0, met[1]], { rad: 340, top: 260 });
+    // Leviathans, skiff swarm and foot soldiers: chitauri.js
+    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
     const fires = [mg(gct, -70, 95), mg(gct, 90, 140), mg(gct, -140, -60), mg(chr, -40, 30), mg(gct, 30, 230), mg(met, 120, 120)];
