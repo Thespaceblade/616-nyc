@@ -54,6 +54,9 @@ window.SC = (() => {
       : [K.realCity(S, D, { lit, cut: o.cut, filter: o.filter })];
     const lots = parts.flatMap(p => p.lots);
     const ix = index(lots); S._ix = ix;
+    // The scene is an overlay: the rest of the shared city streams in around it, out to the fog,
+    // with the same year filter, cuts and lighting.
+    K.city?.around(S, D, { lit, cut: o.cut, filter: o.filter, land: o.land });
     return { lots, ix, parts, lit };
   }
   const cam = (p, t, fov = 42) => ({ p, t, fov });
@@ -826,6 +829,7 @@ window.SC = (() => {
   // Scene files (rebirth43.js, liberty2024.js, scenes/*.js) replace a builder with `SC.key.build = fn`.
   // The accessor keeps the shared steps (year, staging, camera check) around whatever builder is set.
   const RAW = {}; Object.defineProperty(REG, '_raw', { value: RAW, enumerable: false });
+  Object.defineProperty(REG, '_year', { value: YEAR, enumerable: false });
   for (const k in REG) {
     if (k === 'P') continue;
     let raw = REG[k].build; RAW[k] = raw;
