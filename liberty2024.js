@@ -908,16 +908,6 @@
     S.up(t => { const fl = .78 + .22 * Math.sin(t * 23) * Math.sin(t * 7.3); M.bolt.emissiveIntensity = 2.8 * fl; elL.intensity = 6 * fl; eg.material.opacity = .75 * fl; });
   }
 
-  // The raised arm's sleeve falls away from the elbow in a heavy bell of folds, baring the forearm.
-  function sleeve(root) {
-    const prof = [[1.3, 0], [1.6, -1.5], [2.1, -3.4], [2.7, -5.4], [3.1, -6.6], [3.0, -7]].map(([r, y]) => new T.Vector2(r, y));
-    const geo = new T.LatheGeometry(prof, 64), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), k = 1 + (-y / 7) * (.14 * Math.sin(a * 9) + .06 * Math.sin(a * 17 + y)); p.setXYZ(i, x * k, y - (-y / 7) * 1.2 * Math.max(0, Math.cos(a - pi)), z * k); }
-    geo.computeVertexNormals();
-    const mat = M.statue.clone(); mat.side = T.DoubleSide;
-    const m = new T.Mesh(geo, mat); m.position.set(-5.05, 93.6, .45); m.rotation.set(.05, 0, .32); m.castShadow = m.receiveShadow = true; root.add(m);
-  }
-
   // Planned loop: the engine swings the azimuth; on top of that the camera holds the wide, pushes in on the
   // fight round the head (as the film cuts in), holds, and pulls back. Any pointer input hands control back.
   // ?beat=0..1 pins the push for review renders.
@@ -950,8 +940,7 @@
     const root = new T.Group(); root.rotation.y = RY; S.add(root);
     // In 2024 the refit has stripped the patina: the statue stands in bare, new copper.
     const statue = L.liberty(S, 0, 0, 1, { ry: RY, copper: true });
-    statue.traverse(o => { if (o.isSprite) o.material.opacity = .6; if (o.isMesh && o.material.color && o.material.color.getHexString() === 'b8733f') o.material = M.statue; });
-    sleeve(root);
+    statue.traverse(o => { if (o.isSprite) o.material.opacity = .6; });
     refit(S, root); shield(S, root); cast(S, root); yard(S, D, root);
 
     const camP = toWorld(CAM), camT = toWorld(AIM);
