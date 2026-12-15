@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>shot</title>
+<link rel="stylesheet" href="site.css">
+<style>html,body{margin:0;background:#000;overflow:hidden} .stage{position:fixed;inset:0} header,.panel,.strip{display:none}</style>
+</head><body>
+<!-- Dev-only: renders one scene full-window for review screenshots. Not part of the published site.
+     ?k=<scene>&a=<azimuth offset, rad>&z=<distance factor>&e=<elevation offset, rad>&labels=1 -->
+<canvas id="gl"></canvas>
+<div class="stage" id="st" data-overlay><div class="labels"></div><div class="load"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script src="city-detail.js"></script>
+<script src="landmarks.js"></script>
+<script src="towers.js"></script>
+<script src="characters.js"></script>
+<script src="scenes.js"></script>
+<script src="rebirth43.js"></script>
+<script src="expo2010.js"></script>
+<script src="scenes/battle.js"></script>
+<script src="scenes/sanctum.js"></script>
+<script src="scenes/village.js"></script>
+<script src="scenes/ferry.js"></script>
+<script src="scenes/coney.js"></script>
+<script src="scenes/reveal.js"></script>
+<script src="scenes/bridge.js"></script>
+<script src="scenes/times.js"></script>
+<script src="scenes/harlem.js"></script>
+<script src="scenes/rockefeller.js"></script>
+<script src="scenes/gargantos.js"></script>
+<script src="scenes/thor.js"></script>
+<script src="scenes/heist.js"></script>
+<script src="scenes/ultron.js"></script>
+<script src="scenes/void.js"></script>
+<script src="scenes/grc.js"></script>
+<script src="scenes/kitchen.js"></script>
+<script src="scenes/josie.js"></script>
+<script src="scenes/expo.js"></script>
+<script src="engine.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+document.body.dataset.overlay = '';
+const v = NYC.makeView(document.getElementById('st'), q.get('k'), { passive: true });
+if (q.get('labels') !== '1') document.querySelector('.labels').style.display = 'none';
+const t0 = performance.now();
+(function wait() {
+  if (!v.S || !v.controls) return setTimeout(wait, 200);
+  const c = v.controls, cam = v.cam; v.swing = 0; c.autoRotate = false;
+  const off = cam.position.clone().sub(c.target), s = new THREE.Spherical().setFromVector3(off);
+  s.theta += +(q.get('a') || 0); s.phi = Math.min(1.5, Math.max(.05, s.phi - +(q.get('e') || 0))); s.radius *= +(q.get('z') || 1);
+  cam.position.copy(c.target).add(new THREE.Vector3().setFromSpherical(s)); c.update();
+  setTimeout(() => { document.title = 'READY ' + Math.round(performance.now() - t0); }, 1500);
+})();
+</script></body></html>

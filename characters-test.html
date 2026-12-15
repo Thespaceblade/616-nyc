@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>616 NYC · Model study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17242b;color:#eef2ed;font:14px system-ui}
+canvas{position:fixed;inset:0;pointer-events:none}header,main{position:relative;margin:auto;max-width:1600px;padding:20px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;background:#17242b;z-index:1}strong{letter-spacing:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(286px,100%),1fr));gap:14px;padding-top:0}
+article{height:356px;cursor:grab;touch-action:pan-y;overflow:hidden}
+span{display:inline-block;background:#17242b;padding:6px 12px;font:12px monospace}
+select,button{padding:6px 9px;border:1px solid #62767d;border-radius:4px;color:inherit;background:#24353e}button{cursor:pointer}span b{color:#ffd596}
+button:hover,select:hover{border-color:#ffd596}input{accent-color:#ffd596;vertical-align:middle;width:110px}
+@media(max-width:660px){header{padding:10px;gap:8px}header small,#total{display:none}}
+</style>
+<canvas></canvas>
+<header><strong>616 NYC / MODEL STUDY</strong>
+<label>Pose <select id="pose">
+  <option value="showcase">Signature poses</option>
+  <option>stand</option><option>fight</option><option>fly</option><option>run</option><option>crouch</option>
+  <option>swing</option><option>web-pull</option><option>weld</option><option>hover</option>
+  <option>throw</option><option>cast</option><option>shoot-bow</option><option>punch</option><option>fall</option>
+</select></label>
+<button id="side" type="button">View backs</button>
+<button id="play" type="button">Pause</button>
+<label>Time <input id="time" type="range" min="0" max="12" step="0.01" value="0" aria-label="Animation time in seconds"></label>
+<strong id="total"></strong><small>Drag to turn · Shift + wheel to zoom</small></header>
+<main></main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="lib.js"></script>
+<script src="landmarks.js"></script>
+<script src="characters.js"></script>
+<script>
+const pose=document.querySelector('select');
+pose.value=location.hash.slice(1);
+if(!pose.value)pose.value='showcase';
+pose.onchange=()=>{location.hash=pose.value;location.reload();};
+const play=document.querySelector('#play'),time=document.querySelector('#time');
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,seconds=0;
+function pause(value){paused=value;play.textContent=paused?'Play':'Pause';}
+pause(paused);
+play.onclick=()=>pause(!paused);
+time.oninput=()=>{pause(true);seconds=Number(time.value);};
+let rear=false;
+document.querySelector('#side').onclick=e=>{
+  rear=!rear;e.target.textContent=rear?'View fronts':'View backs';
+};
+document.querySelector('#total').textContent=CH.kinds.length+' figure IDs';
+const editions={
+  spiderman:'Stark suit','spiderman-homecoming':'Stark suit · alias','spiderman-homemade':'Sweatshirt',
+  'spiderman-ffh':'Far From Home','spiderman-iron':'Bridge','spiderman-integrated':'Integrated',
+  'spiderman-raimi':'2002','spiderman-tasm':'TASM 2',cap:'2012','cap-ww2':'1940s',
+  ironman:['weld','showcase'].includes(pose.value)?'XLVI style':'Mark VII','ironman-mk50':'Mark 50',thor:'2012','thor-street':'Ragnarok',
+  loki:'2012','loki-muzzled':'Custody','loki-suit':'Ragnarok',hawkeye:'2012','hawkeye-2021':'Finale'
+};
+const showcase={
+  spiderman:'swing','spiderman-homecoming':'web-pull','spiderman-homemade':'crouch','spiderman-ffh':'swing',
+  'spiderman-iron':'fight','spiderman-raimi':'fall','spiderman-tasm':'swing','spiderman-integrated':'web-pull',
+  ironman:'weld','ironman-mk50':'hover',cap:'throw','cap-ww2':'run',thor:'throw',blackwidow:'fight',
+  hulk:'punch',abomination:'punch',hawkeye:'shoot-bow','hawkeye-2021':'shoot-bow',katebishop:'shoot-bow',
+  strange:'cast',wong:'cast',docock:'fight',falcon:'fly',daredevil:'crouch',sentry:'fly',void:'hover'
+};
+const action=k=>pose.value==='showcase'?showcase[k]||'stand':pose.value;
+function model(S,k){
+  const pose=action(k),targets=[];
+  if(k.startsWith('spiderman')){
+    if(pose==='swing')targets[1]=new THREE.Vector3(.47,3.2,1.2);
+    if(pose==='web-pull')for(const s of [-1,1])targets.push(new THREE.Vector3(s*2.25,1.69,-.16));
+  }
+  if(k.startsWith('ironman')&&pose==='weld')targets[1]=new THREE.Vector3(.36,1.18,1.45);
+  return CH.figure(S,k,0,0,{pose,targets,phase:k==='abomination'?1.2:k==='katebishop'?1:0});
+}
+const builders={
+  ...Object.fromEntries(CH.kinds.map(k=>[k,S=>model(S,k)])),
+  sanctum:S=>L.sanctum(S,0,0,0,.62),tower:S=>L.tower(S,0,0,{sign:'STARK'}),
+  avengers:S=>L.tower(S,0,0,{logo:true}),renamed:S=>L.tower(S,0,0),
+  grandCentral:S=>L.grandCentral(S,0,0),chrysler:S=>L.chrysler(S,0,0,.28),
+  liberty:S=>L.liberty(S,0,0),copper:S=>L.liberty(S,0,0,1,{copper:true}),
+  portal:S=>L.portal(S,0,50,0,44,{rx:.2}),
+  leviathan:S=>L.leviathan(S,[[0,16,0],[110,15,55],[170,20,-135],[-105,20,-155],[-90,21,-24]],{speed:0}),
+  swarm:S=>L.swarm(S,12,[0,0,0],{rad:16,top:12}),
+  oldCar:S=>S.add(L.oldCar('#871c29',0,0)),drone:S=>L.drone(S,0,0,0),
+  unisphere:S=>L.unisphere(S,0,0),ferryHalf:S=>S.add(L.ferryHalf(1)),
+  arch:S=>L.arch(S,0,0),qship:S=>L.qship(S,0,110,0,95),
+  gargantos:S=>L.gargantos(S,0,0),bus:S=>S.add(L.bus(0,1.6,0)),
+  glassTower:S=>L.glassTower(S,0,0,42,42,175),
+  fireEscapes:S=>L.fireEscapes(S,[{x:0,z:0,w:14,h:24,ang:0}])
+};
+const T=THREE,renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
+renderer.outputEncoding=T.sRGBEncoding;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.setScissorTest(true);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+function resize(){renderer.setSize(innerWidth,innerHeight);}
+resize();addEventListener('resize',resize);
+const tiles=Object.entries(builders).map(([name,build])=>{
+  const S=K.ctx({}),scene=S.scene,el=document.createElement('article');
+  document.querySelector('main').append(el);
+  build(S);S.ups.forEach(fn=>fn(0,0));scene.updateMatrixWorld(true);
+  const bounds=new T.Box3(),temp=new T.Box3(),matrix=new T.Matrix4();
+  let triangles=0;
+  scene.traverse(m=>{
+    if(!m.isMesh)return;
+    const geo=m.geometry;
+    geo.computeBoundingBox();
+    triangles+=(geo.index||geo.attributes.position).count/3*(m.count||1);
+    if(m.name.startsWith('web-')||m.name==='weld-beam')return;
+    if(m.isInstancedMesh){
+      for(let i=0;i<m.count;i++){m.getMatrixAt(i,matrix);bounds.union(temp.copy(geo.boundingBox).applyMatrix4(matrix.premultiply(m.matrixWorld)));}
+    }else bounds.union(temp.copy(geo.boundingBox).applyMatrix4(m.matrixWorld));
+  });
+  const figure=CH.kinds.includes(name),mode=figure&&name!=='shadow-burn'?action(name):'';
+  el.id='model-'+name;el.setAttribute('aria-label',name);
+  el.innerHTML='<span><b>'+name+'</b> · '+(editions[name]||Math.round(triangles).toLocaleString()+' △')+(mode?' · '+mode:'')+'</span>';
+  el.title=Math.round(triangles).toLocaleString()+' triangles';
+  const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+  const margin=mode==='throw'||mode==='fall'?.82:.71;
+  const r=Math.max(size.x,size.y,size.z)*margin;
+  const camera=new T.OrthographicCamera(-r,r,r,-r,.01*r,14*r);
+  const sun=new T.DirectionalLight(0xffedcf,2.05);
+  sun.position.copy(center).add(new T.Vector3(2,4,2.5).multiplyScalar(r));sun.target.position.copy(center);
+  Object.assign(sun.shadow.camera,{left:-2*r,right:2*r,bottom:-2*r,top:2*r,near:.1*r,far:10*r});
+  sun.shadow.normalBias=.002*r;sun.shadow.bias=-.00025;sun.castShadow=true;
+  const floor=new T.Mesh(new T.PlaneGeometry(30*r,30*r),K.std('#c9cccc'));
+  floor.rotation.x=-Math.PI/2;floor.position.y=Math.min(0,bounds.min.y)-.002*r;floor.receiveShadow=true;
+  scene.background=new T.Color('#dce5e8');scene.add(sun,sun.target,floor,new T.HemisphereLight(0xeff7ff,0xcac0b6,1.45));
+  let a=({weld:-.66,swing:.57,throw:.09,'shoot-bow':.79,fly:.75,punch:.89})[mode]??.26;
+  let b=name==='shadow-burn'?1.45:name==='qship'?.86:mode==='fly'?.68:mode==='throw'?.02:.16;
+  el.onpointerdown=e=>el.setPointerCapture(e.pointerId);
+  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){a-=e.movementX*.012;b=T.MathUtils.clamp(b+e.movementY*.012,.01,1.56);}};
+  el.onwheel=e=>{if(e.shiftKey){e.preventDefault();camera.zoom=T.MathUtils.clamp(camera.zoom*Math.exp(-e.deltaY*.003),.5,7);}};
+  return (t,dt)=>{
+    const {left,top,width,height,bottom}=el.getBoundingClientRect();if(bottom<0||top>innerHeight)return;
+    S.ups.forEach(fn=>fn(t,dt));
+    camera.top=r*Math.max(1,height/width);camera.bottom=-camera.top;camera.right=camera.top*width/height;camera.left=-camera.right;
+    camera.updateProjectionMatrix();
+    camera.position.setFromSphericalCoords(5*r,Math.PI/2-b,a+(figure&&rear?Math.PI:0)).add(center);camera.lookAt(center);
+    renderer.setViewport(left,innerHeight-bottom,width,height);renderer.setScissor(left,innerHeight-bottom,width,height);
+    renderer.render(scene,camera);
+  };
+});
+let last=0;
+function draw(ms){
+  requestAnimationFrame(draw);if(ms-last<32)return;
+  const dt=paused?0:Math.min(.1,(ms-last)/1000);last=ms;
+  if(!paused){
+    seconds+=dt;
+    if(seconds>Number(time.max))time.max=String(Number(time.max)+12);
+    time.value=seconds;
+  }
+  renderer.setScissor(0,0,innerWidth,innerHeight);renderer.setClearColor(0x17242b);renderer.clear();
+  tiles.forEach(tile=>tile(seconds,dt));
+}
+requestAnimationFrame(draw);
+</script>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>616 NYC · The map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="mapp" data-overlay>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="stage map-stage" id="map-stage">
+  <p class="load">Loading every building in New York</p>
+  <div class="labels"></div>
+</div>
+
+<header class="over">
+  <a class="mark" href="index.html" aria-label="616 NYC, front page"><span class="box">616</span><span class="nyc">NYC</span></a>
+  <div class="fly" id="fly" role="group" aria-label="Fly to">
+    <button data-fly="city" aria-pressed="true">Whole city</button>
+    <button data-fly="sanctum" aria-pressed="false">Sanctum Sanctorum</button>
+    <button data-fly="tower" aria-pressed="false">New Avengers Tower</button>
+    <button data-fly="liberty" aria-pressed="false">Statue of Liberty</button>
+  </div>
+  <button class="back" id="back" hidden>Back to the city</button>
+</header>
+
+<aside class="panel" id="panel" hidden aria-live="polite"></aside>
+
+<div class="mapctl ctl"><button data-z="0.75" aria-label="Zoom in">+</button><button data-z="1.33" aria-label="Zoom out">−</button><button data-r aria-label="Reset view">Reset</button></div>
+
+<nav class="strip" aria-label="Events in order"><div class="scroll" id="strip"></div></nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="lib.js"></script>
+<script src="city-detail.js"></script>
+<script src="landmarks.js"></script>
+<script src="towers.js"></script>
+<script src="characters.js"></script>
+<script src="scenes.js"></script>
+<script src="rebirth43.js"></script>
+<script src="expo2010.js"></script>
+<script src="scenes/battle.js"></script>
+<script src="scenes/sanctum.js"></script>
+<script src="scenes/village.js"></script>
+<script src="scenes/ferry.js"></script>
+<script src="scenes/coney.js"></script>
+<script src="scenes/reveal.js"></script>
+<script src="scenes/bridge.js"></script>
+<script src="scenes/times.js"></script>
+<script src="scenes/harlem.js"></script>
+<script src="scenes/rockefeller.js"></script>
+<script src="scenes/gargantos.js"></script>
+<script src="scenes/thor.js"></script>
+<script src="scenes/heist.js"></script>
+<script src="scenes/ultron.js"></script>
+<script src="scenes/void.js"></script>
+<script src="scenes/grc.js"></script>
+<script src="scenes/kitchen.js"></script>
+<script src="scenes/josie.js"></script>
+<script src="scenes/expo.js"></script>
+<script src="engine.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
