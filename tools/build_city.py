@@ -4,17 +4,18 @@ Inputs (downloaded into a work folder given as argv[1]):
   p0.json .. p21.json  Building Footprints (5zhs-2jue): simplified geometry, height_roof (ft), construction_year
   boro.json            Borough Boundaries, water areas excluded (gthc-hcne)
   parks.json           Parks Properties (enfh-gkve)
-  nj/                  Census cartographic county subdivisions for New Jersey (context land only)
+  roads.json, hydro.json, zones.json, open.json  optional overview layers (see overview.py)
 Outputs into 616-nyc/data/:
   city.bin    every building citywide as an oriented box (overview model)
-  land.json   borough land, NJ shore and parks for the overview
+  land.json   borough land and parks for the overview
   s/<id>.json exact footprints, heights, land and parks around each event
 """
 import json, math, os, struct, sys, glob
 import numpy as np
 import shapely
 from shapely.geometry import shape, box as sbox, Polygon, MultiPolygon
-import shapefile
+from pathlib import Path
+from overview import enrich
 
 W = sys.argv[1]
 OUT = os.path.join(os.path.dirname(__file__), '..', 'data')
@@ -116,9 +117,6 @@ landG = shapely.union_all([ring_local_mp for b in boro for ring_local_mp in [sha
 def to_local(g, c):
     return shapely.transform(g, lambda a: np.c_[(a[:, 0] - c[1]) * math.cos(math.radians(c[0])) * 111320.0, -(a[:, 1] - c[0]) * KZ])
 nyLand = to_local(landG, C0)
-sf = shapefile.Reader(os.path.join(W, 'nj', 'cb_2023_34_cousub_500k.shp'))
-njp = [shape(s.__geo_interface__) for s, r in zip(sf.shapes(), sf.records()) if r['COUNTYFP'] in ('017', '003', '013', '039', '023', '025')]
-njLand = to_local(shapely.union_all(njp), C0).difference(nyLand.buffer(5))
 parks = json.load(open(os.path.join(W, 'parks.json')))
 parkG = []
 for p in parks:
@@ -127,8 +125,9 @@ for p in parks:
     try: parkG.append(to_local(shape(g), C0).buffer(0))
     except Exception: pass
 parkU = shapely.union_all(parkG)
-json.dump({'ny': poly_json(nyLand, 6), 'nj': poly_json(njLand, 10), 'parks': poly_json(parkU.intersection(nyLand), 5)},
+json.dump({'ny': poly_json(nyLand, 6), 'parks': poly_json(parkU.intersection(nyLand), 5)},
           open(os.path.join(OUT, 'land.json'), 'w'), separators=(',', ':'))
+enrich(Path(W))
 print('land written')
 
 # ---------- scenes
@@ -160,9 +159,8 @@ for sid, (lat, lon, R, FAR, ymax) in SCENES.items():
             out.append([round(h * 10), y] + [ints(q.exterior)] + [ints(hh) for hh in q.interiors])
     win = sbox(-rad * 1.25, -rad * 1.25, rad * 1.25, rad * 1.25)
     land = g2l(nyLand, c).intersection(win)
-    nj = g2l(njLand, c).intersection(win)
     pk = g2l(parkU, c).intersection(win).intersection(land)
-    js = {'c': [lat, lon], 'r': R, 'b': out, 'land': poly_json(land, .8), 'nj': poly_json(nj, 2), 'parks': poly_json(pk, .8)}
+    js = {'c': [lat, lon], 'r': R, 'b': out, 'land': poly_json(land, .8), 'parks': poly_json(pk, .8)}
     s = json.dumps(js, separators=(',', ':'))
     open(os.path.join(OUT, 's', sid + '.json'), 'w').write(s)
     print(sid, len(out), 'buildings', len(s) // 1024, 'KB')

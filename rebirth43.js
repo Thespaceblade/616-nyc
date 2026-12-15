@@ -1,5 +1,8 @@
 // 616 NYC • Red Hook, 1943. A sectional model, in metres.
 // Wharf coordinates: +x inland, +z along the bulkhead, y=0 at street level.
+// The film puts the antique shop on an ordinary Brooklyn shopping street and
+// ends the chase at Pier 13 after a ride through several blocks. Here the shop
+// stands two avenues in from the bulkhead and its street runs down to the pier.
 (() => {
   'use strict';
   const { T, std, rng, cv, tex, C } = K;
@@ -9,10 +12,18 @@
   const iron = '#292e2d', tar = '#393737', limestone = '#b69c7b', bone = '#edd9ad',
     brass = '#c78a42', oak = '#895331', paint = '#174941', red = '#882d21', zinc = '#839195';
   const white = '#ffffff';
+  // FORE is the hand-built rectangle (tools/build_rebirth.py clears it). The
+  // model sits ZS along the bulkhead so that its streets meet the real ones.
+  const FORE=[-13,-165,196.5,156], ZS=2.5;
+  const AVE=[63.7,134.1], BX=[[1.3,55.7],[71.7,126.1],[142.1,196.5]],
+    BZ=[[-150.4,-86.6],[-71.4,-7.6],[7.6,71.4],[86.6,150.2]];
+  // The excavation in the avenue beside the shop, down to the laboratory floor.
+  const PIT={x0:126.1,x1:138.6,z0:-27.6,z1:-7.6,y:-8.3};
+  const LOT={x0:142.1,x1:176.5,z0:-39.6,z1:-7.6};
 
   // One draw per geometry/finish, including rotated subassemblies (cars,
   // ships, shopfronts). Don't instance the distant city into the shadow pass.
-  function workshop(S, origin, order = 0) {
+  function workshop(S, origin, order = 0, shadow = !order) {
     let parent = origin;
     const groups = new Map(), cache = new Map();
     const cube = new T.BoxGeometry(), drum = new T.CylinderGeometry(1, 1, 1, 12),
@@ -84,8 +95,8 @@
       for(const {g,m,list} of groups.values()){
         const mesh=new T.InstancedMesh(g,m,list.length);
         list.forEach(([a,b],i)=>{ mesh.setMatrixAt(i,a); mesh.setColorAt(i,b); });
-        mesh.castShadow = !order && m!==lit;
-        mesh.receiveShadow = !order;
+        mesh.castShadow = shadow && m!==lit;
+        mesh.receiveShadow = shadow;
         mesh.renderOrder=order;
         S.add(mesh);
       }
@@ -128,8 +139,19 @@
     const sun = V(-.48,.84,.62).transformDirection(origin).toArray();
     P.rebirth43 = {...P.day, sky:{...P.day.sky,sun,near:70,far:5900,top:'#3977a4',fog:'#b7c7cf'},
       li:{...P.day.li,dir:sun,sun:2.25,hemi:1.03,sunCol:'#ffe4bb'},exp:.93};
-    const B=base(S,{...D,b:near.concat(D.infill)},'rebirth43',{
-      land:{land:'#716860',water:'#164851',rep:470,wy:-1.46},shadow:51,at:[0,4,0],lit:.06});
+    // Nothing from the survey stands inside the model, and the shared street
+    // furniture stops at its edge.
+    const c=Math.cos(D.angle), s=Math.sin(D.angle);
+    const inside=(x,z)=>{
+      const u=x*c+z*s, v=z*c-x*s;
+      return u>FORE[0]-1 && u<FORE[2] && v>FORE[1] && v<FORE[3];
+    };
+    S.streetCut=[];
+    for(let u=5;u<FORE[2];u+=36)for(let v=FORE[1]+14;v<FORE[3]+10;v+=36)
+      S.streetCut.push([u*c-v*s,u*s+v*c,27]);
+    const B=base(S,{...D,b:near.concat(D.infill,D.fill||[])},'rebirth43',{
+      land:{land:'#716860',water:'#164851',rep:470,wy:-1.46},shadow:92,
+      at:V(58,4,-8).applyMatrix4(origin).toArray(),lit:.06,filter:(x,z)=>!inside(x,z)});
     const skyline=K.realCity(S,{b:far},{lit:.02});
     for(const group of [skyline.group,B.parts[0].group]) group.traverse(o=>{o.castShadow=false;});
     const crowns=new K.Batch(), roofs=new K.Batch();
@@ -155,6 +177,7 @@
     const brick=masonry(false), stock=['#a95435','#854536','#c28455','#783d30','#a36147','#bf6847'];
     const panes=['#213336','#48606a','#262425','#38484a','#403e37'];
     const pick=a=>a[Math.floor(R()*a.length)];
+    const felt=[tar,'#4a4743','#5b564f','#68625a','#45403c','#575049'];
     const maps=new Map(), tints={};
     function walls(x,z,w,h,d,col) {
       const id=[w,h,d].join('/');
@@ -232,8 +255,11 @@
       const [shopName,sub,bg]=[
         ['ANTIQUES','CLOCKS  •  SILVER',paint],['GROCERY','FRUIT & VEGETABLES','#822e23'],
         ['BARBER','SHAVE  15¢','#263846'],['DRUGS','PRESCRIPTIONS','#395340'],
-        ['LUNCHEONETTE','COFFEE  5¢','#823924'],['TAILOR','ALTERATIONS','#474135']
-      ][no%6];
+        ['LUNCHEONETTE','COFFEE  5¢','#823924'],['TAILOR','ALTERATIONS','#474135'],
+        ['BRIDAL','GOWNS & VEILS','#6f5a63'],['BICYCLES','REPAIRS','#2f4a5a'],
+        ['BAKERY','BREAD  •  PIES','#7b5a2c'],['HARDWARE','PAINTS & TOOLS','#3b4034'],
+        ['SHOE REPAIR','WHILE YOU WAIT','#5a3327']
+      ][no%11];
       box(bg,0,2.19,.13,w-.24,4.12,.31);
       const pane=(w-2.4)/2;
       for(const s of sides){
@@ -286,6 +312,53 @@
         at(.88,2.91,1.89,-half,()=>sign('OPEN',0,0,0,1.07,.71,paint));
       }
     }
+    function ground(w) {
+      // Stoop, door and parlour windows where there is no shop.
+      const bays=Math.round(w/2.62), pitch=w/bays, door=bays>>1;
+      for(let i=0;i<bays;i++){
+        const x=(i+.5)*pitch-w/2;
+        if(i===door){
+          box(limestone,x,.3,.5,1.7,.6,1);
+          box(limestone,x,.12,1.2,1.7,.24,.45);
+          box('#3a2a20',x,1.92,.06,1.1,2.6,.12);
+          box(limestone,x,3.34,.1,1.5,.22,.3);
+        }else{
+          box(iron,x,2.5,.048,1.42,2.05,.11);
+          box(pick(panes),x,2.5,.11,1.26,1.9,.045,glass);
+          box(limestone,x,1.43,.15,1.63,.16,.37);
+          box(limestone,x,3.6,.11,1.62,.22,.23);
+        }
+      }
+      box(limestone,0,.42,.05,w,.84,.12);
+    }
+    function bays(w) {
+      // Loading doors with slatted shutters.
+      const n=Math.max(1,Math.round(w/9));
+      for(let k=0;k<n;k++){
+        const u=(k+.5)*w/n-w/2;
+        box(iron,u,1.94,.07,5,3.88,.17);
+        for(let j=1;j<10;j++)box('#615445',u,j*.39,.19,5,.057,.11);
+      }
+    }
+    // One building: fx,fz is the middle of its street front, ry turns the
+    // front (local +z) to face the street.
+    function building(fx,fz,ry,w,d,floors,o={}) {
+      const h=4.32+3.24*floors, nx=Math.round(Math.sin(ry)), nz=Math.round(Math.cos(ry));
+      walls(fx-nx*d/2,fz-nz*d/2,nz?w-.035:d,h,nz?d:w-.035,o.col||pick(stock));
+      at(fx,0,fz,ry,()=>{
+        facade(w,floors,o.detail,o.loft);
+        if(o.shop!=null)shop(w,o.shop); else if(o.loft)bays(w); else ground(w);
+        box(pick(felt),0,h+.02,-d/2,w,.15,d);
+        for(const z of [-.12,.12-d])box('#5d4034',0,h+.3,z,w,.5,.24);
+        if(!o.low)box('#734436',-w/2+.63,h+.87,-d*.75,1.04,2,1.36);
+        if(o.left)at(-w/2,0,-d/2,-half,()=>facade(d,floors,o.detail,o.loft));
+        if(o.right)at(w/2,0,-d/2,half,()=>facade(d,floors,o.detail,o.loft));
+        if(o.back)at(0,0,-d,PI,()=>facade(w,floors,false,o.loft));
+        if(o.escape!=null)escape(o.escape,floors);
+        if(o.tank)tank(0,h,-d*.4);
+        if(o.more)o.more(h);
+      });
+    }
     // A small, pleated 48-star flag on the corner fire escape.
     const flagMap=tex(cv(380,200,g=>{
       for(let j=0;j<13;j++){
@@ -309,61 +382,158 @@
     }
     cloth.computeVertexNormals();
     const flag=new T.Mesh(cloth,std(white,.91,0,{map:flagMap,side:T.DoubleSide}));
-    flag.position.set(9,8.03,-5.97);flag.applyMatrix4(origin);
+    flag.position.set(PIT.x0-8,8.03,-5.97);flag.applyMatrix4(origin);
     flag.castShadow=flag.receiveShadow=true;S.add(flag);
-    let start=1;
-    [13,9,8,12,10,9,12,11,10,12,12,12].forEach((w,i)=>{
-      const x=start+w/2,floors=[3,4,3,4,4,3][i%6],h=4.32+3.24*floors;
-      const z=-7.6;
-      walls(x,z-10,w-.035,h,20,stock[i%6]);
-      at(x,0,z,0,()=>{
-        facade(w,floors,i<6);
-        shop(w,i);
-        if(i%3!==2&&i<7)escape(i?0:1.48,floors);
-        box(tar,0,h+.02,-10,w,.15,20);
-        box('#734436',-w/2+.63,h+.87,-15,1.04,2,1.36);
-        if(!i) at(-w/2,0,-10,-half,()=>{
-          facade(20,floors,true);
-          for(const a of [-7,-4,-1,2,5,8])box(iron,a,2,.04,1.9,2.78,.12);
-          sign('ANTIQUES',4,2.42,.176,7.12,1.29,paint);
-        });
-      });
-      if(i%4===1)tank(x,h,z-8);
-      start+=w;
-    });
-    // Loft blocks behind the shops, plus the far curb of the freight yard.
-    for(const z of [-44,-79,-114,83,124])for(let i=0;i<6;i++){
-      const x=12+i*24, f=2+Math.floor(R()*3),h=4.32+3.24*f;
-      walls(x,z-12,23.8,h,24,pick(stock));
-      at(x,0,z,0,()=>{
-        facade(24,f,false,true);
-        for(const u of [-8,0,8]){
-          box(iron,u,1.94,.07,5,3.88,.17);
-          for(let j=1;j<10;j++)box('#615445',u,j*.39,.19,5,.057,.11);
+
+    // Three short blocks between the bulkhead and the first real avenue, in
+    // four rows. Each block: a row on either street, backs to a shared yard,
+    // and a stable or store closing the yard on each avenue.
+    const plots=[[13,9,8,12,12.4],[9,12.4,13,8,12],[12,8,12.4,9,13]];
+    let serial=0, trade=0;
+    function row(c,r,south) {
+      const [x0,x1]=BX[c], [z0,z1]=BZ[r], z=south?z1:z0, ry=south?0:PI;
+      const main=south?r===1:r===2, loft=!main&&(c===0||(r+c)%3===0);
+      const park=main&&south&&c===2;
+      const lots=park?[LOT.x1-LOT.x0,10,10]:loft?[27.2,27.2]:plots[serial++%3];
+      let x=x0;
+      lots.forEach((w,i)=>{
+        const west=i===0, east=i===lots.length-1, start=x; x+=w;
+        const hero=main&&south&&c===1&&east;
+        // The lot across the avenue is a car park: the row starts beyond it.
+        if(park&&west)return;
+        const open=park&&i===1;
+        // One-storey taxpayer shops on the corner the camera looks over.
+        const low=main&&!south&&c===2&&i<3;
+        const floors=hero||park?3:low?0:loft?2+Math.floor(R()*3):[3,4,3,4,4,3][serial++%6];
+        const o={loft,detail:main,back:true,low:low||park,
+          [south?'left':'right']:west||open,[south?'right':'left']:east,
+          shop:hero?0:main?1+trade++%10:loft?null:R()<.3?1+trade++%10:null,
+          escape:hero?1.48:main&&!low&&!park&&i%3!==2?0:null,tank:!low&&!park&&!hero&&R()<.22};
+        if(hero){
+          o.col=stock[0]; o.right=false;
+          o.more=()=>at(w/2,0,-10,half,()=>{
+            facade(20,floors,true);
+            sign('ANTIQUES',-4,2.42,.176,7.12,1.29,paint);
+          });
         }
-        if(!i)at(-12,0,-12,-half,()=>facade(24,f,true,true));
+        building(start+w/2,z,ry,w,20,floors,o);
       });
-      if(i%3===0)tank(x,h,z-9);
     }
+    for(let c=0;c<3;c++)for(let r=0;r<4;r++){
+      const [x0,x1]=BX[c], [z0,z1]=BZ[r];
+      box('#4e4a45',(x0+x1)/2,.03,(z0+z1)/2,x1-x0,.05,z1-z0);
+      row(c,r,true); row(c,r,false);
+      const lot=c===2&&r===1, mid=(z0+z1)/2, gap=z1-z0-40;
+      for(const s of sides){
+        const f=1+Math.floor(R()*3);
+        if(lot&&s<0){
+          building(x0,(z0+20+LOT.z0)/2,-half,LOT.z0-z0-20,16,2,{loft:true,back:true,right:true});
+          continue;
+        }
+        building(s<0?x0:x1,mid,s*half,gap,16,f,{loft:true,back:true,tank:R()<.2});
+      }
+    }
+    // The car park behind its chain-link fence, with the attendant's hut.
+    const mesh=std(white,.5,.6,{alphaTest:.5,side:T.DoubleSide,map:tex(cv(128,128,g=>{
+      g.strokeStyle='#cfd3d1'; g.lineWidth=2.2;
+      for(let i=-128;i<256;i+=16){
+        g.beginPath(); g.moveTo(i,0); g.lineTo(i+128,128); g.stroke();
+        g.beginPath(); g.moveTo(i,128); g.lineTo(i+128,0); g.stroke();
+      }
+    }))});
+    mesh.map.repeat.set(3,2.4);
+    box('#57534d',(LOT.x0+LOT.x1)/2,.045,(LOT.z0+LOT.z1)/2,LOT.x1-LOT.x0,.05,LOT.z1-LOT.z0);
+    function fence(xa,za,xb,zb) {
+      const len=Math.hypot(xb-xa,zb-za), n=Math.round(len/3), ry=Math.atan2(xb-xa,zb-za)-half;
+      for(let i=0;i<=n;i++){
+        const x=xa+(xb-xa)*i/n, z=za+(zb-za)*i/n;
+        cyl(zinc,x,1.2,z,.045,2.4,metal);
+        if(i<n){
+          const u=xa+(xb-xa)*(i+.5)/n, v=za+(zb-za)*(i+.5)/n;
+          box(white,u,1.23,v,len/n,2.3,.012,mesh,0,ry);
+          box(zinc,u,2.38,v,len/n,.045,.045,metal,0,ry);
+        }
+      }
+    }
+    fence(LOT.x0+.4,LOT.z0+.4,LOT.x0+.4,LOT.z1-.4);
+    fence(LOT.x0+.4,LOT.z1-.4,LOT.x1-9,LOT.z1-.4);
+    fence(LOT.x1-4,LOT.z1-.4,LOT.x1-.4,LOT.z1-.4);
+    at(LOT.x1-10.6,0,LOT.z1-3,0,()=>{
+      box('#6f7d6a',0,1.3,0,2.3,2.6,2.3);
+      box(tar,0,2.68,.1,2.8,.14,2.9);
+      box('#22373b',0,1.75,1.16,1.5,.9,.04,glass);
+      sign('PARKING  25¢',0,3.1,1.2,2.7,.52,'#22302c');
+    });
   }
 
   function laboratory(S,origin) {
-    // A section window, without a second camera, stencil buffer or a hole in
-    // the harbour. After the street pass, push depth back only in the opening.
-    // Preserve projected xy and let engine.js inject its log-depth chunks.
-    const aperture=new T.Mesh(new T.PlaneGeometry(15.8,7.54),new T.ShaderMaterial({
-      colorWrite:false,depthFunc:T.AlwaysDepth,
+    // A real excavation, as in an architect's sectional model: the avenue
+    // beside the shop is cut away down to the laboratory floor and the cut
+    // runs through the shop's gable, so the chamber shows in section under
+    // the building. The ground and harbour planes have no hole, so stencil
+    // the opening where it is actually visible, clear depth there and draw
+    // the pit after the street pass. Anything in front still hides it.
+    const {x0,x1,z0,z1,y}=PIT, cx=(x0+x1)/2, cz=(z0+z1)/2, w=x1-x0, d=z1-z0, base=y-.12;
+    const opening=new T.PlaneGeometry(w,d).rotateX(-half);
+    const pass=(order,material)=>{
+      const m=new T.Mesh(opening,material);
+      m.position.set(cx,.05,cz); m.applyMatrix4(origin); m.renderOrder=order; S.add(m);
+    };
+    const stencil=(ref,fn,op,o)=>({colorWrite:false,stencilWrite:true,stencilRef:ref,
+      stencilFunc:fn,stencilZPass:op,...o});
+    pass(1,new T.MeshBasicMaterial(stencil(1,T.AlwaysStencilFunc,T.ReplaceStencilOp,{depthWrite:false})));
+    pass(2,new T.ShaderMaterial(stencil(1,T.EqualStencilFunc,T.KeepStencilOp,{
+      depthFunc:T.AlwaysDepth,
       vertexShader:`void main(){
         vec4 p=modelViewMatrix*vec4(position,1.0);
         gl_Position=projectionMatrix*vec4(p.xyz*(800.0/max(0.001,-p.z)),1.0);
       }`,
-      fragmentShader:'void main(){gl_FragColor=vec4(0.0);}'
-    }));
-    aperture.position.set(9.65,-3.89,-6.65); aperture.applyMatrix4(origin);
-    aperture.renderOrder=2; S.add(aperture);
-    const A=workshop(S,origin,3),{at,box,cyl,oval,rod,sign,metal,lit,glass}=A;
-    const tile='#82948c', steel='#506068', blue='#83eeff';
-    at(9.65,-7.66,-6.65,0,()=>{
+      fragmentShader:'void main(){gl_FragColor=vec4(0.0);}'})));
+    pass(5,new T.MeshBasicMaterial(stencil(0,T.AlwaysStencilFunc,T.ReplaceStencilOp,
+      {depthWrite:false,depthTest:false})));
+    const A=workshop(S,origin,3,true),{at,box,cyl,oval,rod,sign,metal,lit,glass}=A;
+    const tile='#82948c', steel='#506068', blue='#83eeff', cut='#e6d8bb', slate='#2c2f31';
+    // Strata, street surface to till, on every cut face.
+    const beds=[[0,-.22,'#4c4946'],[-.22,-.6,'#a89a80'],[-.6,-1.8,'#6b5a49'],[-1.8,-4.3,'#8a6a45'],
+      [-4.3,-6.7,'#5f4937'],[-6.7,y-.5,'#47423d']];
+    const deep=y-.5, mass=(x,z,sx,sz)=>box('#57514b',x,(deep-.03)/2,z,sx,-.03-deep,sz);
+    mass(cx,z0-2,w+8,4); mass(cx,z1+2,w+8,4); mass(x1+2,cz,4,d);
+    const half8=8.6, zc=cz;
+    for(const s of sides)mass(x0-5.6,zc+s*(half8+d/2)/2,11.2,d/2-half8);
+    for(const [top,bottom,col] of beds){
+      const m=(top+bottom)/2, t=top-bottom;
+      box(col,cx,m,z0+.03,w,t,.06); box(col,cx,m,z1-.03,w,t,.06); box(col,x1-.03,m,cz,.06,t,d);
+      for(const s of sides)box(col,x0+.02,m,zc+s*(half8+d/2)/2,.06,t,d/2-half8);
+    }
+    // Mains cut flush with the section: brick sewer, water and gas.
+    for(const [z,k] of [[z0+.07,1],[z1-.07,-1]]){
+      cyl('#8a4a35',134.1,-3.5,z,.95,.1,undefined,half);
+      cyl('#16130f',134.1,-3.5,z+k*.02,.72,.1,undefined,half);
+      cyl(iron,130.6,-1.35,z,.2,.12,metal,half);
+      cyl('#16130f',130.6,-1.35,z+k*.02,.15,.12,undefined,half);
+      cyl(zinc,136.9,-1.05,z,.09,.12,metal,half);
+    }
+    cyl('#7a4a36',x1-.07,-2.2,cz+4,.16,.1,undefined,0,half);
+    // Pit floor: the model's slate base, squared off at two metres.
+    box(slate,cx,y-.25,cz,w,.5,d);
+    for(let u=2;u<w;u+=2)box('#6c6a62',x0+u,y+.004,cz,.03,.012,d);
+    for(let v=2;v<d;v+=2)box('#6c6a62',cx,y+.004,z0+v,w,.012,.03);
+    // Brass edging and the kerb stones left standing at the lip.
+    box(brass,cx,.07,z0-.05,w+.2,.07,.1,metal); box(brass,cx,.07,z1+.05,w+.2,.07,.1,metal);
+    box(brass,x1+.05,.07,cz,.1,.07,d,metal);
+    // The chamber's concrete box, in section: walls, footing and the shop
+    // floor above on steel joists. Cut concrete is left pale.
+    for(const s of sides){
+      box('#8d8a80',x0-5.35,base+3.6,zc+s*8.3,10.7,8.4,.6);
+      box(cut,x0+.02,base+3.56,zc+s*8.3,.05,8.32,.6);
+    }
+    box('#8d8a80',x0-10.4,base+3.6,zc,.6,8.4,17.2);
+    box('#8d8a80',x0-5.3,-.37,zc,10.6,.66,17.2);
+    box(cut,x0+.02,-.2,zc,.05,.36,17.2);
+    box('#b0a48c',x0+.02,-.54,zc,.05,.32,17.2);
+    for(let j=-8;j<=8;j++)box(iron,x0+.035,-.54,zc+j,.05,.3,.16,metal);
+    box(cut,x0+.02,y-.31,zc,.05,.38,17.2);
+    at(x0-.02,base,zc,half,()=>{
       box('#524f45',0,0,-5,16,.24,10);
       box('#243034',0,7.56,-5,16,.32,10);
       box(tile,0,3.8,-9.91,16,7.6,.28);
@@ -447,48 +617,63 @@
       }
     });
     A.finish();
-    for(const [x,y,z,color,intensity] of [[9.65,-4,-6.86,'#67d9ff',8],[5,-3,-10,'#ffba6d',4],[13,-3,-10,'#ffba6d',4]]) {
-      const light=new T.PointLight(color,intensity,6,1.45);
-      light.position.copy(V(x,y,z).applyMatrix4(origin)); S.add(light);
-      if(x===9.65)S.up(t=>{light.intensity=8+.6*Math.sin(t*3);});
+    for(const [lx,ly,lz,color,intensity] of [[0,3.66,-.4,'#67d9ff',9],[-4.65,4.66,-3.35,'#ffba6d',5],
+      [4.65,4.66,-3.35,'#ffba6d',5]]) {
+      const light=new T.PointLight(color,intensity,8,1.45);
+      light.position.copy(V(x0+lz,base+ly,zc-lx).applyMatrix4(origin)); S.add(light);
+      if(!lx)S.up(t=>{light.intensity=9+.6*Math.sin(t*3);});
     }
   }
 
   function streets(S,A,origin) {
     const {at,box,cyl,oval,rod,cone,metal,lit,sign}=A;
     const cobble=masonry(true);
-    const road=new T.Mesh(new T.PlaneGeometry(158,295),cobble);
-    cobble.map.repeat.set(158/3.04,295/3.04);
-    road.rotation.x=-half; road.position.set(66,.034,-7.5);road.applyMatrix4(origin);
+    const wide=FORE[2]-FORE[0], long=FORE[3]-FORE[1];
+    const road=new T.Mesh(new T.PlaneGeometry(wide,long),cobble);
+    cobble.map.repeat.set(wide/3.04,long/3.04);
+    road.rotation.x=-half; road.position.set((FORE[0]+FORE[2])/2,.034,(FORE[1]+FORE[3])/2-ZS);
+    road.applyMatrix4(origin);
     road.receiveShadow=true; S.add(road);
     // Rings and slotted covers in the cartway.
-    for(let i=-6;i<=6;i++){
-      const z=14+i*23;
-      cyl('#494746',-5.53,.052,z,.47,.03,metal);
-      cyl(iron,-5.53,.07,z,.409,.02);
-      for(let j=-3;j<=3;j++)box('#5a5b54',-5.53,.083,z+j*.092,.68-Math.abs(j)*.063,.011,.037,metal);
+    function cover(x,z){
+      cyl('#494746',x,.052,z,.47,.03,metal);
+      cyl(iron,x,.07,z,.409,.02);
+      for(let j=-3;j<=3;j++)box('#5a5b54',x,.083,z+j*.092,.68-Math.abs(j)*.063,.011,.037,metal);
     }
+    for(let i=-6;i<=6;i++)cover(-5.53,14+i*23);
+    for(const x of [22,48,88,112,160,184])for(const z of [-158,-79,0,79])cover(x,z+.8);
+    for(const x of AVE)for(const z of [-120,-52,44,112])cover(x-.6,z);
     // Two pairs of recessed rails, with steel lips and a dark flangeway.
     for(const track of [-7.27,-3.66])for(const s of sides){
       const x=track+s*.718;
-      box(iron,x,.05,-7.5,.185,.045,295);
-      box(zinc,x+s*.044,.083,-7.5,.078,.029,295,metal);
+      box(iron,x,.05,-7,.185,.045,long);
+      box(zinc,x+s*.044,.083,-7,.078,.029,long,metal);
     }
-    for(let j=-59;j<=53;j++){
+    for(let j=-64;j<=58;j++){
       const z=2.6*j;
       box('#938471',-11.48,.118,z,2.85,.17,2.58);
       box('#b09e86',-10.01,.146,z,.25,.206,2.58);
-      if(z<4&&z>-5)continue;
-      box('#a29a87',.19,.115,z,2.22,.19,2.58);
-      box('#b8ab99',-.94,.146,z,.21,.218,2.58);
     }
-    for(let j=0;j<55;j++){
-      const x=2.19+j*2.6;
-      for(const z of [-5.84,5.84]){
-        box('#a49c8a',x,.119,z,2.58,.18,2.84);
-        box('#ccbaa0',x,.12,z*.741,2.58,.205,.28);
+    // Flagged pavements round every block, kerb stones on the street side.
+    function flags(xa,xb,za,zb,kerb) {
+      const along=xb-xa>zb-za, len=along?xb-xa:zb-za, n=Math.max(1,Math.round(len/2.6)), p=len/n;
+      for(let i=0;i<n;i++){
+        const t=(i+.5)*p, x=along?xa+t:(xa+xb)/2, z=along?(za+zb)/2:za+t;
+        box(i%2?'#a49c8a':'#a29a87',x,.119,z,along?p-.02:xb-xa,.18,along?zb-za:p-.02);
+        if(kerb==='n')box('#ccbaa0',x,.12,za-.12,p,.205,.28);
+        if(kerb==='s')box('#ccbaa0',x,.12,zb+.12,p,.205,.28);
+        if(kerb==='w')box('#b8ab99',xa-.1,.126,z,.24,.218,p);
+        if(kerb==='e')box('#b8ab99',xb+.1,.126,z,.24,.218,p);
       }
     }
+    BX.forEach(([x0,x1],c)=>BZ.forEach(([z0,z1],r)=>{
+      const west=c?3.5:2.22, east=c<2?3.5:0;
+      flags(x0-west,x1+east,z0-3.15,z0,'n');
+      flags(x0-west,x1+east,z1,z1+3.15,'s');
+      flags(x0-west,x0,z0,z1,'w');
+      // The pavement beside the shop went with the excavation.
+      if(east)flags(x1,x1+east,z0,c===1&&r===1?PIT.z0:z1,'e');
+    }));
     function lamp(x,z) {
       cyl(iron,x,2.51,z,.083,4.85,metal);
       for(const [y,r,h] of [[.33,.29,.27],[.79,.17,.69],[1.17,.22,.12],[4.43,.17,.17],[4.64,.32,.15],[5.36,.43,.1]])
@@ -498,11 +683,15 @@
       oval(iron,x,5.78,z,.075,.11,.075);
       for(const s of sides)for(const a of sides)rod(iron,[x+s*.14,4.68,z+a*.14],[x+s*.27,5.31,z+a*.27],.028);
     }
-    for(let i=-6;i<=4;i++)lamp(-10.56,i*23-6.7+(i>0?38:0));
-    for(let i=0;i<6;i++) lamp(1.45+i*22,-4.91);
+    for(let i=-6;i<=6;i++)lamp(-10.56,i*23-6.7);
+    for(const [x0,x1] of BX)for(const z of [-158,-79,0,79]){
+      lamp(x0+3.2,z-4.91); lamp(x1-3.2,z+4.91);
+      if(!z)lamp((x0+x1)/2,z-4.91);
+    }
+    for(const x of AVE)for(const [z0,z1] of BZ)lamp(x+5,(z0+z1)/2+9);
     // Sag the paired telephone lines between insulators.
     const wires=[];
-    const poles=[-148,-120,-92,-64,-36,-8,54,82,110,138];
+    const poles=[-146,-120,-96,-62,-36,-10,12,38,62,96,120,146];
     poles.forEach((z,j)=>{
       const span=poles[j+1]-z;
       cyl('#654029',-.65,4.97,z,.135,9.83);
@@ -521,8 +710,14 @@
       for(const x of [-7.27,-3.66])if(span)wires.push([x,7.24,z,x,7.24,z+span]);
     });
     const wire=K.lines(S,wires,'#251d19',.88,false); wire.applyMatrix4(origin);
-    at(-.62,0,-8,0,()=>sign('PIER  6',0,3.25,.23,1.91,.47,paint));
+    at(-.62,0,-10,0,()=>sign('PIER  13',0,3.25,.23,1.91,.47,paint));
     // Storm drains, cast-iron hydrants and mooring hardware.
+    function hydrant(x,z){
+      cyl(red,x,.66,z,.163,.87,metal);
+      oval(red,x,1.09,z,.198,.166,.198,metal);
+      cyl(iron,x,.74,z,.102,.56,metal,0,half);
+    }
+    for(const [x0,x1] of BX)for(const z of [-158,-79,0,79])hydrant(x1-8,z-4.95);
     for(let j=-7;j<7;j++){
       const z=j*18+4.7;
       box(iron,-9.54,.057,z,.49,.033,.87);
@@ -589,10 +784,23 @@
       box(i<7?'#484540':'#5b5853',-7.29+s*.83+t*.49-t*t*.046,.044,-2.9-t,.16,.012,.51,undefined,0,-.49+t*.092);
     }
     sedan(-6.59,5.63,-.41,'#14181e');
-    const colors=['#722b23','#173631','#293748','#43322c','#74624e'];
-    for(let j=0;j<15;j++)if(j%4!==1)sedan(-8.67,-13-j*9.2,PI,colors[j%5]);
-    for(let j=0;j<12;j++)if(j%4!==2)sedan(21+j*9,-2.9,-half,colors[(j+2)%5]);
-    for(let j=0;j<8;j++)sedan(-2.44,32+j*11,0,colors[j%5]);
+    // The cab's door, torn off on the way down the street, and its tyre marks.
+    box('#f9ad22',9.4,.13,1.7,1.05,.09,.95,enamel,0,.7);
+    box('#22373b',9.55,.185,1.45,.6,.02,.42,glass,0,.7);
+    for(const s of sides)for(let i=0;i<22;i++)
+      box(i%3?'#4b4843':'#5b5853',4+i*1.9,.044,-1.2+s*.8-Math.sin(i*.33)*.5,1.5,.012,.16);
+    const colors=['#722b23','#173631','#293748','#43322c','#74624e','#14181e','#5c5f5a'];
+    const R=rng(66); let n=0;
+    const park=(x,z,a)=>sedan(x,z,a,colors[n++%7]);
+    for(let j=0;j<15;j++)if(j%3!==1)park(-8.67,-13-j*9.2,PI);
+    for(let j=0;j<8;j++)if(j%3)park(-2.44,32+j*11,0);
+    // Cars at the kerb on the shop street, fewer on the side streets.
+    for(const [x0,x1] of BX)for(const z of [-158,-79,0,79])for(const s of sides)
+      for(let x=x0+7;x<x1-6;x+=7.4)if(R()<(z?.2:.62))park(x,z+s*3.2,s*half);
+    for(const x of AVE)for(const [z0,z1] of BZ)for(let z=z0+8;z<z1-7;z+=7.6)
+      if(R()<.3&&!(x>100&&z>PIT.z0-12&&z<0))park(x+3.3,z,0);
+    for(let i=0;i<6;i++)if(i!==3)park(LOT.x0+4+i*3.4,LOT.z0+5,0);
+    for(let i=0;i<3;i++)park(LOT.x0+5.5+i*3.6,LOT.z1-12,PI);
   }
 
   function port(A) {
@@ -656,8 +864,16 @@
         }
       }
     }
-    pier(2.6,6,false,43);
-    pier(-65,4,true,81); pier(51,8,true,73); pier(109,10,true,83); pier(-123,2,true,76);
+    pier(2.6,13,false,43);
+    pier(-65,12,true,81); pier(51,14,true,73); pier(109,15,true,83); pier(-123,11,true,76);
+    // Pier 13's gateway on the bulkhead: stone posts and an iron sign bridge.
+    for(const s of sides){
+      box(limestone,-12.3,2.1,2.6+s*4.4,.95,4.2,.95);
+      box('#8f7b60',-12.3,4.32,2.6+s*4.4,1.2,.24,1.2);
+      box(iron,-12.3,1.2,2.6+s*6.6,.12,2.4,3.4,metal);
+    }
+    box(iron,-12.3,4.9,2.6,.2,.3,9.4,metal);
+    at(-12.18,0,2.6,half,()=>sign('PIER   13',0,5.5,0,5.6,.9,'#35413f'));
     for(let j=0;j<6;j++)crate(-12.14,10+j*1.29,.22);
     // Torn-open one-man craft, already resting on the timbers.
     at(-18.84,.29,3.42,1.29,()=>{
@@ -753,7 +969,7 @@
   SC.rebirth.data='rebirth43';
   SC.rebirth.build=function (S,D) {
     S.camPlanned = true;
-    const origin=new T.Matrix4().makeRotationY(-D.angle);
+    const origin=new T.Matrix4().makeRotationY(-D.angle).multiply(new T.Matrix4().makeTranslation(0,0,ZS));
     const world=(...p)=>V(...p).applyMatrix4(origin).toArray();
     district(S,D,origin);
     const model=workshop(S,origin);
@@ -764,19 +980,22 @@
     model.finish();
     laboratory(S,origin);
     if(window.CH) {
-      for(const [x,y,z,ry,pose] of [[-4.74,.09,-.68,-.38,'run'],[-11.71,.22,-4.22,1.32,'stand'],[15.28,.22,-5.16,-1.67,'stand']]){
+      for(const [x,y,z,ry,pose] of [[-4.74,.09,-.68,-.38,'run'],[-11.71,.22,-4.22,1.32,'stand'],
+        [15.28,.22,-5.16,-1.67,'stand'],[116.5,.22,-5.4,.4,'stand'],[121.8,.09,-1.6,-1.5,'run'],
+        [140.4,.22,-12.5,-1.3,'stand'],[104,.22,5.6,2.6,'stand']]){
         const [u,v,w]=world(x,y,z);
         window.CH.figure(S,'civilian',u,w,{y:v,ry:ry-D.angle,pose});
       }
     }
     const label=(text,...p)=>S.label(text,...world(...p));
-    label('Antique shop',7.48,4.39,-7.04);
-    label('S.S.R. • Vita-Ray chamber',9.65,-2.3,-6.56);
+    label('Antique shop',PIT.x0-6.5,15.2,-8);
+    label('S.S.R. • Vita-Ray chamber',PIT.x0+1,-3.4,-17.6);
+    label('Pier 13',-12.3,6.6,2.6);
     label('One-man sub',-18.84,3.69,3.42);
     label('Brooklyn waterfront',-11.7,2.2,-24);
     const compact=window.innerWidth<760;
-    S.cam=compact ? cam(world(16.5,13,44),world(.36,2.6,-2),48)
-      : cam(world(10.8,9.5,31),world(-.8,2.86,-2),45);
+    S.cam=compact ? cam(world(175.9,30,4.7),world(126.5,-1,-13),48)
+      : cam(world(163,23.5,6.5),world(127.5,-1.5,-14),45);
     S.swing=.8;
     S.near=.22;
   };

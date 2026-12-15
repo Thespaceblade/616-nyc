@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png"><link rel="icon" href="assets/icon-512.png" sizes="512x512" type="image/png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<meta name="description" content="Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Void over Midtown, rebuilt in 3D on the real city.">
+<meta name="description" content="Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Incursion over Lower Manhattan, rebuilt in 3D on the real city.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JasonInData">
 <meta property="og:title" content="The map · 616 NYC · JasonInData">
@@ -24,7 +24,9 @@
 <script src="https://www.jasonindata.com/brand/jid-bar.js" defer></script>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div class="stage map-stage" id="map-stage">
+  <div class="glass load-glass" data-glass="window" data-seed="2012" aria-hidden="true"></div>
   <p class="load">Loading every building in New York</p>
+  <div class="load-bar" id="load-bar" aria-hidden="true"><i></i></div>
   <div class="labels"></div>
 </div>
 
@@ -36,15 +38,15 @@
     <button data-fly="tower" aria-pressed="false">New Avengers Tower</button>
     <button data-fly="liberty" aria-pressed="false">Statue of Liberty</button>
   </div>
-  <button class="back" id="back" hidden>Back to the city</button>
+  <button class="back" id="back" hidden>Back<span> to the city</span></button>
 </header>
 
 <aside class="panel" id="panel" hidden aria-live="polite"></aside>
 
-<div class="mapctl ctl"><button data-z="0.75" aria-label="Zoom in">+</button><button data-z="1.33" aria-label="Zoom out">−</button><button data-r aria-label="Reset view">Reset</button></div>
+<div class="mapctl ctl" id="mapctl"><button data-z="0.75" aria-label="Zoom in">+</button><button data-z="1.33" aria-label="Zoom out">−</button><button data-r aria-label="Reset view">Reset</button></div>
 
 <nav class="strip" aria-label="Events in order"><div class="scroll" id="strip"></div></nav>
-<footer style="position:fixed;left:max(2vw,12px);bottom:0;z-index:10;border:0;font-size:10px;line-height:12px">
+<footer class="credit">
   <div>Adapted from <a href="https://data.cityofnewyork.us/d/tnru-abg2">NYC OTI</a> ·
     <a href="https://www.fisheries.noaa.gov/inport/item/64728">NYC DoITT / NOAA 2017 LiDAR</a>
     (<a href="https://creativecommons.org/licenses/by/1.0/">CC BY 1.0</a>)</div>
@@ -53,13 +55,16 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="data.js"></script>
+<script src="ui.js"></script>
 <script src="lib.js"></script>
 <script src="city-detail.js"></script>
 <script src="landmarks.js"></script>
 <script src="towers.js"></script>
 <script src="characters.js"></script>
+<script src="chitauri.js"></script>
 <script src="scenes.js"></script>
 <script src="rebirth43.js"></script>
+<script src="liberty2024.js"></script>
 <script src="expo2010.js"></script>
 <script src="scenes/battle.js"></script>
 <script src="scenes/sanctum.js"></script>
