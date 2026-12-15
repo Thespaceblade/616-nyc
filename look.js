@@ -27,8 +27,8 @@ window.LOOK = (() => {
       li: { sky: '#dbe6f2', ground: '#4b453b', hemi: 1.1, sunCol: '#ffeccc', sun: 2.6, dir: [.62, .52, .3] }, lit: .1, exp: 1,
       soft: .04, blob: .3, ao: .85, bloom: [.3, 2.6], glow: .3, env: 1, grade: { sat: 1.04, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
     overcast: { sky: { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', near: 350, far: 2600 },
-      li: { sky: '#cfd5d9', ground: '#46443f', hemi: 1.35, sunCol: '#f2f2ee', sun: 1.3, dir: [.3, .8, .4] }, lit: .2, exp: 1,
-      soft: .22, blob: .5, ao: 1, bloom: [.25, 2.2], glow: 0, env: .9, grade: { sat: .94, con: 1.05, gain: [1, 1, 1.01], lift: [0, .002, .006] }, vig: .22 },
+      li: { sky: '#cfd5d9', ground: '#46443f', hemi: 1.25, sunCol: '#f6f3ea', sun: 1.7, dir: [.38, .72, .4] }, lit: .2, exp: 1,
+      soft: .14, blob: .5, ao: 1, bloom: [.25, 2.2], glow: 0, env: .9, grade: { sat: .94, con: 1.05, gain: [1, 1, 1.01], lift: [0, .002, .006] }, vig: .22 },
     midday: { sky: { top: '#4f7fb5', mid: '#cdd8e1', bot: '#9aa4ab', sun: [.5, .55, .35], sunCol: '#fff1d6', fog: '#c3ccd3', near: 500, far: 3600 },
       li: { sky: '#d9e4ef', ground: '#4b4439', hemi: 1.15, sunCol: '#fff0d8', sun: 2.7, dir: [.5, .7, .35] }, lit: .1, exp: 1,
       soft: .035, blob: .3, ao: .85, bloom: [.28, 2.8], glow: .22, env: 1, grade: { sat: 1.05, con: 1.04, gain: [1.01, 1, .99], lift: [0, .003, .01] }, vig: .2 },
@@ -157,17 +157,17 @@ window.LOOK = (() => {
   function patchDisplayChunk() {
     T.ShaderChunk.tonemapping_pars_fragment += `
       #ifdef NYC_DISPLAY
-      vec3 nycUnfit( vec3 y ) { y = clamp( y, 0., .96 ); vec3 a = 1. - .983729 * y, b = .0245786 - .432951 * y, c = - ( .000090537 + .238081 * y ); return ( - b + sqrt( max( b * b - 4. * a * c, 0. ) ) ) / ( 2. * a ); }
+      // Scale the colour by what its brightest channel needs, so the hue stays put.
       vec3 nycUntone( vec3 c ) {
-        const mat3 Oi = mat3( .643038, .059269, .005962, .311187, .931436, .063929, .045775, .009295, .930118 );
-        const mat3 Ii = mat3( 1.764741, -.147028, -.036337, -.675778, 1.160252, -.162436, -.088963, -.013224, 1.198773 );
-        return max( Ii * nycUnfit( Oi * clamp( c, 0., 1. ) ), 0. ) * ( .6 / NYC_DISPLAY );
+        float m = clamp( max( c.r, max( c.g, c.b ) ), 1e-4, .94 );
+        float a = 1. - .983729 * m, b = .0245786 - .432951 * m, k = - ( .000090537 + .238081 * m );
+        return c * ( ( - b + sqrt( max( b * b - 4. * a * k, 0. ) ) ) / ( 2. * a ) / m ) * ( .6 / NYC_DISPLAY );
       }
       #endif`;
     T.ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
 	gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 #elif defined( NYC_ADD )
-	gl_FragColor.rgb = nycUntone( gl_FragColor.rgb * gl_FragColor.a ) / max( gl_FragColor.a, .002 );
+	gl_FragColor.rgb = 1.7 * nycUntone( gl_FragColor.rgb * gl_FragColor.a ) / max( gl_FragColor.a, .002 );
 #elif defined( NYC_DISPLAY )
 	gl_FragColor.rgb = nycUntone( gl_FragColor.rgb );
 #endif`;
@@ -347,8 +347,12 @@ window.LOOK = (() => {
         float nycPool = nycV( vNycWet * .11 ) * .6 + nycV( vNycWet * .37 + 9. ) * .3 + nycV( vNycWet * 1.3 ) * .1;
         nycPool = smoothstep( .5, .62, nycPool );
         roughnessFactor = mix( .34, .035, nycPool );
-        diffuseColor.rgb *= mix( .5, .16, nycPool );`)
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( .0, .55, nycPool );');
+        diffuseColor.rgb *= mix( .62, .34, nycPool );`)
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( .0, .3, nycPool );')
+        // Standing water throws back the glow of the street: warm near lamps and shopfronts, cool elsewhere.
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 nycE = normalize( vViewPosition ); float nycG = .16 + .84 * pow( 1. - clamp( dot( nycE, normal ), 0., 1. ), 3. );
+          totalEmissiveRadiance += mix( vec3( .05, .07, .11 ), vec3( .2, .13, .06 ), nycV( vNycWet * .045 + 3. ) ) * nycG * ( .25 + .75 * nycPool ); }`);
     };
     mat.customProgramCacheKey = () => key + '-nycWet';
     return mat;
@@ -369,6 +373,8 @@ window.LOOK = (() => {
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of ms) {
         if (seen.has(m)) continue; seen.add(m);
+        // Scenes that made their ground a dark mirror for rain get the same puddled surface as the roads.
+        if (look.wet && m.isMeshStandardMaterial && m.metalness >= .4 && m.roughness <= .3 && o.isMesh && !o.isInstancedMesh && o.receiveShadow && !o.castShadow && !m.userData.nycWet) { m.userData.nycWet = 1; wet(m); }
         if (m.isMeshStandardMaterial && !m.userData.keepEnv && look.env !== 1 && m.envMapIntensity === 1) m.envMapIntensity = look.env;
         if (L.tier === 'full' && m.toneMapped === false && !m.isShaderMaterial && m !== S._blobMat) { m.defines = { ...(m.defines || {}), NYC_DISPLAY: (S.exposure || 1).toFixed(3) }; if (m.blending === T.AdditiveBlending) m.defines.NYC_ADD = 1; m.needsUpdate = true; }
       }
@@ -495,8 +501,8 @@ window.LOOK = (() => {
       col = mix( vec3( g ), col, sat );
       col = ( col - .5 ) * con + .5;
       col = col * gain + lift * ( 1. - col );
-      vec2 q = ( vUv - .5 ) * vec2( min( aspect, 1.6 ) / 1.6, 1. );
-      col *= 1. - vig * smoothstep( .38, 1.05, length( q ) * 1.55 );
+      vec2 q = ( vUv - .5 ) * vec2( min( aspect, 1.6 ) / 1.6, .8 );
+      col *= 1. - vig * smoothstep( .5, 1.2, length( q ) * 1.6 );
       #endif
       // A grain of noise below one 8-bit step keeps the sky gradient from banding.
       col += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.;
@@ -550,7 +556,9 @@ window.LOOK = (() => {
   function sceneLinear(hex, exposure) {
     const key = hex + '|' + exposure; let v = inverse.get(key);
     if (v) return v;
-    const c = new T.Color('#' + hex), lin = [c.r, c.g, c.b].map(x => Math.min(.985, x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)));
+    const c = new T.Color('#' + hex), legacy = T.ColorManagement && T.ColorManagement.legacyMode;
+    // With colour management on, three has already taken the hex to linear.
+    const lin = [c.r, c.g, c.b].map(x => Math.min(.985, !legacy ? x : x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)));
     const Oi = new T.Matrix3().set(1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602).invert();
     const Ii = new T.Matrix3().set(.59719, .35458, .04823, .07600, .90834, .01566, .02840, .13383, .83777).invert();
     const t = new T.Vector3(...lin).applyMatrix3(Oi);
