@@ -146,7 +146,8 @@
   async function buildScene(key) {
     const def = SC[key];
     if (!def) throw new Error('No scene ' + key);
-    const D = await getData(def.data, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
+    // The shared city (city.js): the detail tiles around the scene's origin, cached across scenes.
+    const D = await K.city.scene(def, key, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
     progress(key, `Building ${fmt(D.b.length)} real buildings`);
     await new Promise(r => setTimeout(r, 20));
     const S = K.ctx({ seed: key.length * 31, cam: null });
@@ -160,6 +161,9 @@
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
     }
+    // The rest of the city streams in behind the scene. On a fast connection it is already
+    // here; on a slow one the scene shows first and the horizon fills in.
+    if (S.cityRest) await Promise.race([S.cityRest, new Promise(r => setTimeout(r, 1500))]);
     return S;
   }
 
@@ -302,23 +306,24 @@
       overview: true, shade, rep: 2400, size: 200000, wy: -3, py: .08,
       water: '#2f4954', land: '#72746f', park: '#63754f'
     });
-    const buf = await getData('data/city.bin', (g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 12.4).toFixed(1)} MB`));
-    if (buf.byteLength % 12) throw new Error('Incomplete city data');
-    progress('today', `Placing ${fmt(buf.byteLength / 12)} buildings`);
+    // Every building in the city: the far tiles of the shared city (city.js), 4 km each.
+    const far = await K.city.everyBox((g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 7).toFixed(1)} MB`));
+    progress('today', `Placing ${fmt(far.reduce((n, c) => n + c.n, 0))} buildings`);
     await new Promise(r => setTimeout(r, 30));
-    const dv = new DataView(buf), N = buf.byteLength / 12 | 0, small = innerWidth < 760;
+    const small = innerWidth < 760;
     const met = K.ll(D0, 40.75352, -73.97653), san = K.ll(D0, 40.72906, -74.00057), lib = K.ll(D0, 40.68925, -74.04450);
     const cuts = [[met, 50], [san, 9], [lib, 110]];
-    // Bucket by 4 km tile so a landmark flight can cull whole neighborhoods.
-    const tiles = new Map(), span = 4000;
-    for (let i = 0; i < N; i++) {
-      const o = i * 12;
-      if (small && dv.getUint16(o + 8, true) < 48) continue;
-      const x = dv.getUint16(o, true) - 32000, z = dv.getUint16(o + 2, true) - 32000;
-      if (cuts.some(([p, r]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < r * r)) continue;
-      const key = Math.floor(x / span) * 32 + Math.floor(z / span);
-      if (!tiles.has(key)) tiles.set(key, []);
-      tiles.get(key).push(o);
+    // One mesh per tile, so a landmark flight can cull whole neighborhoods.
+    const tiles = [];
+    for (const c of far) {
+      const keep = [];
+      for (let i = 0; i < c.n; i++) {
+        if (c.y1[i] || (small && c.h[i] < 48)) continue; // demolished since the survey; low-rise on phones
+        const x = c.px[i] + c.ti * K.city.XT - K.city.OFF + .5, z = c.pz[i] + c.tj * K.city.XT - K.city.OFF + .5;
+        if (cuts.some(([p, r]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < r * r)) continue;
+        keep.push(i);
+      }
+      if (keep.length) tiles.push({ c, keep });
     }
     const pal = ['#a9725c', '#b59984', '#bdb7aa', '#8da1af'].map(h => new T.Color(h));
     const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, 0);
@@ -326,24 +331,23 @@
     g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24));
     const material = cityMaterial(), matrix = new T.Matrix4(), color = new T.Color();
     const cells = [];
-    for (const offsets of tiles.values()) {
-      const im = new T.InstancedMesh(g, material, offsets.length);
+    for (const { c, keep } of tiles) {
+      const im = new T.InstancedMesh(g, material, keep.length);
       const bounds = new T.Box3(), point = new T.Vector3();
-      offsets.forEach((o, i) => {
-        const x = dv.getUint16(o, true) - 32000, z = dv.getUint16(o + 2, true) - 32000;
-        const w = dv.getUint16(o + 4, true) / 4, d = dv.getUint16(o + 6, true) / 4;
-        const h = dv.getUint16(o + 8, true) / 4, a = dv.getUint8(o + 10) / 255 * Math.PI;
-        const c = Math.cos(a), s = Math.sin(a), r = (w + d) / 2;
-        matrix.set(c*w, 0, -s*d, x, 0, h, 0, 0, s*w, 0, c*d, z, 0, 0, 0, 1);
-        shade?.add(x, z, w, d, h, c, s);
+      keep.forEach((k, i) => {
+        const x = c.px[k] + c.ti * K.city.XT - K.city.OFF + .5, z = c.pz[k] + c.tj * K.city.XT - K.city.OFF + .5;
+        const w = c.w[k] / 4, d = c.d[k] / 4, h = c.h[k] / 4, a = c.ang[k] / 255 * Math.PI;
+        const y = c.y0[k] ? c.y0[k] + 1799 : 0, age = y && y < 1900 ? 0 : y && y < 1946 ? 1 : y && y < 1980 ? 2 : 3;
+        const cs = Math.cos(a), s = Math.sin(a), r = (w + d) / 2;
+        matrix.set(cs*w, 0, -s*d, x, 0, h, 0, 0, s*w, 0, cs*d, z, 0, 0, 0, 1);
+        shade?.add(x, z, w, d, h, cs, s);
         im.setMatrixAt(i, matrix);
-        im.setColorAt(i, color.copy(pal[dv.getUint8(o + 11)]).multiplyScalar(.84 + (i * 137 % 317) / 1000));
+        im.setColorAt(i, color.copy(pal[age]).multiplyScalar(.84 + (i * 137 % 317) / 1000));
         bounds.expandByPoint(point.set(x-r, 0, z-r));
         bounds.expandByPoint(point.set(x+r, h, z+r));
       });
       cells.push({ im, bounds }); S.add(im);
     }
-    tiles.clear();
     const frustum = new T.Frustum(), viewDir = new T.Vector3();
     S.cull = camera => {
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -353,7 +357,7 @@
       for (const cell of cells) cell.im.visible = frustum.intersectsBox(cell.bounds);
     };
     // today's landmarks
-    const sd = await getData('sanctum');
+    const sd = await K.city.scene({ at: [40.72906, -74.00057], r: 120, near: 120, sky: 0 }, 'sanctumToday');
     L.tower(S, met[0], met[1], { ry: K.GRID + Math.PI, lit: .6, variant: 'newavengers' });
     const facing = sanFacing(sd);
     // Keep the map usable if a decorative pass fails after adding the model.
