@@ -86,7 +86,7 @@
     #ifdef WTC
     // One WTC as the trailer shows it: bright cool bands at the crown, warm office floors below, dark gaps between.
     vec2 wtc(float y){
-      if (y > 400.) return vec2(.6, 1.);
+      if (y > 400.) return vec2(.5, 1.);
       if (y > 383.) return vec2(.03, .5);
       if (y > 362.) return vec2(.7, .85);
       if (y > 340.) return vec2(.26, .6);
@@ -114,52 +114,48 @@
       } else {
         vec2 t = normalize(vec2(-n.z, n.x));
         float r1 = h1(seed * 3.17), r2 = h1(seed * 5.71 + 1.), r3 = h1(seed * 9.13 + 3.), r4 = h1(seed * 11.9 + 4.);
-        float bay = mix(2.4, 4.4, r1), flr = mix(3.5, 4.3, r2);
-        // how much of the building is awake: most are nearly dark, towers hold more light
-        float f0 = mix(.006, .42, pow(r3, 3.)) * mix(.35, 1.5, smoothstep(45., 210., H));
-        float cool = step(.94, r4), gain = 1.25;
+        float bay = mix(2.6, 4.6, r1), flr = mix(3.6, 4.3, r2);
+        // the share of the building that is awake: most are nearly dark, towers hold more light
+        float f0 = mix(.008, .3, pow(r3, 2.6)) * mix(.35, 1.5, smoothstep(45., 210., H));
+        float cool = step(.93, r4), gain = 1.25;
         #ifdef WTC
-          bay = 3.05; flr = 4.02; vec2 band = wtc(vW.y); f0 = band.x; cool = band.y; gain = mix(2.6, .8, cool);
+          bay = 3.05; flr = 4.02; vec2 band = wtc(vW.y); f0 = band.x; cool = band.y; gain = mix(2., .42, cool);
+          // the crown floors are tall and widely mullioned: a faint grid, not a slab
+          if (vW.y > 362.) { bay = 6.1; flr = 6.7; }
+        #else
+          if (vB.z > 0.) { f0 = vB.z * .85; cool = 0.; gain = 1.75; }
         #endif
         vec2 cell = vec2(dot(vW.xz, t) / bay + seed * 40., vW.y / flr);
-        #ifndef WTC
-          // tenants: blocks of bays and floors that keep the same hours
-          float tn = h2(floor(cell / vec2(mix(5., 12., r1), mix(3., 9., r2))) + seed * 3.3);
-          float tz = tn < .56 ? .05 : tn < .88 ? 1. : 2.4;
-          if (vB.z > 0.) { f0 = vB.z; tz = mix(tz, 1., .6); cool = 0.; gain = 2.1; }
-          f0 *= tz;
-        #endif
-        f0 = min(f0, .97);
         vec2 dc = fwidth(cell), q = fract(cell), id = floor(cell);
-        float fw = max(dc.x, dc.y), soft = clamp((fw - .3) * 2.4, 0., 1.);
-        // whole floors left on, whole floors dark
-        float fl = h2(vec2(id.y, seed * 91.7));
-        float pr = fl < .14 ? min(1., f0 * 2.4 + .35) : fl > .68 ? f0 * .1 : f0;
-        pr = mix(pr, f0 * .85, clamp((dc.y - .55) * 2.5, 0., 1.));
-        // near enough to count windows they are on or off; farther off, a bay shows the light of its neighbours
-        float lit = mix(step(h2(id + seed * 57.3), pr), pr * (.7 + .6 * h2(floor(cell / 3.) + seed)), soft);
-        float glass = step(.13, q.x) * step(q.x, .87) * step(.22, q.y) * step(q.y, .8);
-        glass = mix(glass, .43, soft);
-        float wr = h2(id + seed), wb = h2(id * 1.7 + seed + 9.);
-        wr = mix(wr, r1, soft);
-        // tungsten and sodium-warm offices, some fluorescent floors, a few cold LED ones
-        vec3 warm = mix(vec3(1., .4, .08), vec3(1., .62, .24), wr);
-        vec3 cold = mix(vec3(.62, .9, .8), vec3(.75, .9, 1.05), wr);
+        // Light goes by tenant: a block of bays over a few floors is on, half on, or dark. Whole floors are
+        // left on edge to edge, others are dark right through. No per-window dice at this distance.
+        vec2 tb = floor(cell / vec2(mix(5., 14., r1), mix(2., 7., r2)));
+        float tn = h2(tb + seed * 3.3), tk = h2(tb * 1.9 + seed * 7.1);
+        float p = tn < f0 ? .92 : tn < f0 + .08 ? .3 : .01;
+        float rows = 1. - clamp((dc.y - .6) * 2.5, 0., 1.);
+        float fl = h2(vec2(id.y, seed * 91.7)), fd = h2(vec2(id.y * 1.3, seed * 17.));
+        p = mix(p, max(p, .92), step(fl, .02 + f0 * .14) * rows);
+        p *= mix(1., step(.16, fd), rows * .85);
+        float soft = clamp((max(dc.x, dc.y) - .35) * 2.2, 0., 1.);
+        float wb = h2(id * 1.7 + seed + 9.);
+        float lit = mix(step(h2(id + seed * 57.3), p), p, soft);
+        float gx = step(.12, q.x) * step(q.x, .88), gy = step(.2, q.y) * step(q.y, .8), pane = gx * gy;
+        gx = mix(gx, .76, clamp((dc.x - .3) * 2.5, 0., 1.)); gy = mix(gy, .6, clamp((dc.y - .3) * 2.5, 0., 1.));
+        // warm white offices, a tenant here and there under cold tubes
+        vec3 warm = mix(vec3(1., .47, .13), vec3(1., .64, .27), tk);
+        vec3 cold = mix(vec3(.7, .95, .85), vec3(.8, .93, 1.05), tk);
         #ifdef WTC
           vec3 wc = mix(warm, cold, cool);
         #else
-          vec3 wc = mix(warm, cold, mix(step(1. - cool * .8 - .03, wb), cool * .8, soft));
+          vec3 wc = mix(warm, cold, max(cool * .8, step(.93, tk) * step(vB.z, 0.)));
         #endif
-        float bri = mix(mix(.35, 1.75, wb * wb), .95, soft);
+        float bri = mix(mix(.5, 1.25, wb), 1., soft);
         float facing = mix(.5, 1., abs(dot(n, normalize(cameraPosition - vW))));
-        #ifdef WTC
-          // the crown floors read as a grid of bays, not a slab
-          float u9 = dot(vW.xz, t);
-          lit *= mix(1., (.35 + .65 * step(.28, fract(u9 / 6.1))) * (.4 + .6 * step(.3, fract(vW.y / 8.04))), cool * soft);
-        #endif
-        col = wc * lit * glass * bri * facing * gain;
+        col = wc * lit * gx * gy * bri * facing * gain;
+        // close to, dark panes still catch a little sky
+        col += vec3(.02, .028, .037) * pane * (1. - clamp(max(dc.x, dc.y) * 7., 0., 1.)) * (1. - lit) * (.35 + .65 * wb);
         // dark masonry and glass, lifted at the foot by the street
-        col += vec3(.0038, .0042, .0048) * (.6 + .8 * r1) + vec3(1., .36, .08) * .09 * exp(-vW.y / 16.) * (.4 + r2);
+        col += vec3(.005, .007, .01) * (.6 + .8 * r1) + vec3(1., .36, .08) * .11 * exp(-vW.y / 24.) * (.4 + r2);
         col += crown * crowned * (span > .2 ? .4 : .85) * (.55 + .45 * step(.35, fract(dot(vW.xz, t) / 5.)));
       }
       gl_FragColor = vec4(col + streetGlow(vW), 1.);${OUT}
@@ -203,7 +199,11 @@
       vec4 mv = viewMatrix * vec4(p, 1.);
       gl_Position = projectionMatrix * mv;
       float d = max(-mv.z, 1.), px = aSize.x * uScale / d, s = max(px, uMin);
-      gl_PointSize = min(s, uMin * 9.);
+      #ifdef GLOW
+        gl_PointSize = min(s, 420.);
+      #else
+        gl_PointSize = min(s, uMin * 9.);
+      #endif
       float twinkle = 1.;
       #ifndef CARS
         twinkle = 1. - .28 * smoothstep(3000., 9000., d) * (.5 + .5 * sin(uT * (2. + 5. * fract(aSize.y * 7.3)) + aSize.y * 40.));
@@ -214,7 +214,11 @@
     varying vec3 vCol;
     void main(){
       float r = length(gl_PointCoord - .5) * 2.;
-      float a = exp(-r * r * 4.5) * smoothstep(1., .7, r);
+      #ifdef GLOW
+        float a = exp(-r * r * 3.2) * (1. - r) * (1. - r);
+      #else
+        float a = exp(-r * r * 4.5) * smoothstep(1., .7, r);
+      #endif
       gl_FragColor = vec4(vCol * a, 1.);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -473,11 +477,11 @@
           for (let k = 0; k < n; k++) {
             const u = (k + hash(ax + k, az)) / Math.max(n, 1), side = (hash(k, ax) < .5 ? -1 : 1) * l.w * .42, r = hash(ax * .7 + k, bz * .3);
             if (small && r > .6) continue;
-            light(ax + (bx - ax) * u - (bz - az) / len * side, 9, az + (bz - az) * u + (bx - ax) / len * side, r < .6 ? SODIUM : r < .86 ? AMBER : r < .97 ? WHITE : COOL, l.main ? 5.2 : 4.2, .55 + .5 * hash(k, az));
+            light(ax + (bx - ax) * u - (bz - az) / len * side, 9, az + (bz - az) * u + (bx - ax) / len * side, r < .6 ? SODIUM : r < .86 ? AMBER : r < .97 ? WHITE : COOL, l.main ? 5.6 : 4.4, .9 + .8 * hash(k, az));
           }
         }
         if (l.main && mid < 6500 && len > 40) {
-          const n = Math.round(len / 55 * (.4 + 1.2 * hash(az, ax)));
+          const n = Math.round(len / 34 * (.4 + 1.2 * hash(az, ax)));
           for (let k = 0; k < n; k++) { const dir = hash(k + ax, k + bz) < .5 ? 1 : -1, sp = (9 + 6 * hash(k, len)) / len; cars.push(dir > 0 ? ax : bx, 1.2, dir > 0 ? az : bz, (bx - ax) * dir, (bz - az) * dir, sp, .5 + .5 * hash(k * 3.1, ax), hash(k * 7.7 + ax, bz)); }
         }
       }
@@ -544,6 +548,23 @@
       for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * (ferry ? 9 : 14); boatPts.push({ x: x + Math.cos(a) * u, z: z + Math.sin(a) * u, i: pts.length / 8 }); light(x + Math.cos(a) * u, ferry ? 9 : 6 + k * 3, z + Math.sin(a) * u, ferry ? [1, .78, .45] : k === 0 ? [.2, 1, .3] : WHITE, ferry ? 5 : 4, ferry ? 1.6 : 1.2); }
     }
 
+    // bloom, without a second pass: wide, faint halos beside the brightest lit blocks and along the main streets
+    const halo = [], glowAt = (x, y, z, c, size, k) => halo.push(x, y, z, c[0] * k, c[1] * k, c[2] * k, size, .5);
+    const beside = (x, z, r, ys, c, size, k) => { for (const y of ys) for (let a = 0; a < 4; a++) glowAt(x + Math.cos(a * 1.571 + .5) * r, y, z + Math.sin(a * 1.571 + .5) * r, c, size, k); };
+    beside(W[0], W[1], 46, [95, 150, 205, 311], [1, .66, .3], 170, .035);
+    beside(W[0], W[1], 40, [372, 408], [.8, .95, 1], 120, .018);
+    beside(144, 162, 44, [70, 150, 230, 300], [1, .66, .3], 160, .03);
+    beside(76, 275, 42, [90, 180, 270], [1, .66, .3], 150, .022);
+    beside(-54, -248, 52, [60, 125, 190], [1, .64, .28], 160, .032);
+    beside(128, -36, 42, [90, 170], [1, .66, .3], 140, .02);
+    for (const l of lines) {
+      if (!l.main) continue;
+      for (let i = 0; i + 3 < l.pts.length; i += 2) {
+        const ax = l.pts[i], az = l.pts[i + 1], bx = l.pts[i + 2], bz = l.pts[i + 3], len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 90 + hash(az, bx));
+        if (Math.hypot((ax + bx) / 2 - 150, (az + bz) / 2 + 300) > 1900) continue;
+        for (let k = 0; k < n; k++) { const u = (k + .5) / n; glowAt(ax + (bx - ax) * u, 14, az + (bz - az) * u, [1, .42, .1], 110, .05); }
+      }
+    }
     const pointU = { uScale: { value: 1000 }, uMin: { value: 1.5 }, uT: { value: 0 }, lightD: { value: 30000 } };
     const pointMat = defines => new T.ShaderMaterial({ uniforms: pointU, defines, vertexShader: POINT_V, fragmentShader: POINT_F, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
     {
@@ -553,8 +574,14 @@
       const m = new T.Points(g, pointMat({})); m.frustumCulled = false; m.name = 'Lights'; S.add(m);
     }
     {
+      const n = halo.length / 8, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { const o = i * 8; pos.set(halo.slice(o, o + 3), i * 3); col.set(halo.slice(o + 3, o + 6), i * 3); size[i * 2] = halo[o + 6]; size[i * 2 + 1] = halo[o + 7]; }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aSize', new T.BufferAttribute(size, 2));
+      const m = new T.Points(g, pointMat({ GLOW: 1 })); m.frustumCulled = false; m.name = 'Glow'; S.add(m);
+    }
+    {
       const n = cars.length / 8, pos = new Float32Array(n * 3), run = new Float32Array(n * 4), size = new Float32Array(n * 2), col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const o = i * 8; pos.set(cars.slice(o, o + 3), i * 3); run.set([cars[o + 3], cars[o + 4], cars[o + 5], cars[o + 6] * 1.3], i * 4); size[i * 2] = 3.4; size[i * 2 + 1] = cars[o + 7]; }
+      for (let i = 0; i < n; i++) { const o = i * 8; pos.set(cars.slice(o, o + 3), i * 3); run.set([cars[o + 3], cars[o + 4], cars[o + 5], cars[o + 6] * 2.4], i * 4); size[i * 2] = 4.6; size[i * 2 + 1] = cars[o + 7]; }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aCol', new T.BufferAttribute(col, 3)); g.setAttribute('aSize', new T.BufferAttribute(size, 2)); g.setAttribute('aRun', new T.BufferAttribute(run, 4));
       const m = new T.Points(g, pointMat({ CARS: 1 })); m.frustumCulled = false; m.name = 'Traffic'; S.add(m);
     }
