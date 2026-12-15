@@ -49,19 +49,36 @@
     for (let i = 0; i < 14000; i++) { g.fillStyle = i % 2 ? 'rgba(15,10,8,.12)' : 'rgba(255,250,240,.06)'; g.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
     for (let i = 0; i < 10; i++) { const x = R() * 512, y = R() * 512, r = 30 + R() * 70, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(25,18,12,.16)'); q.addColorStop(1, 'rgba(25,18,12,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 512); }
   })));
-  const brickMap3 = () => once('brick3', () => tex(cv(512, 512, g => {
-    const R = rng(23);
-    g.fillStyle = '#8c8680'; g.fillRect(0, 0, 512, 512);
-    const rows = 36, cols = 12, h = 512 / rows, w = 512 / cols;
-    for (let i = 0; i < rows; i++) for (let j = -1; j <= cols; j++) { g.fillStyle = `hsl(30,5%,${84 + R() * 6}%)`; g.fillRect((j + (i % 2) * .5) * w + 1, i * h + 1, w - 2, h - 2); }
-    // flaking: patches where the paint is gone and the darker brick shows
-    for (let i = 0; i < 40; i++) {
-      const x = R() * 512, y = R() * 512, r = 6 + R() * 26;
-      g.fillStyle = `hsl(${10 + R() * 12},28%,${40 + R() * 12}%)`; g.beginPath();
-      for (let a = 0; a < 6.28; a += .5) { const rr = r * (.55 + R() * .6); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * .7); }
-      g.fill();
+  const brickMap3 = () => once('brick3', () => tex(cv(1024, 1024, g => {
+    const R = rng(23), N = 1024, rows = 72, cols = 24, h = N / rows, w = N / cols;
+    // coursed red brick underneath
+    g.fillStyle = '#6a625c'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < rows; i++) for (let j = -1; j <= cols; j++) { g.fillStyle = `hsl(${10 + R() * 14},${30 + R() * 16}%,${30 + R() * 12}%)`; g.fillRect((j + (i % 2) * .5) * w + 1.3, i * h + 1.3, w - 2.6, h - 2.6); }
+    // the old paint, on its own layer: cream, with the coursing still showing through as faint joints
+    const P = document.createElement('canvas'); P.width = P.height = N; const q = P.getContext('2d');
+    q.fillStyle = '#ddd5c6'; q.fillRect(0, 0, N, N);
+    q.fillStyle = 'rgba(90,80,70,.22)'; for (let i = 0; i <= rows; i++) q.fillRect(0, i * h - .8, N, 1.6);
+    for (let i = 0; i < rows; i++) for (let j = 0; j <= cols; j++) q.fillRect((j + (i % 2) * .5) * w - .7, i * h, 1.4, h);
+    for (let i = 0; i < 30000; i++) { q.fillStyle = i % 2 ? 'rgba(60,50,40,.07)' : 'rgba(255,255,250,.08)'; q.fillRect(R() * N, R() * N, 1 + R() * 3, 1 + R() * 3); }
+    // flaking: a few large irregular patches, each a cluster of soft blobs plus whole bricks lifted at the ragged edge
+    q.globalCompositeOperation = 'destination-out';
+    const wrap = (fn, x, y) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) fn(x + dx, y + dy); };
+    for (let k = 0; k < 4; k++) {
+      const cx = R() * N, cy = R() * N, rx = 50 + R() * 110, ry = 30 + R() * 70;
+      for (let i = 0; i < 70; i++) {
+        const a = R() * 6.283, d = Math.sqrt(R()), x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d, r = 8 + R() * 22 * (1.2 - d);
+        wrap((X, Y) => { const gr = q.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(.6, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(X - r, Y - r, 2 * r, 2 * r); }, x, y);
+      }
+      for (let i = 0; i < 34; i++) {
+        const a = R() * 6.283, d = .8 + R() * .5, row = Math.floor((cy + Math.sin(a) * ry * d) / h), col = Math.floor((cx + Math.cos(a) * rx * d) / w - (row % 2) * .5);
+        q.fillStyle = `rgba(0,0,0,${.5 + R() * .5})`;
+        wrap((X, Y) => q.fillRect(X, Y, w - 1, h - 1), (col + (row % 2) * .5) * w + .5, row * h + .5);
+      }
     }
-    for (let i = 0; i < 12000; i++) { g.fillStyle = i % 2 ? 'rgba(20,14,10,.1)' : 'rgba(255,255,255,.06)'; g.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
+    q.globalCompositeOperation = 'source-over';
+    g.drawImage(P, 0, 0);
+    // grime and soot running down
+    for (let i = 0; i < 40; i++) { const x = R() * N, y = R() * N, wd = 8 + R() * 26, ln = 160 + R() * 420, gr = g.createLinearGradient(0, y, 0, y + ln); gr.addColorStop(0, 'rgba(30,24,18,.22)'); gr.addColorStop(1, 'rgba(30,24,18,0)'); g.fillStyle = gr; g.fillRect(x, y, wd, ln); if (y + ln > N) g.fillRect(x, y - N, wd, ln); }
   })));
   // Lit rooms seen through a window: a few kinds of interior, so a facade never reads as evenly lit panels.
   const winMap = i => once('win' + i, () => tex(cv(64, 96, g => {
@@ -174,7 +191,7 @@
       see: std(white, .05, .1, { transparent: true, opacity: .2, depthWrite: false, envMapIntensity: 1.5 }),
       brick: gridUV(std(white, .9, 0, { map: brickMap(), bumpMap: brickMap(), bumpScale: .045 }), 2.4),
       brick2: gridUV(std(white, .88, 0, { map: brickMap2(), bumpMap: brickMap2(), bumpScale: .05 }), 2.7),
-      brick3: gridUV(std(white, .7, 0, { map: brickMap3(), bumpMap: brickMap3(), bumpScale: .03 }), 2.4),
+      brick3: gridUV(std(white, .7, 0, { map: brickMap3(), bumpMap: brickMap3(), bumpScale: .03 }), 4.8),
       stone: gridUV(std(white, .82, 0, { map: stoneMap(), bumpMap: stoneMap(), bumpScale: .02 }), 1.6),
       tin: gridUV(std(white, .45, .4, { map: tinMap(), bumpMap: tinMap(), bumpScale: .03 }), .6),
       tile: gridUV(std(white, .35, 0, { map: floorMap() }), 1.3),
@@ -762,7 +779,7 @@
       A.cyl('#c9c2b0', 0, 4.8, 0, .09, 7.4, M.metal); A.box('#3a3a3a', 0, 8.3, 0, .3, .1, 2.2, M.metal);
       for (const s of [-.8, -.27, .27, .8]) { A.box('#2b2b2b', 0, 8.55, s, .22, .38, .45, M.metal, 0, 0, .5); A.box('#ffffff', -.12, 8.5, s, .02, .3, .38, M.lit, 0, 0, .5); }
     });
-    { const sp = new T.SpotLight('#eef3ff', 4.5, 60, .17, .75, 1); sp.position.copy(w(10.9, 8.6, 9)); sp.target.position.copy(w(-15.4, 6.6, 11.6)); sp.castShadow = true; sp.shadow.mapSize.setScalar(1024); sp.shadow.bias = -.0004; S.add(sp, sp.target); k.glow('#eef3ff', 7, 10.7, 8.5, 9.1, .9); }
+    { const sp = new T.SpotLight('#eef3ff', 4.2, 60, .3, 1, 1.4); sp.position.copy(w(10.9, 8.6, 9)); sp.target.position.copy(w(-15.4, 6.6, 11.6)); sp.castShadow = true; sp.shadow.mapSize.setScalar(1024); sp.shadow.bias = -.0004; S.add(sp, sp.target); k.glow('#eef3ff', 7, 10.7, 8.5, 9.1, .9); }
     A.at(2, 0, 37.2, PI, () => {   // generator trailer and screen, facing up the avenue
       A.box('#2a2c2f', 0, .9, 0, 3.4, 1.1, 1.8, M.paint); for (const t of sides) A.cyl('#111', 0, .38, t * .95, .38, .22, M.rubber, half);
       A.box('#1a1b1d', 0, 1.6, 0, .3, 1.0, .3, M.metal); A.box('#0d0e10', 0, 3.85, 0, 5.4, 3.3, .25, M.matte);

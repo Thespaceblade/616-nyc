@@ -164,7 +164,7 @@
 
   // The walk-ups beside Josie's on the hand-built part of the block.
   function neighbours(A, R) {
-    HK.walkup(A, { x0: X1, x1: 42.6, z0: -28.2, z1: Z1, floors: 5, brick: '#d6cfc2', brickStyle: 2, trim: '#e4dccb', corniceC: '#3d3a36', seed: 31, lit: .3, ac: 1,
+    HK.walkup(A, { x0: X1, x1: 42.6, z0: -28.2, z1: Z1, floors: 5, brick: '#f2ede4', brickStyle: 2, trim: '#e4dccb', corniceC: '#3d3a36', seed: 31, lit: .3, ac: 1,
       faces: [{ side: 's', bays: 6, shop: { kind: 'laundry', sign: HK.label('LAUNDROMAT', { W: 512, H: 80, bg: '#1e3f73', ink: '#fff', font: 'bold 52px Arial' }), fascia: '#1e3f73' }, escape: { at: 3, span: 2 } }] });
     HK.walkup(A, { x0: X0, x1: 30, z0: -49.5, z1: Z0, floors: 5, brick: '#9a6a52', brickStyle: 1, trim: '#d4c8b3', seed: 57, lit: .3, tank: [22, -40], ac: 2,
       faces: [{ side: 'w', bays: 8, shop: { kind: 'deli', sign: HK.label('DELI  GROCERY', { W: 768, H: 96, bg: '#c8102e', ink: '#fff', font: 'bold 60px Arial' }), fascia: '#c8102e', awning: '#b8141c' }, escape: { at: 4.5, span: 2 } }] });
