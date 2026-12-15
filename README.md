@@ -15,7 +15,7 @@ Live at **https://616nyc.jasonindata.com** (Azure Static Web Apps, deployed from
 | `landmarks.js`, `towers.js`, `characters.js` | Models: landmarks, Stark/Avengers towers, character figures |
 | `scenes.js`, `scenes/`, `rebirth43.js`, `expo2010.js` | The event dioramas |
 | `data.js` | Event list and write-ups |
-| `data/` | City model built from NYC Open Data (`city.bin`, `land.json`, per-scene `s/*.json`) |
+| `data/` | The shared city built from NYC Open Data: `t/` tiles (detail, footprints, skyline, far boxes) read by `city.js`, `land.json`, and `s/rebirth43.json` for the 1943 waterfront |
 | `tools/` | Python scripts that build `data/` from open-data downloads |
 | `assets/` | Logo and icons |
 | `site.css` | Styles |
