@@ -22,7 +22,7 @@
   const q = new URLSearchParams(location.search);
 
   // Late on a clear summer evening: the sun has just gone down behind Manhattan (WNW).
-  P.bndDusk = {
+  P.bndDusk = { tod: 'dusk', weather: 'clear',
     sky: { top: '#13214a', mid: '#d4876a', bot: '#2c2a3a', sun: [-.86, .03, -.5], sunCol: '#ff9a60', fog: '#5f5d73', near: 1100, far: 8000 },
     li: { sky: '#8f8fb4', ground: '#2a2630', hemi: .62, sunCol: '#ff9f6e', sun: 1.05, dir: [-.86, .16, -.46] }, lit: 1.6, exp: 1.02,
   };
@@ -677,7 +677,7 @@
     };
   }
 
-  SC.roosevelt = { data: 'roosevelt', fig, build(S, D) {
+  SC.roosevelt = { data: 'roosevelt', fig, beats, build(S, D) {
     S.year = 2028; S.key = 'roosevelt'; S.season = 'summer';
     // The view looks down the river to Midtown: hold the edge mist back to the skyline ring.
     D.r = 1700;
