@@ -310,9 +310,301 @@ window.L = (() => {
   }
 
   // ---------------- Statue of Liberty (with pedestal and Fort Wood)
+  // The figure is modelled in the real statue's metres, facing +z with the torch arm on -x (National Park
+  // Service figures: heel to torch 46.05 m, heel to top of head 33.86 m, head 5.26 m chin to cranium and
+  // 3.05 m wide, right arm 12.8 m long, tablet 7.19 x 4.14 x 0.61 m, seven rays, 25 windows), then scaled by
+  // LIB_K so the feet (y 53), the head and the torch balcony (floor at y 104.78, x -4.5, z 1.2) stay where
+  // the scenes built round it expect them.
+  const LIB_K = 1.22, LIB_TX = -4.5 / LIB_K, LIB_TZ = 1.2 / LIB_K, LIB_DECK = (104.78 - 53) / LIB_K;
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const gauss = (x, y, x0, y0, sx, sy) => Math.exp(-(((x - x0) / sx) ** 2) - (((y - y0) / sy) ** 2));
+  const crease = (ph, p = .6) => Math.pow(Math.abs(Math.sin(ph)), p);      // cloth fold: round crest, sharp valley
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Smooth curve through rows of [t, a, b, ...]; returns the interpolated [a, b, ...] (a shared array).
+  function track(keys) {
+    const n = keys.length, w = keys[0].length - 1, out = new Array(w);
+    return t => {
+      let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
+      const k0 = keys[Math.max(0, i - 1)], k1 = keys[i], k2 = keys[i + 1], k3 = keys[Math.min(n - 1, i + 2)], d = k2[0] - k1[0];
+      const u = Math.min(1, Math.max(0, (t - k1[0]) / d)), u2 = u * u, u3 = u2 * u;
+      for (let j = 1; j <= w; j++) {
+        const m1 = (k2[j] - k0[j]) / (k2[0] - k0[0]) * d, m2 = (k3[j] - k1[j]) / (k3[0] - k1[0]) * d;
+        out[j - 1] = (2 * u3 - 3 * u2 + 1) * k1[j] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * k2[j] + (u3 - u2) * m2;
+      }
+      return out;
+    };
+  }
+  const lin = keys => t => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); };
+  // A sculpted skin: f(u, v, p) writes the point for u (round, 0..1) and v (along, 0..1). UVs are in metres.
+  function loft(nu, nv, f, o = {}) {
+    const closed = o.closed !== false, cols = nu + 1, n = cols * (nv + 1), P = new Float32Array(n * 3), U = new Float32Array(n * 2), I = new Uint32Array(nu * nv * 6), p = [0, 0, 0];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { f(closed && i === nu ? 0 : i / nu, j / nv, p); P.set(p, (j * cols + i) * 3); }
+    let vv = 0;
+    for (let j = 0; j <= nv; j++) {
+      const m = (j * cols + (nu >> 2)) * 3; if (j) vv += Math.hypot(P[m] - P[m - cols * 3], P[m + 1] - P[m + 1 - cols * 3], P[m + 2] - P[m + 2 - cols * 3]);
+      let s = 0;
+      for (let i = 0; i <= nu; i++) { const a = (j * cols + i) * 3; if (i) s += Math.hypot(P[a] - P[a - 3], P[a + 1] - P[a - 2], P[a + 2] - P[a - 1]); U[(j * cols + i) * 2] = o.flat ? P[a] : s; U[(j * cols + i) * 2 + 1] = o.flat ? P[a + 1] : vv; }
+    }
+    let k = 0;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+      if (o.flip) { I[k++] = a; I[k++] = b; I[k++] = c; I[k++] = b; I[k++] = d; I[k++] = c; } else { I[k++] = a; I[k++] = c; I[k++] = b; I[k++] = b; I[k++] = c; I[k++] = d; }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(new T.BufferAttribute(I, 1));
+    g.computeVertexNormals();
+    const N = g.attributes.normal.array, mean = list => { let x = 0, y = 0, z = 0; for (const i of list) { x += N[i * 3]; y += N[i * 3 + 1]; z += N[i * 3 + 2]; } const l = Math.hypot(x, y, z) || 1; for (const i of list) { N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } };
+    if (closed) for (let j = 0; j <= nv; j++) mean([j * cols, j * cols + nu]);
+    for (const j of [0, nv]) { const a = j * cols * 3, b = (j * cols + (nu >> 1)) * 3; if (Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) < 1e-5) mean(Array.from({ length: cols }, (_, i) => j * cols + i)); }
+    return g;
+  }
+  // A limb or hanging cloth: a skin swept along a curve. Round the curve, angle 0 points along ref.
+  function sweep(pts, nu, nv, rad, o = {}) {
+    const c = new T.CatmullRomCurve3(pts.map(q => V3(...q)), false, 'catmullrom', .5), ref = V3(...(o.ref || [0, 0, 1]));
+    const C = V3(), Tn = V3(), N = V3(), B = V3();
+    return loft(nu, nv, (u, v, p) => {
+      c.getPoint(v, C); c.getTangent(v, Tn); N.copy(ref).addScaledVector(Tn, -ref.dot(Tn)).normalize(); B.crossVectors(N, Tn);
+      const a = u * tau, r = rad(v, a), sh = o.shift ? o.shift(v, a) : 0, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+      p[0] = C.x + N.x * ca + B.x * sa + Tn.x * sh; p[1] = C.y + N.y * ca + B.y * sa + Tn.y * sh; p[2] = C.z + N.z * ca + B.z * sa + Tn.z * sh;
+    }, o);
+  }
+  // Turned work: a profile of [radius, height] spun round a vertical axis, with an optional flute function.
+  function turned(prof, seg, x, z, mod) {
+    const n = prof.length - 1;
+    return loft(seg, n, (u, v, p) => { const [r, y] = prof[Math.round(v * n)], a = u * tau, k = mod ? mod(a, y) : 1; p[0] = x + Math.cos(a) * r * k; p[1] = y; p[2] = z + Math.sin(a) * r * k; });
+  }
+  const place = (p, r = [0, 0, 0], s = 1) => new T.Matrix4().compose(V3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), typeof s === 'number' ? V3(s, s, s) : V3(...s));
+  // Gathers geometry by finish and bakes one mesh for each.
+  class Clay {
+    constructor() { this.m = new Map(); }
+    add(mat, geo, mx) { if (mx) geo.applyMatrix4(mx); if (!this.m.has(mat)) this.m.set(mat, []); this.m.get(mat).push(geo); return geo; }
+    into(g) {
+      for (const [mat, list] of this.m) {
+        let nv = 0, ni = 0; for (const q of list) { nv += q.attributes.position.count; ni += q.index ? q.index.count : q.attributes.position.count; }
+        const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, k = 0;
+        for (const q of list) {
+          const c = q.attributes.position.count;
+          P.set(q.attributes.position.array, v * 3); N.set(q.attributes.normal.array, v * 3); if (q.attributes.uv) U.set(q.attributes.uv.array, v * 2);
+          if (q.index) { const a = q.index.array; for (let i = 0; i < a.length; i++) I[k++] = a[i] + v; } else for (let i = 0; i < c; i++) I[k++] = v + i;
+          v += c;
+        }
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); geo.setAttribute('uv', new T.BufferAttribute(U, 2)); geo.setIndex(new T.BufferAttribute(I, 1));
+        const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+      }
+      return g;
+    }
+  }
+
+  // Sheet copper: hammered plates with riveted seams, as a tint and a bump shared by both finishes.
+  let libSkin;
+  function libertyMats(copper) {
+    libSkin = libSkin || (() => {
+      const draw = bump => cv(512, 512, c => {
+        const R = rng(1886);
+        c.fillStyle = bump ? '#808080' : '#d8d8d8'; c.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 64) for (let x = -(y / 64 % 2) * 32; x < 512; x += 64) {
+          const l = R(), v = bump ? 127 + l * 5 | 0 : 226 + l * 26 | 0; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x + 1, y + 1, 63, 63);
+          for (let i = 0; i < 26; i++) { c.fillStyle = bump ? 'rgba(255,255,255,.1)' : `rgba(${R() < .5 ? '255,255,255' : '90,90,90'},.05)`; c.beginPath(); c.arc(x + R() * 64, y + R() * 64, 3 + R() * 7, 0, tau); c.fill(); }
+          c.fillStyle = bump ? '#6c6c6c' : '#cfcfcf'; c.fillRect(x, y, 64, 1); c.fillRect(x, y, 1, 64);
+          if (bump) { c.fillStyle = '#b0b0b0'; for (let i = 6; i < 64; i += 13) { c.fillRect(x + i, y + 3, 2, 2); c.fillRect(x + 3, y + i, 2, 2); } }
+        }
+      });
+      const map = tex(draw(false)), bump = tex(draw(true), false);
+      for (const t of [map, bump]) t.repeat.set(1 / 11.2, 1 / 8);      // plates about 1.4 x 1 m
+      return { map, bump };
+    })();
+    const skin = { map: libSkin.map, bumpMap: libSkin.bump, bumpScale: .018 };
+    return copper
+      ? { skin: std('#8c5230', .62, .4, { ...skin, envMapIntensity: .55 }), dark: std('#2b1a12', .8, .2), gold: std('#f0b93c', .3, .85, { emissive: '#ff9a1e', emissiveIntensity: .55 }) }
+      : { skin: std('#68a892', .72, .12, { ...skin, envMapIntensity: .5 }), dark: std('#1d3a33', .85, .1), gold: std('#f0b93c', .3, .85, { emissive: '#ff9a1e', emissiveIntensity: .55 }) };
+  }
+
+  // The figure itself. q scales the tessellation: 1 for the close views, about .3 for the far level.
+  function libertyFigure(M, q = 1) {
+    const clay = new Clay(), full = q > .6, seg = n => Math.max(8, Math.round(n * q / 2) * 2), cu = M.skin;
+    const TX = LIB_TX, TZ = LIB_TZ, DECK = LIB_DECK;
+
+    // ---- robes: the stola in deep vertical pleats, the palla wrapped over it from the left shoulder to the right hip
+    const prof = track([   // y: left half-width, right half-width, front depth, back depth, centre x
+      [.3, 6.2, 6.2, 5.5, 5.7, 0], [1.2, 5.9, 5.9, 5.2, 5.3, 0], [5, 5.4, 5.4, 4.7, 4.6, .05], [11, 5.0, 4.9, 4.3, 4.1, .15], [16.5, 5.0, 4.85, 4.0, 3.9, .2],
+      [21, 4.75, 4.55, 3.6, 3.5, .1], [24.2, 4.7, 4.7, 3.5, 3.3, 0], [25.6, 4.5, 4.7, 3.1, 3.1, 0], [26.4, 4.0, 4.3, 2.7, 2.8, 0], [27, 3.1, 3.5, 2.2, 2.4, 0], [27.4, 2.1, 2.4, 1.6, 1.8, 0], [27.7, .9, .9, .8, .9, 0]]);
+    clay.add(cu, loft(seg(184), seg(156), (u, v, p) => {
+      const y = .3 + 27.4 * v, [aL, aR, bf, bb, cx] = prof(y), a = u * tau, c = Math.cos(a), s = Math.sin(a);
+      if (v >= 1) { p[0] = cx; p[1] = 27.76; p[2] = -.1; return; }
+      const n = 2.5 - .3 * sstep(17, 23, y) - .2 * sstep(24.5, 26.5, y);
+      let r = Math.pow(Math.pow(Math.abs(c) / (c >= 0 ? aL : aR), n) + Math.pow(Math.abs(s) / (s >= 0 ? bf : bb), n), -1 / n);
+      const sa = Math.acos(Math.max(-1, Math.min(1, c)));      // 0 at her left side, pi at the torch side
+      const yE = 13.4 - 1.5 * sa + (s >= 0 ? .5 : 1.6) * Math.sin(sa), yU = 27.9 - 2.7 * Math.max(0, sa - 1.15);
+      const pal = sstep(yE - .12, yE + .12, y) * (1 - sstep(yU - .12, yU + .12, y));
+      const th = a + .1 * Math.sin(2 * a + .7) + .05 * Math.sin(5 * a + 1.3), hem = sstep(14, 0, y);
+      const dS = (.3 + .4 * hem) * (crease(7.5 * th + .25 * Math.sin(.5 * y + 3 * a), .55) - .62) + .07 * (crease(15.5 * th + 1 + .3 * Math.sin(.8 * y), .7) - .6);
+      const qd = y + 1.9 * sa + (s >= 0 ? .8 : -.6) * Math.sin(sa);
+      const dP = (.26 * (crease(pi * qd / 1.9 + .5 * Math.sin(2.3 * sa + .35 * y), .6) - .62) + .08 * (crease(pi * qd / .7 + 1.1 + .4 * Math.sin(3 * sa - .5 * y), .75) - .6)) * sstep(27.6, 26, y) + .22;
+      let d = dS * (1 - pal) + dP * pal + .1 * Math.exp(-(((y - yE) / .22) ** 2));
+      d *= sstep(27.75, 26.9, y);
+      r += d;
+      r += .9 * gauss(wrap(a - pi / 2 - .45), y, 0, 11.8, .42, 2.6) + .3 * gauss(wrap(a - pi / 2 - .45), y, 0, 16, .5, 3);      // right knee, forward
+      r += .28 * gauss(wrap(a - pi / 2 + .42), y, 0, 9, .36, 6);                                                              // the standing leg
+      r += .38 * (gauss(wrap(a - pi / 2 - .42), y, 0, 23.5, .3, 1) + gauss(wrap(a - pi / 2 + .42), y, 0, 23.5, .3, 1));
+      r += .75 * Math.exp(-((wrap(a - .12) / .5) ** 2)) * sstep(18.5, 21, y) * sstep(27.2, 25.5, y);                           // left upper arm under the palla
+      r += 1.1 * gauss(wrap(a + pi / 2 + .5), y, 0, 0, .5, 2.6);                                                               // train drawn back to the raised heel
+      const fall = Math.exp(-((wrap(a - .5) / .62) ** 2)) * sstep(10.3 + .7 * crease(5 * a + .4, 1), 10.9 + .7 * crease(5 * a + .4, 1), y) * sstep(21.5, 19, y);   // the palla falling from the tablet arm
+      r += fall * (1.25 + .34 * (crease(8 * a + .3 * Math.sin(.6 * y), .55) - .6) - .5 * d);
+      r *= 1 + .05 * sstep(1.4, .3, y);
+      p[0] = cx + r * c; p[1] = y; p[2] = -.1 * sstep(20, 26, y) + r * s;
+    }));
+
+    // ---- head: brow, straight nose, firm lips and heavy chin; hair drawn back in waves to a knot
+    const HZ = .25, hy = lin([[0, 27.95], [.07, 28.5], [.72, 31.75], [.9, 33.25], [1, 33.86]]);
+    const hw = track([   // y: half-width, front depth, back depth
+      [27.9, 1.02, 1.0, 1.05], [28.45, .98, 1.02, 1.05], [28.6, .85, 1.25, 1.08], [28.75, .93, 1.62, 1.1], [28.95, 1.1, 1.7, 1.15], [29.5, 1.4, 1.72, 1.42], [30.3, 1.62, 1.7, 1.8],
+      [31.3, 1.68, 1.76, 1.95], [32.3, 1.6, 1.7, 1.85], [33.1, 1.3, 1.3, 1.42], [33.6, .8, .78, .85], [33.86, 0, 0, 0]]);
+    clay.add(cu, loft(seg(108), seg(116), (u, v, p) => {
+      let y = hy(v); const [w, df, db] = hw(y), wq = 2 * u - 1, ph = pi * wq * (.45 + .55 * wq * wq), c = Math.cos(ph), s = Math.sin(ph), e = .96;
+      let x = w * Math.sign(s) * Math.pow(Math.abs(s), e), z = (c >= 0 ? df : db) * Math.sign(c) * Math.pow(Math.abs(c), e);
+      const g = sstep(.05, .55, c), ax = Math.abs(x);
+      if (g > 0) {
+        const t = Math.min(1, Math.max(0, (31.3 - y) / 1.4)), ex = (ax - .72) / .4, ey = (y - 30.93 - .05 * ex) / .16, el = ex * ex + ey * ey; let f = 0;
+        f += (.1 + .5 * Math.pow(t, 1.2)) * Math.exp(-Math.pow(ax / (.125 + .12 * t), 2.3)) * sstep(29.82, 29.97, y) * sstep(31.6, 31.25, y);       // nose, straight from the brow
+        f += .15 * gauss(ax, y, .25, 29.98, .13, .12);
+        f += .2 * Math.exp(-(((y - 31.3 + .14 * (ax / 1.2) ** 2) / .16) ** 2)) * sstep(.06, .28, ax) * sstep(1.6, 1.15, ax);                        // brow
+        f -= .24 * gauss(ax, y, .72, 30.98, .46, .2);                                                                                               // sockets
+        f += .13 * Math.max(0, 1 - el) + .06 * Math.exp(-(((el - 1) / .42) ** 2));                                                                  // eyes within their lids
+        f += .1 * gauss(ax, y, .98, 30.2, .5, .5);
+        f += .19 * gauss(x, y, 0, 29.57, .4, .1) - .04 * gauss(x, y, 0, 29.74, .07, .09);
+        f += .18 * gauss(x, y, 0, 29.3, .33, .1);
+        f -= .12 * Math.exp(-(((y - 29.44 + .05 * (x / .45) ** 2) / .045) ** 2)) * sstep(.6, .4, ax);
+        f -= .07 * gauss(x, y, 0, 29.13, .3, .08);
+        f += .2 * gauss(x, y, 0, 28.9, .4, .22);
+        z += g * f;
+      }
+      const af = Math.abs(ph), yh = af < 1.15 ? 32.3 - .75 * (af / 1.15) ** 2 : af < 1.8 ? 31.55 - 2.3 * sstep(1.15, 1.8, af) : 29.25 - .75 * sstep(1.8, 2.6, af);
+      const hm = sstep(yh - .07, yh + .07, y);
+      if (hm > 0) {
+        const dy = y - 31.2, lam = Math.atan2(x, dy * .944 - z * .33), pol = Math.acos((dy * -.33 + z * -.944) / (Math.hypot(x, dy, z) || 1));
+        const k = 1 + hm * (.085 + .1 * sstep(.9, 1.5, af) * sstep(2.6, 1.9, af) + .05 * (crease(8 * lam + .6 * Math.sin(5 * pol), .6) - .55)) - (c > 0 ? .025 * hm * Math.exp(-((x / .08) ** 2)) : 0);
+        x *= k; z *= k; y = 31.2 + dy * k;
+      }
+      p[0] = x; p[1] = y; p[2] = z + HZ;
+    }, { flip: true, flat: true }));
+    clay.add(cu, sweep([[0, 26.2, -.2], [0, 27.6, -.05], [0, 28.9, .25]], seg(32), 6, v => 1.5 - .5 * v + .14 * v * v));
+    {
+      const bun = new T.SphereGeometry(1, seg(28), seg(18)), bp = bun.attributes.position;
+      for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), k = 1 + .07 * (crease(4 * Math.atan2(y, x) + 3 * z, .6) - .5); bp.setXYZ(i, x * k, y * k, z * k); }
+      bun.computeVertexNormals(); clay.add(cu, bun, place([0, 30.3, -1.72 + HZ], [.3, 0, 0], [1, .86, .78]));
+      for (const s of sides) clay.add(cu, sweep([[s * .4, 29.7, -1.45], [s * .55, 28.9, -1.55], [s * .5, 28.1, -1.75], [s * .62, 27.5, -2.05]], seg(12), seg(14), (v, a) => (.3 - .12 * v) * (1 + .18 * Math.sin(2 * a + 9 * v))));
+    }
+
+    // ---- crown: the diadem with its 25 windows and the seven rays
+    {
+      const CM = place([0, 32, .6], [.31, 0, 0]), sp = 1.62;
+      const arcShape = new T.Shape(); arcShape.absarc(0, 0, 2.4, pi / 2 - sp, pi / 2 + sp, false); arcShape.absarc(0, 0, 1.45, pi / 2 + sp, pi / 2 - sp, true);
+      const plate = new T.ExtrudeGeometry(arcShape, { depth: .26, bevelEnabled: false, curveSegments: seg(56) }); plate.translate(0, 0, -.13);
+      clay.add(cu, plate, CM);
+      for (const [r, t] of [[2.4, .09], [1.72, .07]]) clay.add(cu, new T.TorusGeometry(r, t, 6, seg(56), 2 * sp), place([0, 0, .1], [0, 0, pi / 2 - sp]).premultiply(CM));
+      for (let i = 0; i < 25; i++) {
+        const a = (i - 12) / 12 * 1.42;
+        clay.add(M.dark, new T.BoxGeometry(.15, .44, .3), place([Math.sin(a) * 2.06, Math.cos(a) * 2.06, 0], [0, 0, -a]).premultiply(CM));
+        if (full) clay.add(cu, new T.BoxGeometry(.05, .5, .36), place([Math.sin(a + .059) * 2.06, Math.cos(a + .059) * 2.06, 0], [0, 0, -a - .059]).premultiply(CM));
+      }
+      [2.74, 2.66, 2.5, 2.3].forEach((len, i) => {
+        for (const s of i ? sides : [1]) {
+          const a = s * i * .4, ray = new T.CylinderGeometry(.03, .34, len, 4, 1); ray.rotateY(pi / 4);
+          clay.add(cu, ray, place([Math.sin(a) * (2.36 + len / 2), Math.cos(a) * (2.36 + len / 2), .02], [0, 0, -a], [1, 1, .42]).premultiply(CM));
+        }
+      });
+    }
+
+    // ---- torch arm: bare forearm, the sleeve of the stola fallen back to the shoulder
+    const armPath = [[-3.6, 25.2, -.35], [-4.2, 26.9, -.4], [-4.55, 29.6, -.4], [-4.65, 32.3, -.35], [-4.5, 34.8, -.1], [-4.3, 36.6, .2], [-4.2, 37.5, .35]];
+    const armR = track([[0, 1.5], [.13, 1.58], [.3, 1.42], [.5, 1.1], [.6, 1.18], [.72, 1.1], [.88, .86], [.95, .76], [1, .8]]);
+    clay.add(cu, sweep(armPath, seg(40), seg(44), (v, a) => armR(v)[0] * (1 + .05 * Math.cos(a - 1.2) * sstep(.5, .7, v) * sstep(.95, .75, v))));
+    clay.add(cu, sweep([[-3.2, 24.6, -.3], [-4.0, 26.6, -.42], [-4.45, 28.4, -.42], [-4.58, 29.7, -.4], [-4.6, 30.2, -.38]], seg(72), seg(36), (v, a) => {
+      const lip = sstep(.93, 1, v), out = .5 + .5 * Math.cos(a - 1.9), R = 2.25 - .62 * sstep(0, .8, v) + (.42 - .2 * v) * out;      // hangs away from the arm on the outside
+      const folds = (.16 + .2 * v) * (crease(3.5 * a + 1.2 * v + .5 * Math.sin(2 * a + 4 * v), .6) - .6) + .06 * (crease(pi * (v * 2.2 + .2 * Math.sin(a + 1)), .7) - .6);
+      return (R + folds) * (1 - lip) + 1.38 * lip;
+    }, { shift: (v, a) => -1.7 * v * (.5 + .5 * Math.cos(a - 1.9)) + .28 * v * Math.sin(5 * a + 1) - .5 * sstep(.93, 1, v) }));
+
+    // ---- torch (the 1986 one): turned handle, gallery with its railing, gilded flame
+    clay.add(cu, turned([[0, 36.95], [.3, 37], [.46, 37.2], [.36, 37.4], [.5, 37.52], [.52, 39.9], [.62, 40.08], [.74, 40.24], [.6, 40.44], [.68, 40.7], [.86, 40.95], [1.1, 41.25], [1.36, 41.55], [1.5, 41.85], [1.84, 41.98], [1.92, 42.14], [1.86, 42.3], [1.86, DECK], [0, DECK]], seg(48), TX, TZ,
+      (a, y) => y > 40.6 && y < 41.9 ? 1 + .05 * Math.cos(12 * a) : 1));
+    clay.add(cu, turned([[1.02, DECK], [1.06, DECK + .16], [.92, DECK + .3], [.84, DECK + .5], [.94, DECK + .64], [.9, DECK + .72], [0, DECK + .72]], seg(32), TX, TZ));
+    for (const [h, t] of [[.95, .07], [.12, .05]]) clay.add(cu, new T.TorusGeometry(1.78, t, 6, seg(48)), place([TX, DECK + h, TZ], [pi / 2, 0, 0]));
+    for (let i = 0; i < 24; i++) {
+      const a = i * tau / 24, b = a + tau / 48, at = (ang, y) => [TX + Math.cos(ang) * 1.78, DECK + y, TZ + Math.sin(ang) * 1.78];
+      clay.add(cu, new T.BoxGeometry(.08, .95, .08), place(at(a, .475), [0, -a, 0]));
+      if (full) for (const s of sides) clay.add(cu, new T.BoxGeometry(.035, .95, .035), place(at(b, .52), [0, -b, 0]).multiply(new T.Matrix4().makeRotationX(s * .5)));
+    }
+    const flameR = track([[0, .8], [.1, 1.02], [.28, 1.12], [.5, .95], [.7, .64], [.87, .32], [1, 0]]);
+    clay.add(M.gold, loft(seg(44), seg(40), (u, v, p) => {
+      const a = u * tau, r = flameR(v)[0] * (1 + (.08 + .3 * v) * (crease(2.5 * a + 3.4 * v + .6 * Math.sin(a), .7) - .6));
+      p[0] = TX + .32 * v * v + Math.cos(a) * r; p[1] = DECK + .66 + (46.05 - DECK - .66) * v; p[2] = TZ - .18 * v * v + Math.sin(a) * r;
+    }));
+    {   // the hand closed round the handle
+      const pa = 2.24, R = .8;      // the palm lies behind and outside the handle
+      clay.add(cu, new T.SphereGeometry(1, seg(20), seg(14)), place([TX + Math.cos(pa) * .62, 38.55, TZ - Math.sin(pa) * .62], [0, pa, 0], [.78, 1.35, 1.0]));
+      for (let i = 0; i < 4; i++) {
+        const arc = 3.9 + (i === 3 ? -.3 : 0), fin = new T.TorusGeometry(R, .29 - (i === 3 ? .03 : 0), seg(10), seg(22), arc);
+        clay.add(cu, fin, new T.Matrix4().makeTranslation(TX, 37.8 + i * .52, TZ).multiply(new T.Matrix4().makeRotationY(pa + 1.05)).multiply(new T.Matrix4().makeRotationX(-pi / 2)));
+        clay.add(cu, new T.SphereGeometry(.29, 8, 6), place([TX + Math.cos(pa + 1.05 + arc) * R, 37.8 + i * .52, TZ - Math.sin(pa + 1.05 + arc) * R]));
+      }
+      clay.add(cu, sweep([[-4.5, 37.9, .75], [-4.42, 38.5, 1.3], [-4.0, 39.0, 1.72], [-3.5, 39.3, 1.78]], seg(12), seg(12), v => .33 - .1 * v * v));
+      clay.add(cu, new T.SphereGeometry(.24, 8, 6), place([-3.5, 39.3, 1.78]));
+    }
+
+    // ---- tablet, held against the left side: JULY IV MDCCLXXVI
+    const TM = (() => { const n = V3(.36, .1, .93).normalize(), up = V3(-.06, .97, -.2); up.addScaledVector(n, -up.dot(n)).normalize(); return new T.Matrix4().makeBasis(V3().crossVectors(up, n), up, n).setPosition(5.3, 22.35, 2.75); })();
+    {
+      const tab = new T.Shape(), hw2 = 2.07, hh = 3.595, ear = .16;
+      tab.moveTo(-hw2, -hh); tab.lineTo(hw2, -hh); tab.lineTo(hw2, -hh + .5); tab.lineTo(hw2 - ear, -hh + .66); tab.lineTo(hw2 - ear, hh - .66); tab.lineTo(hw2, hh - .5); tab.lineTo(hw2, hh); tab.lineTo(-hw2, hh); tab.lineTo(-hw2, hh - .5); tab.lineTo(-hw2 + ear, hh - .66); tab.lineTo(-hw2 + ear, -hh + .66); tab.lineTo(-hw2, -hh + .5); tab.lineTo(-hw2, -hh);
+      const slab = new T.ExtrudeGeometry(tab, { depth: .53, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1 }); slab.translate(0, 0, -.265);
+      clay.add(cu, slab, TM.clone());
+      if (full) {
+        const G = { J: [[[.75, 1], [.75, .22], [.55, 0], [.25, 0], [.08, .2]]], U: [[[.05, 1], [.05, .25], [.28, 0], [.72, 0], [.95, .25], [.95, 1]]], L: [[[.1, 1], [.1, 0], [.85, 0]]], Y: [[[0, 1], [.5, .5], [1, 1]], [[.5, .5], [.5, 0]]], I: [[[.5, 0], [.5, 1]]], V: [[[0, 1], [.5, 0], [1, 1]]],
+          M: [[[0, 0], [0, 1], [.5, .3], [1, 1], [1, 0]]], D: [[[.08, 0], [.08, 1], [.55, 1], [.92, .75], [.92, .25], [.55, 0], [.08, 0]]], C: [[[.92, .8], [.66, 1], [.32, 1], [.05, .72], [.05, .28], [.32, 0], [.66, 0], [.92, .2]]], X: [[[0, 0], [1, 1]], [[0, 1], [1, 0]]] };
+        const line = (txt, y, w, h, gap) => {
+          let x = -(txt.length * w + (txt.length - 1) * gap) / 2;
+          for (const ch of txt) {
+            if (G[ch]) for (const st of G[ch]) for (let i = 0; i < st.length - 1; i++) {
+              const a = st[i], b = st[i + 1], dx = (b[0] - a[0]) * w, dy = (b[1] - a[1]) * h, len = Math.hypot(dx, dy);
+              clay.add(M.dark, new T.BoxGeometry(len + .07, .085, .05), place([x + (a[0] + b[0]) / 2 * w, y + (a[1] + b[1]) / 2 * h, .31], [0, 0, Math.atan2(dy, dx)]).premultiply(TM));
+            }
+            x += w + gap;
+          }
+        };
+        line('JULY IV', .75, .36, .7, .13); line('MDCCLXXVI', -.5, .3, .7, .1);
+      }
+      // left forearm under the tablet and the hand over its lower edge
+      clay.add(cu, sweep([[5.3, 20.6, -1.2], [5.5, 19.1, 1.2], [4.9, 18.45, 3.0]], seg(24), seg(14), v => 1.15 - .33 * v));
+      const L3 = (w, u, n) => V3(w, u, n).applyMatrix4(TM).toArray();
+      clay.add(cu, new T.SphereGeometry(1, seg(18), seg(12)), place([0, 0, 0], [0, 0, 0], [1.35, .6, .85]).premultiply(new T.Matrix4().makeTranslation(-.95, -4.15, -.25)).premultiply(TM));
+      [-1.75, -1.18, -.62, -.08].forEach((w, i) => {
+        const top = [-2.75, -2.5, -2.55, -2.85][i];
+        clay.add(cu, sweep([L3(w, -4.0, -.3), L3(w, -4.12, .25), L3(w, -3.72, .6), L3(w, (top - 3.72) / 2, .64), L3(w, top, .56)], seg(12), seg(16), v => .28 - .05 * v));
+        clay.add(cu, new T.SphereGeometry(.23, 8, 6), place(L3(w, top, .56)));
+      });
+      clay.add(cu, sweep([L3(-2.35, -3.9, -.3), L3(-2.62, -3.3, 0), L3(-2.5, -2.6, .3)], seg(12), seg(10), v => .32 - .08 * v));
+      clay.add(cu, new T.SphereGeometry(.24, 8, 6), place(L3(-2.5, -2.6, .3)));
+    }
+
+    // ---- feet, the low copper base, and the broken shackle and chain
+    clay.add(cu, turned([[0, .5], [6.7, .5], [6.85, .36], [6.85, 0]], seg(64), 0, 0));
+    clay.add(cu, new T.BoxGeometry(1.7, .28, 2.6), place([1.7, .62, 5.45], [0, -.1, 0]));
+    for (let i = 0; i < 5; i++) clay.add(cu, new T.SphereGeometry(1, 10, 8), place([1.05 + i * .34, .93 - i * .03, 6.4 - i * .1], [0, -.1, 0], [.19 - i * .012, .2 - i * .015, .42]));
+    clay.add(cu, new T.SphereGeometry(1, seg(14), seg(10)), place([-3.05, 1.2, -5.9], [-.7, .3, 0], [.62, .42, 1.2]));
+    clay.add(cu, new T.BoxGeometry(1.5, .22, 2.6), place([-3.05, .95, -6.15], [-.7, .3, 0]));
+    if (full) {
+      const linkAt = (x, z, ry, flat) => clay.add(cu, new T.TorusGeometry(.3, .085, 6, 14), place([x, .6 + (flat ? 0 : .12), z], [flat ? pi / 2 : .5, ry, 0], [1.35, 1, 1]));
+      for (let i = 0; i < 9; i++) linkAt(.3 - i * .5, 6.45 - .035 * i * i + (i % 2) * .05, .3 + i * .11, i % 2 === 0);
+      clay.add(cu, new T.TorusGeometry(.62, .13, 8, 20, 4.6), place([3.1, .64, 6.0], [pi / 2, 0, .8]));
+      for (let i = 0; i < 4; i++) linkAt(-2.2 - i * .45, -5.2 - i * .12, 1.2 + i * .2, i % 2 === 0);
+    }
+    const g = clay.into(new T.Group()); g.scale.setScalar(LIB_K); g.position.y = 53;
+    return g;
+  }
+
   function liberty(S, x, z, sc = 1, o = {}) {
     const g = new T.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); g.rotation.y = o.ry || 0;
-    const granite = std('#968d80', .9), copper = o.copper ? std('#b8733f', .3, .9) : std('#5e9e88', .5, .35);
+    const granite = std('#968d80', .9);
     const st = new T.Shape(); for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, r = i % 2 ? 46 : 62; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
     const fort = new T.Mesh(new T.ExtrudeGeometry(st, { depth: 7, bevelEnabled: false }), std('#a29a8c', .9)); fort.rotation.x = -Math.PI / 2; fort.castShadow = fort.receiveShadow = true; g.add(fort);
     const cap=std('#c7baa6',.79), recess=std('#48443d',.85);
@@ -331,47 +623,14 @@ window.L = (() => {
       const a=i*pi/11,r=i%2?46:62,b=a+pi/11,q=i%2?62:46;
       g.add(rod(V3(r*Math.cos(a),7,-r*Math.sin(a)),V3(q*Math.cos(b),7,-q*Math.sin(b)),.54,cap));
     }
-    const prof = [[6.2, 0], [6.6, 2], [6.3, 6], [5.7, 12], [5.3, 18], [5.1, 24], [4.7, 29], [3.7, 32.4], [2.4, 34], [1.3, 35], [0, 35.4]].map(([r, y]) => new T.Vector2(r, y));
-    const lg = new T.LatheGeometry(prof, 96), lp = lg.attributes.position;
-    for (let i = 0; i < lp.count; i++) { const px = lp.getX(i), pz = lp.getZ(i), py = lp.getY(i), a = Math.atan2(pz, px), k = 1 + (py < 31 ? .093 * Math.sin(a * 13 + py * .16) + .03 * Math.sin(a * 23 - py * .2) : 0); lp.setXYZ(i, px * k, py, pz * k * .8); }
-    lg.computeVertexNormals();
-    const body = new T.Mesh(lg, copper); body.position.y = 53; body.castShadow = true; g.add(body);
-    const head = new T.Mesh(new T.SphereGeometry(2.3, 24, 18), copper); head.scale.set(1, 1.15, 1); head.position.set(0, 91.2, .3); head.castShadow = true; g.add(head);
-    const neck = cyl(1, 1.2, 2.4, copper); neck.position.set(0, 88.6, 0); g.add(neck);
-    for(let i=0;i<7;i++){
-      const y=85-i*2.1;
-      pipe(g,copper,.33, [[-4,y+1,.2],[-3.3,y-1,2.7],[-.8,y-3,4],[2,y-3.8,3.65],[4.7,y-5,1.7]]);
-    }
-    for(const s of sides){
-      oval(g,copper,s*1.81,90,-.7,.97,2.94,1.6);
-      oval(g,copper,s*.85,91.66,2.34,.79,.16,.23).rotation.z=s*.12;
-      oval(g,copper,s*.8,91.35,2.34,.49,.12,.17);
-    }
-    oval(g,copper,0,90.98,2.46,.26,.59,.32);
-    oval(g,copper,0,90.2,2.36,.53,.13,.18);
-    for(const y of [92.4,93.34]) rim(g,copper,0,y,.2,2.49,.21).rotation.x=pi/2;
-    for(let i=0;i<25;i++){
-      const a=i*tau/25;
-      const slat=box(.27,.94,.37,copper,2.48*Math.sin(a),92.88,.2+2.48*Math.cos(a));
-      slat.rotation.y=a;g.add(slat);
-    }
-    for(let i=-3;i<=3;i++){
-      const d=V3(Math.sin(i*.48),Math.cos(i*.48),.21).normalize();
-      const ray=cyl(.03,.52,4.55,copper,7), base=V3(0,92.5,0).addScaledVector(d,2.1);
-      orient(ray,base,base.clone().addScaledVector(d,4.55));g.add(ray);
-    }
-    pipe(g,copper,1.19,[[-3,84,0],[-5,88,.2],[-5.2,94,.6],[-4.5,102,1.2]]);
-    for(let i=0;i<4;i++) oval(g,copper,-4.4,85+i*1.35,0,2.46-i*.25,2.48,2.4-i*.25).rotation.z=.42;
-    oval(g,copper,-4.5,101.6,1.2,1.45,1.72,1.39);
-    for(const [y,a,b,h] of [[102,1,1,4],[103.8,2.03,.92,1.36],[104.6,2.2,2.2,.35]])
-      put(g,new T.CylinderGeometry(a,b,h,24),copper,-4.5,y,1.2);
-    const flame=std('#ffce66',.27,.51,{emissive:'#ff9723',emissiveIntensity:1.65});
-    for(let i=-1;i<=1;i++) oval(g,flame,-4.5+i*.64,106.1,1.2,.77,i?1.69:2.32,1.01).rotation.z=-.31;
-    pipe(g,copper,1.56,[[3,84,0],[5,82,0],[6,77,1],[4,78,4]]);
-    const tablet=box(4.53,7.6,1,copper,4.44,80.5,4.04);tablet.rotation.set(.15,-.38,-.26);g.add(tablet);
-    for(let i=0;i<4;i++)oval(g,copper,4.23,77.54+i*.44,4.75,1.16,.28,.42);
-    finish(g); S.add(g);
-    g.add(glow(S,'#ffc457',22,-4.5,106,1.2,.9));
+    finish(g);
+    // Full sculpt up close; a light version of the same figure from across the harbour and on the city map.
+    const M = libertyMats(o.copper), lod = new T.LOD();
+    if (o.lod !== 'far') lod.addLevel(libertyFigure(M, 1), 0);
+    if (o.lod !== 'near') lod.addLevel(libertyFigure(M, .3), o.lod === 'far' ? 0 : 520 * sc);
+    g.add(lod);
+    S.add(g);
+    g.add(glow(S, '#ffc457', 22, -4.5, 107, 1.2, .9));
     return g;
   }
 
