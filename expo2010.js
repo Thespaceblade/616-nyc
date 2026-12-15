@@ -143,7 +143,7 @@
     const g = root.children[0], trunk = g.children[0], legs = [g.children[1], g.children[2]];
     const groups = trunk.children.filter(c => c.isGroup);
     const head = groups.find(c => Math.abs(c.position.y - .792) < .02);
-    const hands = groups.filter(c => c !== head && Math.abs(c.position.x) > .18 && c.position.y < .62).sort((a, b) => a.position.x - b.position.x).filter((c, i, l) => i === 0 || i === l.length - 1);
+    const hands = root.rig ? root.rig.hands.slice() : groups.filter(c => c !== head && Math.abs(c.position.x) > .18 && c.position.y < .62).sort((a, b) => a.position.x - b.position.x).filter((c, i, l) => i === 0 || i === l.length - 1);
     return { g, trunk, legs, head, hands };
   }
   function marker(parent, x, y, z) { const o = new T.Object3D(); o.position.set(x, y, z); parent.add(o); return o; }
@@ -157,8 +157,16 @@
     return SM;
   }
   function suit(baseFig, S, kind, x, z, o = {}) {
-    const fly = o.pose === 'fly', pose = fly ? 'stand' : o.pose || 'stand';
+    const fly = o.pose === 'fly', blast = o.pose === 'blast', pose = fly ? 'stand' : blast ? 'fight' : o.pose || 'stand';
     const root = baseFig(S, 'ironman', x, z, { ...o, pose });
+    if (blast && root.rig) {
+      // repulsor stance: braced legs, left arm locked straight out with the palm flat to the target
+      // (fingers up, palm forward), right fist drawn back by the hip
+      const r = root.rig; r.trunk.rotation.y = -.32;
+      r.arms[1].reach(.37, .54, .57, 1, -1, -.48); r.hands[1].rotation.set(-.1, .32, 0);   // straight ahead of the hips despite the twist
+      r.arms[0].reach(-.3, .3, -.12); r.hands[0].rotation.set(.4, 0, 0);
+      r.head.rotation.y = .3;
+    }
     root.name = kind;
     const { g, trunk, legs, head, hands } = suitParts(root);
     const wm = kind === 'warmachine', whip = kind === 'whiplash', mk6 = kind === 'ironman-mk6', M_ = suitMats();
@@ -215,7 +223,7 @@
     // markers for thrusters, repulsors and the gun muzzle (world positions read each frame)
     const mk = {
       feet: legs.map((l, i) => marker(l, (i ? 1 : -1) * .145, -.9 + .002, .05)),
-      hands: hands.map(h => marker(h, 0, 0, .07)),
+      hands: hands.map(h => marker(h, 0, 0, .075)),
       chest: marker(trunk, 0, .45, .22),
       muzzle: barrels ? marker(barrels, 0, 0, .4) : null,
     };
@@ -281,7 +289,7 @@
     air: { a: '#8c959e', b: '#525a63' },
     marine: { a: '#6b6646', b: '#3d3b2c', camo: ['#6d6747', '#47452f', '#827a59', '#34332a', '#5a5b3f'] },
   };
-  const SPH8 = new T.SphereGeometry(1, 10, 7), CUT = 1.3;
+  const SPH8 = new T.SphereGeometry(1, 10, 7), CUT = 1.52;
   function droneGeo(type, pose, part) {
     const t = DRONE_T[type], body = [], lit = [], R = rng(type.length * 13 + (pose === 'fly' ? 7 : 1));
     const W = type === 'marine' ? 1.12 : type === 'air' ? .94 : 1, joint = '#232528';
@@ -773,11 +781,26 @@
       kit.add(new T.TorusGeometry(DR, .5, 6, 64), conc, M(x, .4, z, PI / 2), '#8a8780');
       // ground: moss and lawn, then the raked gravel court
       kit.cyl(mat({ roughness: .95 }), x, .14, z, DR - .5, .2, '#24341e', { seg: 48 });
-      const gravel = tex(cv(512, 512, g => { g.fillStyle = '#7c7a73'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(40,38,34,.4)'; g.lineWidth = 2; for (let r = 6; r < 260; r += 9) { g.beginPath(); g.arc(256, 256, r, 0, TAU); g.stroke(); } const Rn = rng(9); for (let i = 0; i < 4000; i++) { g.fillStyle = Rn() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'; g.fillRect(Rn() * 512, Rn() * 512, 2, 2); } }));
-      const court = new T.Mesh(new T.CircleGeometry(12.5, 48), new T.MeshStandardMaterial({ map: gravel, roughness: .95 })); court.rotation.x = -PI / 2; court.position.set(GC.x, .26, GC.z); court.receiveShadow = true; S.add(court);
+      // raked gravel (white granite chips, about 15 cm between furrows): concentric round the court, ripples
+      // round the set stones; drawn as ridge/furrow pairs plus grain so it reads as texture, with a bump map
+      const stones = [[3, 9.5, 1.1], [-5, 9, .8], [9.6, -3, .9], [-9, -5, 1.3]];
+      const rake = (g, hi, lo, grain) => {
+        const N = 1024, c = N / 2, px = N / 25;   // 25 m across
+        g.fillStyle = hi; g.fillRect(0, 0, N, N);
+        const furrow = (cx, cy, r0, r1) => { for (let r = r0; r < r1; r += 6) { g.strokeStyle = lo; g.lineWidth = 2.2; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); } };
+        g.save(); g.beginPath(); g.rect(0, 0, N, N); stones.forEach(([dx, dz, sz]) => { g.moveTo(c + dx * px + sz * px * 3.2, c + dz * px); g.arc(c + dx * px, c + dz * px, sz * px * 3.2, 0, TAU, true); }); g.clip('evenodd'); furrow(c, c, 8, c * 1.05); g.restore();
+        stones.forEach(([dx, dz, sz]) => furrow(c + dx * px, c + dz * px, sz * px * 1.5, sz * px * 3.2));
+        const Rn = rng(9); for (let i = 0; i < 26000; i++) { g.fillStyle = Rn() < .5 ? grain[0] : grain[1]; g.fillRect(Rn() * N, Rn() * N, 1 + Rn() * 2, 1 + Rn() * 2); }
+      };
+      const gravel = tex(cv(1024, 1024, g => rake(g, '#68665f', 'rgba(30,28,25,.16)', ['rgba(255,255,255,.06)', 'rgba(0,0,0,.09)'])));
+      const gbump = tex(cv(1024, 1024, g => rake(g, '#9a9a9a', 'rgba(0,0,0,.4)', ['rgba(255,255,255,.2)', 'rgba(0,0,0,.2)'])), false);
+      gravel.wrapS = gravel.wrapT = gbump.wrapS = gbump.wrapT = T.ClampToEdgeWrapping;
+      const cgeo = new T.CircleGeometry(12.5, 64), cu = cgeo.attributes.uv, cp = cgeo.attributes.position;
+      for (let i = 0; i < cu.count; i++) cu.setXY(i, .5 + cp.getX(i) / 25, .5 + cp.getY(i) / 25);
+      const court = new T.Mesh(cgeo, new T.MeshStandardMaterial({ map: gravel, bumpMap: gbump, bumpScale: .07, roughness: .95 })); court.rotation.x = -PI / 2; court.position.set(GC.x, .26, GC.z); court.receiveShadow = true; S.add(court);
       for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; kit.box(conc, GC.x + Math.cos(a) * 12.7, .3, GC.z + Math.sin(a) * 12.7, 2, .22, .5, '#6f6c64', -a + PI / 2); }
       // set stones on the court
-      [[3, 9.5, 1.1], [-5, 9, .8], [9.6, -3, .9], [-9, -5, 1.3]].forEach(([dx, dz, s], k) => kit.ball(conc, GC.x + dx, .35, GC.z + dz, s * 1.3, s * .7, s, '#5c5a54'));
+      stones.forEach(([dx, dz, s], k) => kit.ball(conc, GC.x + dx, .35, GC.z + dz, s * 1.3, s * .7, s, '#5c5a54'));
       // pond and bridge
       const pond = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshStandardMaterial({ color: '#061217', roughness: .04, metalness: .4, envMapIntensity: 1.5 }));
       pond.rotation.x = -PI / 2; pond.scale.set(10, 6.5, 1); pond.rotation.z = Math.atan2(toU.z, toU.x); pond.position.set(POND[0], .3, POND[1]); S.add(pond);
@@ -800,8 +823,10 @@
         kit.add(CONE4, conc, M(lx, 1.85, lz, 0, PI / 4, 0, .62, .4, .62), '#7d786f'); kit.ball(conc, lx, 2.08, lz, .09, .12, .09, '#7d786f');
         glowAt(lx, 1.5, lz, 3, '#ffb35a', .85);
       });
-      const gl = new T.PointLight('#ffc48a', 1.6, 34, 1.5); gl.position.set(GC.x, 9, GC.z); S.add(gl);
-      const gf = new T.PointLight('#9fb8ff', 1.2, 40, 1.4); gf.position.set(GC.x + toU.x * 10, 6, GC.z + toU.z * 10); S.add(gf);
+      // night garden light: warm lantern pool low round the court, and the dome's floods on the frame
+      // shining in from the rim, so the drones' outward faces are not black against the court
+      const gl = new T.PointLight('#ffb36e', 1.1, 26, 1.6); gl.position.set(GC.x, 4.2, GC.z); S.add(gl);
+      [0, 1, 2].forEach(k => { const a = Math.atan2(toU.x, toU.z) + .9 + k * TAU / 3, l = new T.PointLight(k ? '#b9c8ff' : '#d6dcff', 1.25, 34, 1.4); l.position.set(GC.x + Math.sin(a) * 19, 9, GC.z + Math.cos(a) * 19); S.add(l); glowAt(l.position.x, l.position.y, l.position.z, 2.2, '#e6ecff', .8); });
       // tea house (4.5 m), engawa porch, hip roof
       kit.push(DOME[0] + side.x * 18 - toU.x * 4, 0, DOME[1] + side.z * 18 - toU.z * 4, Math.atan2(-side.x, -side.z));
       const wood = mat({ roughness: .7 });
@@ -811,21 +836,78 @@
       for (let k = -3; k <= 3; k++) kit.box(wood, k * 1.1, 1.7, 3.1, .06, 2.2, .06, '#3a2a1e');
       kit.add(CONE4, dark, M(0, 4, 0, 0, PI / 4, 0, 7.2, 1.9, 6), '#2c2a28');
       kit.pop();
-      // trees: Japanese maples (layered red canopies), flowering cherries, cloud-pruned pines; kept off the court and pond
-      const tk = new Kit(), bark = mat({ roughness: .9 }), leaf = mat({ roughness: .8 });
+      // trees: Japanese maples, flowering cherries and cloud-pruned black pines; kept off the court and pond.
+      // Each is a branching skeleton of tapered limbs; foliage is clustered at the branch tips, never one blob.
+      const tk = new Kit(), bark = mat({ roughness: .9 }), leaf = mat({ roughness: .78 });
       const okTree = (tx, tz) => Math.hypot(tx - GC.x, tz - GC.z) > 14.5 && Math.hypot(tx - x, tz - z) < DR - 2.5 && (((tx - POND[0]) * Math.cos(pa) + (tz - POND[1]) * Math.sin(pa)) / 11.5) ** 2 + ((-(tx - POND[0]) * Math.sin(pa) + (tz - POND[1]) * Math.cos(pa)) / 8) ** 2 > 1;
-      const Rt = rng(31); let nt = 0;
-      for (let tries = 0; tries < 400 && nt < 30; tries++) {
-        const a = Rt() * TAU, d = 6 + Rt() * 22, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (!okTree(tx, tz)) continue;
-        const kind = nt % 3, hgt = kind === 2 ? 4.5 + Rt() * 2 : 3.2 + Rt() * 2.2, lean = (Rt() - .5) * .5; nt++;
-        const top = V(tx + Math.sin(lean) * 1.2, hgt * .62, tz + Math.cos(lean) * .8);
-        tk.rod(bark, V(tx, 0, tz), top, .14 + hgt * .02, kind === 2 ? '#3c2f24' : '#4a3a30', 6);
-        if (kind === 2) { // pine: horizontal cloud pads on short branches
-          for (let k = 0; k < 5; k++) { const b = Rt() * TAU, rr = .8 + Rt() * 1.6, y = hgt * (.45 + k * .12); const end = V(top.x + Math.cos(b) * rr, y, top.z + Math.sin(b) * rr); tk.rod(bark, V(top.x, y - .3, top.z), end, .07, '#3c2f24', 5); tk.ball(leaf, end.x, end.y + .15, end.z, 1.1 + Rt() * .5, .38, 1 + Rt() * .5, ['#1e3a22', '#24442a', '#1a3320'][k % 3]); }
-        } else {
-          const cols = kind === 0 ? ['#a8261c', '#c2361d', '#d9531f', '#8f1f18'] : ['#f4b6c2', '#f8c8d2', '#eaa3b4', '#fbd9e0'];
-          for (let k = 0; k < 7; k++) { const b = Rt() * TAU, rr = Rt() * 1.6, y = hgt * (.62 + Rt() * .34); tk.ball(leaf, top.x + Math.cos(b) * rr, y, top.z + Math.sin(b) * rr, 1.1 + Rt() * .8, kind === 0 ? .45 + Rt() * .2 : .7 + Rt() * .3, 1.1 + Rt() * .8, cols[k % cols.length]); }
+      // lumpy low-poly leaf clumps (displacement is a function of position, so shared vertices stay welded)
+      const clumps = [0, 1, 2].map(v => { const g = new T.IcosahedronGeometry(1, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const px = q.getX(i), py = q.getY(i), pz = q.getZ(i), d = 1 + .2 * Math.sin(px * 5.1 + v * 2 + py * 3.3) * Math.cos(pz * 4.7 - px * 2.1 + v) - (py < -.3 ? .25 * (-py - .3) : 0); q.setXYZ(i, px * d, py * d, pz * d); } g.computeVertexNormals(); const nn = g.attributes.normal; for (let i = 0; i < q.count; i++) { const v3 = V(q.getX(i), q.getY(i) * 1.4, q.getZ(i)).normalize(); const fn = V(nn.getX(i), nn.getY(i), nn.getZ(i)); v3.lerp(fn, .3).normalize(); nn.setXYZ(i, v3.x, v3.y, v3.z); } return g; });
+      const Rt = rng(31);
+      const limb = (A, B, r0, r1, col) => { const d = B.clone().sub(A), L = d.length(); Q.setFromUnitVectors(V(0, 1, 0), d.normalize()); tk.add(CYL(6, Math.max(.2, Math.round(r1 / r0 * 10) / 10)), bark, new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), Q, V(r0, L + r1, r0)), col); };
+      const clump = (cx, cy, cz, rx, ry, rz, col) => tk.add(clumps[(Rt() * 3) | 0], leaf, M(cx, cy, cz, 0, Rt() * TAU, 0, rx, ry, rz), col);
+      const dirAt = (az, el) => V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
+      const MAPLE = ['#9e2118', '#b52a1a', '#c9401c', '#d9581f', '#8a1c16', '#e06b26'], CHERRY = ['#f2b3c0', '#f7c6d0', '#e9a0b2', '#fbd8df', '#f0bccb'], PINE = ['#18301c', '#1e3a22', '#24442a'], PINE_TOP = ['#2d5232', '#335a36'];
+      // Japanese maple (Acer palmatum, 4-5 m): short trunk splitting into 3-4 leaders that fan out and fork
+      // into near-horizontal sprays; foliage in layered tiers of small clumps
+      function maple(tx, tz, hgt) {
+        const base = V(tx, 0, tz), fork = V(tx + (Rt() - .5) * .3, .9 + Rt() * .4, tz + (Rt() - .5) * .3), nl = 3 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        limb(base, fork, .19, .15, '#3e2e26');
+        for (let i = 0; i < nl; i++) {
+          const az = az0 + i / nl * TAU + (Rt() - .5) * .5, el = .75 + Rt() * .35, L = hgt * (.35 + Rt() * .1), p1 = fork.clone().addScaledVector(dirAt(az, el), L);
+          limb(fork, p1, .12, .07, '#46352b');
+          for (let j = 0; j < 3; j++) {
+            const az2 = az + (j - 1) * .7 + (Rt() - .5) * .3, el2 = .1 + Rt() * .35, L2 = hgt * (.22 + Rt() * .12), p2 = p1.clone().addScaledVector(dirAt(az2, el2), L2);
+            limb(p1, p2, .06, .03, '#4d3a2e');
+            // a tier: a flattened spray of 4-6 clumps round the twig end, slightly drooping at the rim
+            const n = 7 + (Rt() * 4 | 0);
+            for (let k = 0; k < n; k++) { const b = Rt() * TAU, rr = Rt() * 1.0; clump(p2.x + Math.cos(b) * rr, p2.y + .1 - rr * .2 + Rt() * .15, p2.z + Math.sin(b) * rr, .34 + Rt() * .16, .2 + Rt() * .07, .34 + Rt() * .16, MAPLE[(Rt() * MAPLE.length) | 0]); }
+          }
+          clump(p1.x, p1.y + .35, p1.z, .55, .34, .55, MAPLE[(Rt() * MAPLE.length) | 0]);
         }
+      }
+      // flowering cherry (Prunus serrulata, 5 m, wider than tall): stout trunk, a few big limbs arching out,
+      // blossom in heavy clusters along the outer branches
+      function cherry(tx, tz, hgt) {
+        const base = V(tx, 0, tz), crown = V(tx + (Rt() - .5) * .4, 1.4 + Rt() * .4, tz + (Rt() - .5) * .4), nl = 4 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        limb(base, crown, .22, .17, '#3a2a26');
+        for (let i = 0; i < nl; i++) {
+          const az = az0 + i / nl * TAU + (Rt() - .5) * .4, p1 = crown.clone().addScaledVector(dirAt(az, .55 + Rt() * .25), hgt * .38);
+          limb(crown, p1, .13, .08, '#43312c');
+          for (let j = 0; j < 2; j++) {
+            const az2 = az + (j ? .45 : -.45), p2 = p1.clone().addScaledVector(dirAt(az2, .05 + Rt() * .3), hgt * (.3 + Rt() * .1));
+            limb(p1, p2, .07, .035, '#4a3631');
+            const mid = p1.clone().lerp(p2, .5);
+            for (let k = 0; k < 11; k++) { const q = k < 6 ? p2 : mid, b = Rt() * TAU, rr = .15 + Rt() * .9; clump(q.x + Math.cos(b) * rr, q.y + Rt() * .5 - .15, q.z + Math.sin(b) * rr, .3 + Rt() * .2, .24 + Rt() * .1, .3 + Rt() * .2, CHERRY[(Rt() * CHERRY.length) | 0]); }
+          }
+        }
+      }
+      // Japanese black pine (Pinus thunbergii) in niwaki style, 5-6.5 m: a leaning, twisting trunk; tiers of
+      // near-horizontal branches, each ending in a flat cloud pad (flat underside, domed top), apex pad on top
+      function pine(tx, tz, hgt) {
+        const lean = Rt() * TAU, pts = [V(tx, 0, tz)];
+        for (let k = 1; k <= 4; k++) { const f = k / 4; pts.push(V(tx + Math.cos(lean) * (1.1 * Math.sin(f * 2.4)) + Math.sin(f * 5 + lean) * .25, hgt * .82 * f, tz + Math.sin(lean) * (1.1 * Math.sin(f * 2.4)) + Math.cos(f * 5 + lean) * .25)); }
+        for (let k = 0; k < 4; k++) limb(pts[k], pts[k + 1], .2 - k * .035, .2 - (k + 1) * .035, '#3a2c22');
+        const pad = (c, r) => {   // a cloud pad: ring of clumps on one level, a smaller ring above, flat bottom
+          const n = 6 + (Rt() * 3 | 0);
+          for (let k = 0; k < n; k++) { const b = k / n * TAU + Rt() * .4, rr = r * (.45 + Rt() * .3); clump(c.x + Math.cos(b) * rr, c.y, c.z + Math.sin(b) * rr, r * .42, r * .26, r * .42, PINE[(Rt() * 3) | 0]); }
+          for (let k = 0; k < 3; k++) { const b = Rt() * TAU, rr = r * Rt() * .35; clump(c.x + Math.cos(b) * rr, c.y + r * .2, c.z + Math.sin(b) * rr, r * .45, r * .27, r * .45, PINE_TOP[(Rt() * 2) | 0]); }
+        };
+        const tiers = 5 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        for (let k = 0; k < tiers; k++) {
+          const f = k / tiers, y = hgt * (.28 + f * .55), seg = Math.min(3, Math.floor(y / (hgt * .82) * 4)), q = (y / (hgt * .82) * 4) - seg;
+          const at = pts[seg].clone().lerp(pts[seg + 1], q), az = az0 + k * 2.4, L = hgt * (.36 - f * .2) + Rt() * .3;
+          const elbow = at.clone().addScaledVector(dirAt(az, -.12), L * .55), tip = elbow.clone().addScaledVector(dirAt(az + (Rt() - .5) * .6, .22), L * .5);
+          limb(at, elbow, .085 - f * .03, .06 - f * .02, '#3a2c22'); limb(elbow, tip, .06 - f * .02, .035, '#3a2c22');
+          pad(tip.clone().setY(tip.y + .12), 1.05 - f * .35 + Rt() * .15);
+          if (Rt() < .5) { const sub = elbow.clone().addScaledVector(dirAt(az + 1.2, .3), L * .35); limb(elbow, sub, .04, .025, '#3a2c22'); pad(sub.clone().setY(sub.y + .1), .6); }
+        }
+        pad(pts[4].clone().setY(pts[4].y + .15), .75);
+      }
+      let nt = 0;
+      for (let tries = 0; tries < 400 && nt < 26; tries++) {
+        const a = Rt() * TAU, d = 6 + Rt() * 22, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (!okTree(tx, tz)) continue;
+        const kind = nt % 3; nt++;
+        if (kind === 0) maple(tx, tz, 4 + Rt() * 1.2); else if (kind === 1) cherry(tx, tz, 4.4 + Rt() * 1.2); else pine(tx, tz, 5 + Rt() * 1.5);
       }
       tk.build(S);
       // azalea and box hedges round the edge
@@ -849,7 +931,7 @@
     kit.build(S);
 
     // ---------------------------------------------------------------- heroes (true scale)
-    const IM = hero(S, 'ironman-mk6', 1.061, ['fly', 'hover', 'cast']);
+    const IM = hero(S, 'ironman-mk6', 1.061, ['fly', 'hover', 'blast']);
     const WM = hero(S, 'warmachine', 1.035, ['fly', 'hover', 'fight', 'crouch']);
     const WH = hero(S, 'whiplash', 1.12, ['fight']); WH.set('fight');
     for (const H of [IM, WM]) for (const k in H.vars) {   // the forward hand fires
@@ -884,14 +966,17 @@
     const wk = [];
     for (const t of [0, 1.5, 3, 4.5, 6, 7.5]) wk.push([t, imAt(t - 1.6).add(V(0, 5, 0))]);
     wk.push([9.6, PO(-3.05, 108, 42)], [12.2, PO(-3.5, 98, 38)]);
-    for (const t of [15.6, 17.1, 18.6, 20.1, 21.6, 23.1, 24.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
-    wk.push([26.6, PO(-10.9, 88, 32)], [29, GCU.clone().addScaledVector(toU, 16).addScaledVector(side, 6).setY(14)], [31.8, WMH, 1], [60, WMH, 1], [62.6, GCU.clone().setY(18)], [66, GCU.clone().setY(28).addScaledVector(toU, 10)]);
+    for (const t of [15.6, 17.1, 18.6, 20.1, 21.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
+    // wingman for the tracking shot: War Machine closes up on Iron Man's outside shoulder
+    // (Iron Man is doing about 40 m/s here, so the offsets are taken from his position at the same instant)
+    for (const t of [23.6, 24.6, 25.6, 26.6, 27.6]) { const a = imAt(t), b = imAt(t - .1), sd = V(a.x - b.x, 0, a.z - b.z).normalize(), o = V(a.x - ux, 0, a.z - uz).normalize(); const w = V(-sd.z, 0, sd.x); if (w.dot(o) > 0) w.negate(); wk.push([t, a.addScaledVector(sd, -3.6).addScaledVector(w, 1.6).add(V(0, 2, 0))]); }
+    wk.push([29, GCU.clone().addScaledVector(toU, 16).addScaledVector(side, 6).setY(14)], [31.8, WMH, 1], [60, WMH, 1], [62.6, GCU.clone().setY(18)], [66, GCU.clone().setY(28).addScaledVector(toU, 10)]);
     const wmAt = track(wk);
     const WL0 = GCU.clone().addScaledVector(side, -4.6).addScaledVector(toU, -2.4);
 
     // ---------------------------------------------------------------- drones (true scale: ~2.3 m)
     const DS = .96, DY = 1.25 * DS, types = ['army', 'navy', 'air', 'marine'];
-    const dmat = new T.MeshStandardMaterial({ vertexColors: true, metalness: .38, roughness: .45, envMapIntensity: 1.2 }), lmat = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const dmat = new T.MeshStandardMaterial({ vertexColors: true, metalness: .28, roughness: .48, envMapIntensity: 1.3 }), lmat = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const banks = {};
     const bank = (k, cap) => {
       const [ty, pose, part] = k.split(':'), g = droneGeo(ty, pose, part);
@@ -901,6 +986,12 @@
       banks[k] = b; return b;
     };
     for (const ty of types) { bank(ty + ':fly', 16); bank(ty + ':hover', 24); bank(ty + ':hover:lo', 8); bank(ty + ':hover:hi', 8); }
+    // the laser's cut faces: white-hot slabs on both halves that cool to a dull red over a few seconds
+    const capIM = new T.InstancedMesh(CYL(18), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 32);
+    capIM.frustumCulled = false; capIM.count = 0; for (let i = 0; i < 32; i++) capIM.setColorAt(i, WHITE); S.add(capIM);
+    const capM = new T.Matrix4(), capL = new T.Matrix4(), capC = new T.Color(), DW = { marine: 1.12, air: .94, army: 1, navy: 1 };
+    const HEAT = [[0, 1, .96, .85], [.35, 1, .62, .22], [1.6, 1, .32, .06], [4, .7, .12, .03], [7, .28, .06, .03]];
+    const heat = (c, t) => { let i = 0; while (i < HEAT.length - 2 && t > HEAT[i + 1][0]) i++; const [a, ...p] = HEAT[i], [b, ...q] = HEAT[i + 1], w = clamp((t - a) / (b - a), 0, 1); return c.setRGB(p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w, p[2] + (q[2] - p[2]) * w); };
     const drones = [];
     const ring = [...Array(12)].map((_, k) => { const a = k / 12 * TAU + .2; return { a, p: GCU.clone().add(V(Math.sin(a) * 7.2, DY, Math.cos(a) * 7.2)), yaw: a + PI }; });
     // the laser: two beams from the wrists sweep a full turn in 0.7 s; each ring drone is cut as a beam passes it
@@ -1005,19 +1096,33 @@
     };
     function drawDrones(T) {
       for (const k in banks) banks[k].n = 0;
+      capIM.count = 0;
       let tagged = false;
       for (const d of drones) {
         d.f(T, st);
         if (!st.alive) continue;
         E.set(st.pitch, st.yaw, st.roll, 'YXZ'); Q.setFromEuler(E); S3.setScalar(DS); dm4.compose(st.pos, Q, S3);
         if (st.half != null) {
-          put(banks[d.type + ':hover:lo'], dm4, st.blink);
-          const u = clamp(st.half / .9, 0, 1), e = u * u, tip = d.slot.a + PI / 2;
-          E.set(0, st.yaw, 0, 'YXZ'); Q.setFromEuler(E);
-          half.compose(V(st.pos.x + Math.sin(d.slot.a) * .9 * e, st.pos.y - 1.0 * e * DS, st.pos.z + Math.cos(d.slot.a) * .9 * e), Q.multiply(qTip.setFromAxisAngle(XA, -1.35 * e)), S3);
+          // cut through the chest: the lower half (legs, pelvis, waist) stands a beat, then buckles and falls
+          // inward; the upper half (chest, arms, head) slides off backwards and lands on its back
+          const h = st.half, a = d.slot.a, g0 = .27, hs = hash(d.cut * 7), W = DW[d.type], cy = (CUT - 1.25) * DS;
+          const dl = .45 + hs * .5, fl = clamp((h - dl) / .8, 0, 1), th = PI / 2 * fl * fl - (fl === 1 ? Math.max(0, .12 * Math.sin((h - dl - .8) * 14) * Math.exp(-(h - dl - .8) * 5)) : 0);
+          E.set(0, st.yaw, 0, 'YXZ'); Q.setFromEuler(E); qTip.setFromAxisAngle(XA, -th); Q.multiply(qTip);
+          tA.set(st.pos.x, Math.max(g0, st.pos.y - DY - 4.9 * h * h) + .16 * Math.sin(th), st.pos.z);
+          half.compose(tA, Q, S3); half.multiply(capL.makeTranslation(0, 1.25, 0));
+          put(banks[d.type + ':hover:lo'], half, st.blink);
+          const ci = capIM.count; if (ci < 31) { capM.copy(half).multiply(capL.compose(V(0, CUT - 1.25 - .01, 0), Q.identity(), V(.235 * W, .03, .22))); capIM.setMatrixAt(ci, capM); capIM.setColorAt(ci, heat(capC, h)); capIM.count++; }
+          tC.setFromMatrixPosition(capM);
+          // upper half: pivot at the cut, drops under gravity, tips back and comes to rest lying on the gravel
+          const fu = clamp(h / .85, 0, 1), ez = 1 - (1 - fu) * (1 - fu), sg = hs < .5 ? -1 : 1, lie = g0 + .5 * DS;
+          tB.set(st.pos.x - Math.sin(a) * (1.3 * ez + .3 * hs), Math.max(lie, st.pos.y + cy - .7 * h - 4.9 * h * h), st.pos.z - Math.cos(a) * (1.3 * ez + .3 * hs));
+          E.set(.35 * ez, st.yaw + sg * .4 * ez, sg * 1.45 * ez, 'YXZ'); Q.setFromEuler(E);
+          half.compose(tB, Q, S3); half.multiply(capL.makeTranslation(0, -(CUT - 1.25), 0));
           put(banks[d.type + ':hover:hi'], half, st.blink);
-          if (st.half < .5) for (let j = 0; j < 6; j++) { const a = hash(j + d.cut * 13) * TAU, s = 2 + hash(j) * 3, q = st.half; fxA.s(st.pos.x + Math.cos(a) * s * q, st.pos.y + CUT * DS - 1.2 + 2 * q - 4.9 * q * q, st.pos.z + Math.sin(a) * s * q, Math.cos(a) * .2, .1, Math.sin(a) * .2, .05, 1, .7, .4, 1 - q * 2, 0); }
-          if (st.half < 3) fxA.p(st.pos.x, st.pos.y + .2, st.pos.z, .9, 1, .45, .2, .6 * (1 - st.half / 3), 0);
+          const cj = capIM.count; if (cj < 31) { capM.copy(half).multiply(capL.compose(V(0, CUT - 1.25 - .06, -.03), Q.identity(), V(.3 * W, .03, .2))); capIM.setMatrixAt(cj, capM); capIM.setColorAt(cj, heat(capC, h)); capIM.count++; }
+          // sparks off the cut, then the glow of the hot faces
+          if (h < .5) for (let j = 0; j < 6; j++) { const aa = hash(j + d.cut * 13) * TAU, sp = 2 + hash(j) * 3; fxA.s(st.pos.x + Math.cos(aa) * sp * h, st.pos.y + cy + 2 * h - 4.9 * h * h, st.pos.z + Math.sin(aa) * sp * h, Math.cos(aa) * .2, .1, Math.sin(aa) * .2, .05, 1, .7, .4, 1 - h * 2, 0); }
+          if (h < 6) { const k = 1 - h / 6; fxA.p(tB.x, tB.y, tB.z, .9 * k + .3, 1, .5, .2, .55 * k, 0); fxA.p(tC.x, tC.y, tC.z, .8 * k + .25, 1, .5, .2, .5 * k, 0); }
           continue;
         }
         put(banks[d.type + ':' + st.pose], dm4, st.blink);
@@ -1034,6 +1139,7 @@
         }
         if (!tagged && st.pose === 'fly' && T < 26) { droneTag.position.copy(st.pos); tagged = true; }
       }
+      capIM.instanceMatrix.needsUpdate = true; capIM.instanceColor.needsUpdate = true;
       for (const k in banks) { const b = banks[k]; b.body.count = b.n; b.body.instanceMatrix.needsUpdate = true; if (b.lit) { b.lit.count = b.n; b.lit.instanceMatrix.needsUpdate = true; b.lit.instanceColor.needsUpdate = true; } }
     }
 
@@ -1182,11 +1288,11 @@
       drawDrones(T);
       // ---- Iron Man
       let imFace = null, imPose = null;
-      if (win(T, 9.9, 13.4)) { imFace = KD; imPose = T > 10.6 && T < 12.2 ? 'cast' : null; }
+      if (win(T, 9.9, 13.4)) { imFace = KD; imPose = T > 10.6 && T < 12.2 ? 'blast' : null; }
       const inGarden = win(T, 31.1, 60.2);
       const rt = Math.floor((T - 33) / 1.6), ti = ((rt % 6) + 6) % 6;
       if (inGarden) {
-        imPose = 'cast';
+        imPose = 'blast';
         if (T < 44.2) imFace = ring[ti * 2].p; else if (T < 45.6) { imPose = 'hover'; const a = laserA0 + clamp((T - LZ) / LSPAN, 0, 1) * PI; imFace = GCU.clone().add(V(Math.sin(a), 0, Math.cos(a))); }
         else if (T < 57.4) imFace = WL0; else imFace = GCU.clone().addScaledVector(side, -6);
       }
@@ -1309,6 +1415,14 @@
       o.p.copy(tA).addScaledVector(v, -7).addScaledVector(out, 6.5).add(V(0, 2.2, 0)); if (o.p.y < 1.5) o.p.y = 1.5;
       o.q.copy(tA).addScaledVector(v, 3).addScaledVector(out, -1.5); o.fov = 50; return o;
     };
+    // wide-to-medium tracking shot: Iron Man and War Machine side by side over the plaza, Expo behind them
+    const pairCam = (T, o) => {
+      imAt(T, tA); wmAt(T, tB); const mid = tA.clone().lerp(tB, .45); imAt(T - .3, tC); wmAt(T - .3, tD); const v = mid.clone().sub(tC.lerp(tD, .45)).setY(0).normalize();
+      const out = V(mid.x - ux, 0, mid.z - uz).normalize(); out.addScaledVector(v, -out.dot(v)).normalize();
+      const sep = tA.distanceTo(tB), back = 12.5 + Math.min(10, Math.max(0, sep - 5) * .8);
+      o.p.copy(mid).addScaledVector(out, back).addScaledVector(v, -2).add(V(0, 1.5, 0)); if (o.p.y < 2) o.p.y = 2;
+      o.q.copy(mid).addScaledVector(v, 1); o.fov = 36; return o;
+    };
     const gardenCam = (T, o) => {
       const a = Math.atan2(toU.x, toU.z) + .9 + (T - 31) * .085;
       o.p.set(GCU.x + Math.sin(a) * 12.5, 5.6, GCU.z + Math.cos(a) * 12.5); o.q.copy(GCU).setY(.9);
@@ -1316,7 +1430,7 @@
       o.fov = 48; return o;
     };
     const mix = (a, b, w) => { C.p.copy(a.p).lerp(b.p, w); C.q.copy(a.q).lerp(b.q, w); C.fov = a.fov + (b.fov - a.fov) * w; return C; };
-    const SEQ = [[0, wide], [7.6, kidCam], [13.5, chaseCam], [26, gardenCam], [58.6, wide]], BL = [2, 1.8, 1.8, 4.4, 7.4];
+    const SEQ = [[0, wide], [7.6, kidCam], [13.5, chaseCam], [23.4, pairCam], [29.4, gardenCam], [58.6, wide]], BL = [2, 1.8, 1.8, 1.6, 2.6, 7.4];
     function camAt(T) {
       let i = SEQ.length - 1; for (let j = 0; j < SEQ.length; j++) if (SEQ[j][0] <= T) i = j;
       const [t0, fn] = SEQ[i], prev = SEQ[(i + SEQ.length - 1) % SEQ.length][1], w = sm(0, 1, (T - t0) / BL[i]);
