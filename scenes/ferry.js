@@ -15,10 +15,6 @@
   const OPEN = .036, HEEL = .022;           // the V: yaw of each half about the Manhattan-end hinge, and outward heel
   const ORANGE = '#e65e1a', ORANGE2 = '#cf5317', DARK = '#1f2226', CREAM = '#d8cdb6', DECK = '#5a6066', RAIL = '#e7e1d2';
 
-  P.ferryNight = {
-    sky: { top: '#03060d', mid: '#1b2536', bot: '#0a0e15', stars: .5, sun: [-.45, .32, .83], sunCol: '#2a3550', fog: '#172133', near: 700, far: 7600 },
-    li: { sky: '#51628c', ground: '#1a1611', hemi: .72, sunCol: '#a9bcff', sun: .8, dir: [-.45, .55, .7] }, lit: 1.9, exp: 1.22,
-  };
 
   // Plan of the double-ended hull: long parallel body, blunt rounded ends (a superellipse).
   const halfW = (z, a = 10.6, b = HB, n = 5) => { const u = Math.min(1, Math.abs(z) / b); return a * Math.pow(Math.max(0, 1 - Math.pow(u, n)), 1 / n); };
@@ -358,7 +354,7 @@
     const F = K.ll(D, 40.6890, -74.0270), lib = K.ll(D, 40.68925, -74.04450);
     const ferry = new T.Group(); ferry.position.set(F[0], 0, F[1]); ferry.rotation.y = HEAD;
     const toW = p => V(...p).applyAxisAngle(V(0, 1, 0), HEAD).add(V(F[0], 0, F[1])).toArray();
-    const B = base(S, D, 'ferryNight', { shadow: 70, at: toW([0, 0, 10]), cut: [[lib[0], lib[1], 110]], land: { water: '#0b1824', park: '#1d2a24' } });
+    const B = base(S, D, 'night', { shadow: 70, at: toW([0, 0, 10]), cut: [[lib[0], lib[1], 110]], land: { water: '#0b1824', park: '#1d2a24' } });
     S.scene.fog.near = 700; S.scene.fog.far = 7600; S.near = .2;
     S.add(ferry);
     // In 2016 the statue still wears its green patina. She faces south-east down the harbour.
@@ -476,7 +472,6 @@
       webIM.instanceMatrix.needsUpdate = glowIM.instanceMatrix.needsUpdate = splay.instanceMatrix.needsUpdate = true;
     }
     stretch(0); S.up(stretch);
-    const sl = new T.PointLight('#cfe0ff', 1.2, 9, 1.6); sl.position.set(1.8, 8.8, 40.5); ferry.add(sl);
 
     // ---- Iron Man at the seam on the Manhattan end, welding down the closed V while thruster units push
     const seam = new T.Object3D(); ferry.add(seam);
@@ -534,7 +529,6 @@
     const flare = K.glow({ add: o => ferry.add(o) }, '#fff1d0', 3.2, 0, weldY, -HB - .25, 1);
     const flare2 = K.glow({ add: o => ferry.add(o) }, '#ff9a3c', 9, 0, weldY, -HB - .3, .55);
     const weldL = new T.PointLight('#ffe9c8', 2.4, 16, 1.7); weldL.position.set(.4, weldY + .3, -HB - 1.2); ferry.add(weldL);
-    const imFill = new T.PointLight('#9fb7ff', 1.1, 12, 1.6); imFill.position.set(-5, 3.5, -52); ferry.add(imFill);
 
     // ---- particles: weld sparks, cut-edge drips, spray at the falls, smoke from the cut
     const sparks = points(320, .065, '#ffc070', K.dotTex), drip = points(120, .09, '#ff8a3a', K.dotTex), spray = points(260, .9, '#d9e8f2', K.dotTex, false, .35);
