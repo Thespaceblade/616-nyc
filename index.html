@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>616 NYC · JasonInData</title>
-<meta name="claude:search" content="616 NYC is an unofficial fan anthology of the Marvel Cinematic Universe's New York: twenty-one events from 1943 to the late 2020s, each rebuilt as a looping 3D diorama on the real neighborhood. A front page with a clickable timeline, and a fullscreen map of every building in New York with event pins and the city's MCU landmarks. Black, red and white comic-cinema styling with condensed headline type.">
+<meta name="claude:search" content="616 NYC is an unofficial fan anthology of the Marvel Cinematic Universe's New York: twenty-two events from 1943 to the Incursion of Avengers: Doomsday, each rebuilt as a looping 3D diorama on the real neighborhood. A front page with a clickable timeline, and a fullscreen map of every building in New York with event pins and the city's MCU landmarks. Each event carries a badge for the film it comes from. Green stained-glass styling after Avengers: Doomsday, with condensed headline type.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto+Condensed:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png"><link rel="icon" href="assets/icon-512.png" sizes="512x512" type="image/png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<meta name="description" content="Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Void over Midtown, rebuilt in 3D on the real city.">
+<meta name="description" content="Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Incursion over Lower Manhattan, rebuilt in 3D on the real city.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JasonInData">
 <meta property="og:title" content="616 NYC · JasonInData">
@@ -31,33 +31,42 @@
 
 <main id="top">
   <section class="cover">
-    <div class="stage cover-stage" id="cover-stage" aria-hidden="true"><p class="load"></p><div class="labels"></div></div>
+    <div class="glass" id="cover-glass" data-glass="window" aria-hidden="true"></div>
     <div class="cover-copy">
       <h1><span class="box">616</span> NYC</h1>
-      <p>Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Void over Midtown.</p>
-      <div class="cta"><a class="btn red" href="map.html">Enter the map</a><a class="btn" href="#timeline">The timeline</a></div>
+      <p>Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Incursion over Lower Manhattan.</p>
+      <div class="cta"><a class="btn go" href="map.html">Enter the map</a><a class="btn" href="#timeline">The timeline</a></div>
     </div>
+    <div class="cover-view">
+      <div class="stage cover-stage" id="cover-stage" aria-hidden="true"><p class="load"></p><div class="labels"></div></div>
+      <div class="glass" data-glass="arch" aria-hidden="true"></div>
+    </div>
+    <div class="feat" id="feat"></div>
   </section>
 
   <section id="timeline" class="tl">
+    <div class="glass glass-strip" data-glass="window" data-cell="26" data-seed="1943" aria-hidden="true"></div>
     <div class="band tl-head">
-      <h2 id="tl-title">Twenty-one New York events, 1943 to the Void</h2>
+      <h2 id="tl-title">Twenty-two New York events, 1943 to the Incursion</h2>
       <div class="rail" id="rail"></div>
     </div>
     <div class="tl-body">
       <ol class="tl-list" id="tl-list" aria-label="Events in order"></ol>
       <div class="tl-view">
+        <div class="tl-step"><button id="tl-prev" aria-label="Previous event">&#8249;</button><span id="tl-pos"></span><button id="tl-next" aria-label="Next event">&#8250;</button></div>
         <div class="stage tl-stage" id="tl-stage">
           <p class="load">Loading</p>
           <div class="labels"></div>
           <div class="ctl"><button data-z="0.8" aria-label="Zoom in">+</button><button data-z="1.25" aria-label="Zoom out">−</button><button data-r aria-label="Reset view">Reset</button></div>
         </div>
+        <div class="tl-still" id="tl-still" aria-hidden="true" hidden></div>
         <div class="copy" id="tl-copy" aria-live="polite"></div>
       </div>
     </div>
   </section>
 </main>
 
+<div class="glass glass-strip" data-glass="window" data-cell="26" data-seed="2026" aria-hidden="true"></div>
 <footer class="band">
   <a class="mark" href="#top" aria-label="616 NYC, back to top"><span class="box">616</span></a>
   <p>Unofficial fan work. Not affiliated with Marvel Studios or The Walt Disney Company.<br>
@@ -69,6 +78,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="data.js"></script>
+<script src="ui.js"></script>
 <script src="lib.js"></script>
 <script src="city-detail.js"></script>
 <script src="landmarks.js"></script>
@@ -77,6 +87,7 @@
 <script src="chitauri.js"></script>
 <script src="scenes.js"></script>
 <script src="rebirth43.js"></script>
+<script src="liberty2024.js"></script>
 <script src="expo2010.js"></script>
 <script src="scenes/battle.js"></script>
 <script src="scenes/sanctum.js"></script>
