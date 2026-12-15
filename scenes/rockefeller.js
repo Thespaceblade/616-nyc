@@ -322,7 +322,7 @@
     // Keep street furniture off the hand-built plaza.
     const toW = (x, z) => { const c = Math.cos(GRID), s = Math.sin(GRID); return [x * c + z * s, -x * s + z * c]; };
     const pc = toW((PIT.x0 + PIT.x1) / 2, (PIT.z0 + PIT.z1) / 2), tc = toW(TREE[0], TREE[1]);
-    S.streetCut = [[pc[0], pc[1], 27], [tc[0], tc[1], 9], ...[0, 1, 2, 3].map(i => { const p = toW(50 + i * 16, AX); return [p[0], p[1], 10]; })];
+    S.streetCut = [[pc[0], pc[1], 27], [tc[0], tc[1], 9], ...[0, 1, 2, 3].map(i => { const p = toW(50 + i * 16, AX); return [p[0], p[1], 10]; }), [...toW(-21, 31), 10]];
     // Rockefeller Center's own buildings (1931-40, Indiana limestone) get their own facade.
     const hero = new Set();
     D.b.forEach(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); x /= r.length; z /= r.length; if (b[1] >= 1931 && b[1] <= 1940 && Math.hypot(x - pc[0], z - pc[1]) < 260) hero.add(x.toFixed(2) + ',' + z.toFixed(2)); });
