@@ -32,13 +32,13 @@
     castiron: { row: 2, bay: 2.3, floor: 4.3, office: 0, alt: [0, 5], band: 0, rhythm: 0, blind: .4, curtain: .25, lit: .42, metal: .3, tilt: .02, shop: [1, 5], mix: [.45, .88], normal: 1,
       palette: ['#d8d2c4', '#e6e3dc', '#b9b5ab', '#8f9a8c', '#3d4540', '#c9b48a', '#a55a4a', '#cfc8b8', '#9aa3a8', '#ded6c0'] },
     deco: { row: 3, bay: 2.7, floor: 3.6, office: 1, alt: [.08, 0], band: 1, rhythm: 0, blind: .7, curtain: 0, lit: .3, metal: .35, tilt: .02, shop: [1, 11], mix: [.45, .9], normal: 1,
-      palette: ['#c2b69e', '#b5a486', '#a98f6e', '#c9c1ae', '#8c7460', '#a3a199', '#b8a988', '#b39a7a', '#9c7f62'] },
+      palette: ['#b8ac94', '#ab9b7e', '#a08766', '#beb6a3', '#84705c', '#9a988f', '#ad9e80', '#a89072', '#947a5e'] },
     curtain: { row: 4, bay: 1.5, floor: 3.8, office: 1, alt: [.05, 0], band: 2, rhythm: 0, blind: .55, curtain: 0, lit: .34, metal: .62, tilt: .035, shop: [3, 24], mix: [.5, .8], normal: .8,
-      palette: ['#4f7a78', '#3c5566', '#5a4a38', '#2f3a40', '#56707e', '#6d7f6a', '#3f4c4a', '#6b5a44', '#44606c'] },
+      palette: ['#4a6a68', '#3c5060', '#54483a', '#2f373c', '#506672', '#5f6e60', '#3c4644', '#5e5244', '#40545e', '#2a3034', '#3a4248', '#4a5258'] },
     glass: { row: 5, bay: 1.5, floor: 4.0, office: 1, alt: [.04, 0], band: 2, rhythm: 0, blind: .25, curtain: 0, lit: .38, metal: .86, tilt: .06, shop: [3, 24], mix: [.55, .85], normal: .6,
-      palette: ['#5f8aa6', '#4a7388', '#6fa0a0', '#3a4d5c', '#8aa3b4', '#2c3f52', '#58656e', '#4f7f96', '#76919c'] },
+      palette: ['#5f8298', '#4a6c7e', '#6a9292', '#3a4a58', '#869aa8', '#2c3b4c', '#56626a', '#4f7488', '#728892', '#44525c', '#66747c'] },
     whitebrick: { row: 6, bay: 3.7, floor: 2.95, office: 0, alt: [0, 3], band: 0, rhythm: 0, blind: .7, curtain: .5, lit: .38, metal: .3, tilt: .02, shop: [1, 9], mix: [.4, .78], normal: 1,
-      palette: ['#d9d6cc', '#d0ccc0', '#c9c2b0', '#c4c4c1', '#d0bea8', '#d3bbad', '#dcd9d0', '#bdb7a9'] },
+      palette: ['#cfccc2', '#c6c2b6', '#bfb8a6', '#bababa', '#c6b49e', '#c9b1a3', '#d2cfc6', '#b3ad9f'] },
   };
   const PANE = {}, PAIR = {};                    // per type: four typical styles, [x, y from floor, w, h] and [pitch, count]
   let A = null;                                  // the atlases, built on first use
@@ -873,6 +873,16 @@
     return pick('glass', .36, 'prewar', .32, 'curtain', .16, 'whitebrick', .16);
   }
 
+  // Roughly which borough a point is in, from the rivers: enough to tell Manhattan from the rest.
+  function borough(lat, lon) {
+    if (lat < 40.65 && lon < -74.04) return 'SI';
+    const hudson = -74.022 + (lat - 40.70) * .62, east = lat < 40.71 ? -73.995 + (lat - 40.70) * 1.6 : -73.979 + (lat - 40.71) * .52;
+    if (lon < hudson) return 'NJ';
+    if (lon < east && lat > 40.698) return lat > 40.88 ? 'BX' : 'MN';
+    if (lat > 40.80 && lon > -73.935 + (lat - 40.80) * .1) return 'BX';
+    return lat > 40.70 + (lon + 73.96) * .45 && lon > -73.94 ? 'QN' : 'BK';
+  }
+
   // Four walls and a roof for a box, mapped in metres and fitted to whole bays, so a facade never
   // ends on half a window. Group 0: walls, group 1: roof. o: { y0, bay }
   function box(w, h, d, type, o = {}) {
@@ -894,5 +904,5 @@
     return g;
   }
 
-  K.facades = { types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, lit, init, info, atlas: () => init() };
+  K.facades = { types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
 })();
