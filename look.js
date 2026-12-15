@@ -56,6 +56,8 @@ window.LOOK = (() => {
     incursion: { sky: { top: '#04070f', mid: '#16263e', bot: '#0a1018', stars: 1, sun: [.3, .4, -.6], sunCol: '#1a2a44', fog: '#101c2c', near: 300, far: 2800 },
       li: { sky: '#3d5c8a', ground: '#10141a', hemi: .45, sunCol: '#a8c4ff', sun: .6, dir: [.3, .6, -.5] }, lit: 1.5, exp: 1.15,
       soft: .06, blob: .5, ao: .9, bloom: [.9, .85], glow: 0, env: 1, grade: { sat: .96, con: 1.07, gain: [.95, 1, 1.07], lift: [0, .006, .02] }, vig: .38 },
+    // The Incursion scene shades and hazes itself; it takes the glow pass, a light grade and the vignette.
+    incursionOwn: { screen: 1, soft: .06, blob: 0, ao: 0, bloom: [1.5, .22], glow: 0, env: 1, grade: { sat: 1, con: 1, gain: [1, 1, 1], lift: [0, 0, 0] }, vig: .2 },
     // Kept for scene files that still ask for them by name.
     violet: { sky: { top: '#07040f', mid: '#2b1c3d', bot: '#0d0a14', stars: 1, fog: '#1e1530', near: 250, far: 2000 },
       li: { sky: '#5d4a86', ground: '#120e14', hemi: .45, sunCol: '#b9a6ff', sun: .5, dir: [-.3, .6, .5] }, lit: 1.6, exp: 1.2,
@@ -76,7 +78,7 @@ window.LOOK = (() => {
     battle: 'midday', heist: 'midday', centralpark: 'midday', damage: 'smoke', ultron: 'night',
     sanctum: 'morning', ferry: 'morning', coney: 'night', queens: 'midday', thor: 'overcast', village: 'morning',
     grc: 'night', reveal: 'golden', bridge: 'midday', liberty: 'night', rockefeller: 'snow',
-    gargantos: 'midday', josie: 'wetNight', kitchen: 'wetNight', void: 'void', incursion: 'incursion',
+    gargantos: 'midday', josie: 'wetNight', kitchen: 'wetNight', void: 'void', incursion: 'incursionOwn',
   };
   // Called by scenes.js base(): the preset for this scene, in base()'s own shape.
   function pick(S, pre, own) {
@@ -386,6 +388,8 @@ window.LOOK = (() => {
     if (S._lookDone) return; S._lookDone = true;
     const look = lookOf(S, key), sun = findSun(S);
     S._sun = sun;
+    // Sprites a scene drew to fake bloom: tagged userData.fakeBloom, or a Points cloud named 'Glow'.
+    S._fake = []; S.scene.traverse(o => { if (o.userData.fakeBloom || (o.isPoints && o.name === 'Glow')) S._fake.push(o); });
     if (sun) {
       const big = !S.sunLight;   // the whole-city map builds its own sun and never asked for shadows
       if (big) {
@@ -412,7 +416,11 @@ window.LOOK = (() => {
   const pass = (fragmentShader, uniforms, defines) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, defines: defines || {}, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
   const U = v => ({ value: v }), v2 = () => new T.Vector2();
   const mBright = pass(`uniform sampler2D tSrc; uniform vec2 scale, texel, uvMax; uniform float th; varying vec2 vUv;
-    vec3 tap( vec2 o ) { vec3 c = texture2D( tSrc, min( vUv * scale + o * texel, uvMax ) ).rgb; return c == c ? min( c, vec3( 60. ) ) : vec3( 0. ); }
+    vec3 tap( vec2 o ) { vec3 c = texture2D( tSrc, min( vUv * scale + o * texel, uvMax ) ).rgb;
+      #ifdef NYC_SCREEN
+        c = clamp( c, 0., 1. ); c = mix( c / 12.92, pow( ( c + .055 ) / 1.055, vec3( 2.4 ) ), step( .04045, c ) );
+      #endif
+      return c == c ? min( c, vec3( 60. ) ) : vec3( 0. ); }
     void main() {
       vec3 a = tap( vec2( -1., -1. ) ), b = tap( vec2( 1., -1. ) ), c = tap( vec2( -1., 1. ) ), d = tap( vec2( 1., 1. ) );
       vec4 w = 1. / ( 1. + vec4( max( a.r, max( a.g, a.b ) ), max( b.r, max( b.g, b.b ) ), max( c.r, max( c.g, c.b ) ), max( d.r, max( d.g, d.b ) ) ) );
@@ -476,6 +484,14 @@ window.LOOK = (() => {
       vec2 uvC = min( vUv * sDepth, mDepth );
       vec3 col = texture2D( tColor, uvC ).rgb;
       if ( !( col == col ) ) col = vec3( 0. );
+      #ifdef NYC_SCREEN
+      // The scene's own shaders finished this colour for the screen: only the glow and the grade are added.
+      col = clamp( col, 0., 1. ); col = mix( col / 12.92, pow( ( col + .055 ) / 1.055, vec3( 2.4 ) ), step( .04045, col ) );
+      #ifdef USE_BLOOM
+        vec3 nycB = texture2D( tBloom, min( vUv * sBloom, mBloom ) ).rgb * bloomK;
+        col = 1. - ( 1. - col ) * ( 1. - clamp( nycB, 0., 1. ) );
+      #endif
+      #else
       float d = texture2D( tDepth, uvC ).x, z = zOf( d ), sky = step( .99999, d );
       float far = max( sky, smoothstep( fogNear, fogFar, z ) );
       #ifdef USE_AO
@@ -495,6 +511,7 @@ window.LOOK = (() => {
         col += texture2D( tBloom, min( vUv * sBloom, mBloom ) ).rgb * bloomK;
       #endif
       col = aces( col );
+      #endif
       col = mix( 12.92 * col, 1.055 * pow( col, vec3( .41666 ) ) - .055, step( .0031308, col ) );
       #ifndef NYC_RAW
       float g = dot( col, vec3( .2126, .7152, .0722 ) );
@@ -590,16 +607,26 @@ window.LOOK = (() => {
     targets(w, h);
     const full = used(R.scene, w, h, 0), fog = S.scene.fog, sky = S.skyMesh && S.skyMesh.material.uniforms;
     // Scene, in linear light.
-    if (fog) { keepFog.copy(fog.color); fog.color.copy(sceneLinear(keepFog.getHexString(), S.exposure)); }
-    if (sky && sky.mist) { keepMist.copy(sky.mist.value); sky.mist.value.copy(sceneLinear(keepMist.getHexString(), S.exposure)); }
+    // A scene whose own shaders finish their colour for the screen is drawn exactly as it would be to the canvas.
+    const screen = !!(look.screen || S.lookScreen);
+    R.scene.isXRRenderTarget = true;   // lets three honour the encoding below; it has no other effect on this target
+    R.scene.texture.encoding = screen ? T.sRGBEncoding : T.LinearEncoding;
+    if (screen) rdr.toneMapping = T.ACESFilmicToneMapping;
+    else {
+      if (fog) { keepFog.copy(fog.color); fog.color.copy(sceneLinear(keepFog.getHexString(), S.exposure)); }
+      if (sky && sky.mist) { keepMist.copy(sky.mist.value); sky.mist.value.copy(sceneLinear(keepMist.getHexString(), S.exposure)); }
+    }
+    const useBloom = L.bloom && level < 2 && look.bloom[0] > 0;
+    // Halo sprites a scene drew to stand in for bloom give way to the real thing.
+    if (S._fake) for (const o of S._fake) o.visible = !useBloom;
     R.scene.viewport.set(0, 0, w, h); R.scene.scissor.set(0, 0, w, h);
     rdr.setRenderTarget(R.scene);
     rdr.render(S.scene, cam);
-    if (fog) fog.color.copy(keepFog);
-    if (sky && sky.mist) sky.mist.value.copy(keepMist);
+    if (screen) rdr.toneMapping = T.NoToneMapping;
+    else { if (fog) fog.color.copy(keepFog); if (sky && sky.mist) sky.mist.value.copy(keepMist); }
     const auto = rdr.autoClear; rdr.autoClear = false;
     const pe = cam.projectionMatrix.elements, proj = mOut.uniforms.proj.value.set(1 / pe[0], 1 / pe[5], pe[8], pe[9]);
-    const logFar = Math.log2(cam.far + 1), useAO = L.ao && level < 1 && look.ao > 0, useBloom = L.bloom && level < 2 && look.bloom[0] > 0;
+    const logFar = Math.log2(cam.far + 1), useAO = L.ao && level < 1 && look.ao > 0 && !screen;
     if (useAO) {
       const dst = used(R.ao, w, h, 1), u = mAO.uniforms;
       u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
@@ -608,7 +635,8 @@ window.LOOK = (() => {
     }
     if (useBloom) {
       let src = full, u = mBright.uniforms;
-      u.tSrc.value = R.scene.texture; setSrc(u, src, u.scale, u.uvMax, u.texel); u.th.value = look.bloom[1] / S.exposure;
+      u.tSrc.value = R.scene.texture; setSrc(u, src, u.scale, u.uvMax, u.texel); u.th.value = screen ? look.bloom[1] : look.bloom[1] / S.exposure;
+      if ((mBright.defines.NYC_SCREEN != null) !== screen) { if (screen) mBright.defines.NYC_SCREEN = 1; else delete mBright.defines.NYC_SCREEN; mBright.needsUpdate = true; }
       const down = R.down.map((t, i) => used(t, w, h, i + 1)), up = R.up.map((t, i) => used(t, w, h, i + 1));
       draw(mBright, down[0]);
       u = mDown.uniforms;
@@ -622,9 +650,9 @@ window.LOOK = (() => {
     }
     // To the canvas: the engine has already set this view's viewport and scissor.
     const u = mOut.uniforms;
-    if ((mOut.defines.USE_AO != null) !== useAO || (mOut.defines.USE_BLOOM != null) !== useBloom || !mOut.userData.set) {
+    if ((mOut.defines.USE_AO != null) !== useAO || (mOut.defines.USE_BLOOM != null) !== useBloom || (mOut.defines.NYC_SCREEN != null) !== screen || !mOut.userData.set) {
       mOut.userData.set = true;
-      mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; mOut.needsUpdate = true;
+      mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; if (screen) mOut.defines.NYC_SCREEN = 1; mOut.needsUpdate = true;
     }
     u.tColor.value = R.scene.texture; u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
     u.logFar.value = logFar;
