@@ -21,6 +21,9 @@ body.front{position:relative}
 .gl-clip{position:absolute;inset:0;overflow:hidden;z-index:3;pointer-events:none}
 .gl-clip #gl{position:absolute;inset:auto;top:0;left:0;z-index:auto;will-change:transform}
 
+/* Shared JasonInData bar (jid-bar.js sets --jid-bar-h to its height). On the map it is pinned and the map starts below it. */
+jid-bar{display:block;min-height:26px;position:relative;z-index:11}
+.mapp jid-bar{position:fixed;top:0;left:0;right:0;z-index:20}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:24px;height:60px;padding:0 max(5vw,16px);background:rgba(11,11,12,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
 .mark{display:flex;align-items:stretch;text-decoration:none;font-family:Anton,Impact,sans-serif;font-size:24px;line-height:1;flex:none}
 .mark .box,h1 .box{background:var(--red);color:#fff;padding:6px 9px 5px}
@@ -47,7 +50,7 @@ header nav a:hover{color:#fff;background:#1b1b1e}
 .btn:hover{border-color:#66666d}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
 .btn.red:hover{background:#ff2a31}
-.cover{position:relative;height:calc(100svh - 60px);min-height:520px;display:grid;align-items:end}
+.cover{position:relative;height:calc(100svh - 60px - var(--jid-bar-h,0px));min-height:520px;display:grid;align-items:end}
 .cover-stage{position:absolute;inset:0;cursor:default;background:#0b0b0c}
 .cover-stage .load{display:none}
 .cover::after{content:'';position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(to top,rgba(11,11,12,.92) 0,rgba(11,11,12,.55) 30%,rgba(11,11,12,0) 62%),linear-gradient(to right,rgba(11,11,12,.6),rgba(11,11,12,0) 55%)}
@@ -87,14 +90,14 @@ h1 .box{padding:.06em .12em .02em}
 
 /* ---------- map page */
 .mapp{overflow:hidden;height:100svh}
-.map-stage{position:fixed;inset:0;z-index:4;background:transparent}
+.map-stage{position:fixed;inset:var(--jid-bar-h,0px) 0 0 0;z-index:4;background:transparent}
 .mapp{background:#0b0b0c}
-header.over{position:fixed;top:0;left:0;right:0;z-index:10;height:auto;min-height:64px;padding:10px max(2vw,12px);gap:16px;background:linear-gradient(rgba(11,11,12,.85),rgba(11,11,12,0));border:0;backdrop-filter:none;flex-wrap:wrap}
+header.over{position:fixed;top:var(--jid-bar-h,0px);left:0;right:0;z-index:10;height:auto;min-height:64px;padding:10px max(2vw,12px);gap:16px;background:linear-gradient(rgba(11,11,12,.85),rgba(11,11,12,0));border:0;backdrop-filter:none;flex-wrap:wrap}
 header.over .fly{margin-left:auto}
 header.over .fly button{background:rgba(20,20,22,.82)}
 header.over .fly button[aria-pressed=true]{background:var(--red)}
 header.over .back{margin-left:auto;background:var(--red);border-color:var(--red)}
-.panel{position:fixed;z-index:9;left:max(2vw,12px);top:84px;max-height:calc(100svh - 180px);width:min(420px,calc(100vw - 24px));overflow-y:auto;background:rgba(11,11,12,.88);border-left:3px solid var(--red);padding:22px 24px;backdrop-filter:blur(10px);scrollbar-width:thin}
+.panel{position:fixed;z-index:9;left:max(2vw,12px);top:calc(84px + var(--jid-bar-h,0px));max-height:calc(100svh - 180px - var(--jid-bar-h,0px));width:min(420px,calc(100vw - 24px));overflow-y:auto;background:rgba(11,11,12,.88);border-left:3px solid var(--red);padding:22px 24px;backdrop-filter:blur(10px);scrollbar-width:thin}
 .panel .yr{font-size:clamp(36px,3.6vw,52px)}
 .panel h2{font-size:clamp(28px,2.8vw,40px)}
 .panel p{font-size:15px}
