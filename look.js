@@ -74,8 +74,6 @@ window.LOOK = (() => {
   // before it calls base(), or by passing base() a preset it defined itself.
   const SCENES = {
     today: 'map',
-    // Both builders already rain on a night street (josie.md: "wet-looking dark street outside"); time of day unchanged.
-    kitchen: 'wetNight', josie: 'wetNight',
     // Shades, tone-maps and hazes itself: drawn as for the screen, then bloom.
     incursion: 'incursionOwn',
   };
@@ -161,6 +159,32 @@ window.LOOK = (() => {
   }
   // Materials marked toneMapped: false (signs, glows, neon) were authored as the colour on screen. In the
   // linear scene target they are run through the tone curve backwards, so the last pass lands them where they were.
+  // Helpers for colours that were authored for the screen (see patchDisplayChunk).
+  const FXPARS = `
+    #if defined( NYC_DISPLAY ) \&\& !defined( NYC_FX_PARS )
+    #define NYC_FX_PARS
+    // A colour meant for the screen, taken back through the tone curve: the exact inverse, kept in gamut,
+    // then one step to land its brightest channel where it was asked for.
+    vec3 nycFitF( vec3 v ) { return ( v * ( v + .0245786 ) - .000090537 ) / ( v * ( .983729 * v + .432951 ) + .238081 ); }
+    vec3 nycUntone( vec3 c ) {
+      const mat3 Oi = mat3( .64304, .05927, .00596, .31119, .93144, .06393, .04578, .00929, .93012 );
+      const mat3 Ii = mat3( 1.76474, -.14703, -.03634, -.67578, 1.16025, -.16244, -.08896, -.01322, 1.19877 );
+      const mat3 I = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 );
+      const mat3 O = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
+      c = clamp( c, 0., .94 );
+      vec3 y = clamp( Oi * c, 0., .97 );
+      vec3 a = 1. - .983729 * y, b = .0245786 - .432951 * y, k = - ( .000090537 + .238081 * y );
+      vec3 e = max( Ii * ( ( - b + sqrt( max( b * b - 4. * a * k, 0. ) ) ) / ( 2. * a ) ), 0. );
+      vec3 r = O * nycFitF( I * e );
+      e *= clamp( max( c.r, max( c.g, c.b ) ) / max( max( r.r, max( r.g, r.b ) ), 1e-4 ), .5, 2. );
+      return e * ( .6 / NYC_DISPLAY );
+    }
+    vec3 nycTone( vec3 c ) {
+      const mat3 I = mat3( .59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777 );
+      const mat3 O = mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 );
+      return clamp( O * nycFitF( I * ( c * NYC_DISPLAY / .6 ) ), 0., 1. );
+    }
+    #endif`;
   function patchDisplayChunk() {
     // Fog was authored as a blend on the finished picture. Blending in linear light instead lets a bright haze
     // swamp dark buildings, so the blend is done on a screen-like curve and taken back to linear light.
@@ -175,21 +199,40 @@ window.LOOK = (() => {
     T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `#ifdef TONE_MAPPING
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
     #else
-      if ( fogFactor > 0. ) gl_FragColor.rgb = nycFogL( mix( nycFogD( gl_FragColor.rgb ), nycFogD( fogColor ), fogFactor ) );
+      #if defined( NYC_ADD )
+        gl_FragColor.rgb *= 1. - fogFactor;
+      #elif defined( NYC_BLEND )
+        if ( fogFactor > 0. ) gl_FragColor.rgb = nycFogL( mix( nycFogD( gl_FragColor.rgb ), nycFogD( fogColor * gl_FragColor.a ), fogFactor ) );
+      #else
+        if ( fogFactor > 0. ) gl_FragColor.rgb = nycFogL( mix( nycFogD( gl_FragColor.rgb ), nycFogD( fogColor ), fogFactor ) );
+      #endif
     #endif`);
-    T.ShaderChunk.tonemapping_pars_fragment += `
-      #ifdef NYC_DISPLAY
-      // Scale the colour by what its brightest channel needs, so the hue stays put.
-      vec3 nycUntone( vec3 c ) {
-        float m = clamp( max( c.r, max( c.g, c.b ) ), 1e-4, .94 );
-        float a = 1. - .983729 * m, b = .0245786 - .432951 * m, k = - ( .000090537 + .238081 * m );
-        return c * ( ( - b + sqrt( max( b * b - 4. * a * k, 0. ) ) ) / ( 2. * a ) / m ) * ( .6 / NYC_DISPLAY );
-      }
-      #endif`;
+    T.ShaderChunk.common += FXPARS;
+    // Effects were authored as blends on the finished picture: "add this much to the screen", "cover this much
+    // of the screen". In linear light an add on bright ground is close to a multiply, and a dark veil over a bright
+    // sky needs to hide more of it. So these draw premultiplied, with the colour taken back through the tone curve
+    // and the destination factor carried in alpha (above one for adds: the target is floating point).
     T.ShaderChunk.tonemapping_fragment = `#if defined( TONE_MAPPING )
 	gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
-#elif defined( NYC_ADD )
-	gl_FragColor.rgb = 1.7 * nycUntone( gl_FragColor.rgb * gl_FragColor.a ) / max( gl_FragColor.a, .002 );
+#elif defined( NYC_ADD ) || defined( NYC_BLEND )
+	{ float nycAl = clamp( gl_FragColor.a, 0., 1. ); vec3 nycA = gl_FragColor.rgb;
+	  #ifdef NYC_TM
+	    nycA = nycTone( nycA );
+	  #endif
+	  // A dark veil hides more of a bright ground than its alpha says; a mid-grey one does not.
+	  float nycP = mix( 1.6, 1., smoothstep( .04, .4, max( nycA.r, max( nycA.g, nycA.b ) ) ) );
+	  nycA = clamp( nycA * nycAl, 0., .94 );
+	  #ifdef NYC_ADD
+	    float nycM = max( nycA.r, max( nycA.g, nycA.b ) );
+	    #ifdef NYC_GAIN
+	      gl_FragColor = vec4( nycUntone( nycA ), 1. + 2.4 * nycM * smoothstep( 0., .1, nycM ) / ( 1. - .8 * nycM ) );
+	    #else
+	      gl_FragColor = vec4( nycUntone( nycA ), 1. );
+	    #endif
+	  #else
+	    gl_FragColor = vec4( nycUntone( nycA ), 1. - pow( 1. - nycAl, nycP ) );
+	  #endif
+	}
 #elif defined( NYC_DISPLAY )
 	gl_FragColor.rgb = nycUntone( gl_FragColor.rgb );
 #endif`;
@@ -357,7 +400,7 @@ window.LOOK = (() => {
   // Wet asphalt: standing water in the low spots, damp tarmac between, both darker than dry.
   function wet(mat) {
     const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
-    mat.roughness = .5; mat.metalness = 0; mat.envMapIntensity = 1.6;
+    mat.roughness = .5; mat.metalness = 0; mat.envMapIntensity = 1.6; mat.userData.nycWet = 1;
     mat.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r);
       sh.vertexShader = 'varying vec2 vNycWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vNycWet = ( modelMatrix * vec4( transformed, 1. ) ).xz;');
@@ -391,14 +434,27 @@ window.LOOK = (() => {
         #endif`;
   function materials(S, look) {
     const seen = new Set();
+    // Wet if the preset says so, or if the scene asked base() for wet streets.
+    let rainy = !!look.wet;
+    if (!rainy) S.scene.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.userData.nycWet) rainy = true; });
     S.scene.traverse(o => {
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of ms) {
         if (seen.has(m)) continue; seen.add(m);
         // Scenes that made their ground a dark mirror for rain get the same puddled surface as the roads.
-        if (look.wet && m.isMeshStandardMaterial && m.metalness >= .4 && m.roughness <= .3 && o.isMesh && !o.isInstancedMesh && o.receiveShadow && !o.castShadow && !m.userData.nycWet) { m.userData.nycWet = 1; wet(m); }
+        if (rainy && m.isMeshStandardMaterial && m.metalness >= .4 && m.roughness <= .3 && o.isMesh && !o.isInstancedMesh && o.receiveShadow && !o.castShadow && !m.userData.nycWet) wet(m);
         if (m.isMeshStandardMaterial && !m.userData.keepEnv && look.env !== 1 && m.envMapIntensity === 1) m.envMapIntensity = look.env;
-        if (L.tier === 'full' && m.toneMapped === false && !m.isShaderMaterial && m !== S._blobMat) { m.defines = { ...(m.defines || {}), NYC_DISPLAY: (S.exposure || 1).toFixed(3) }; if (m.blending === T.AdditiveBlending) m.defines.NYC_ADD = 1; m.needsUpdate = true; }
+        if (L.tier === 'full' && m !== S._blobMat && !m.userData.nycFx) {
+          const own = m.isShaderMaterial, chunk = !own || /tonemapping_fragment/.test(m.fragmentShader || '');
+          const add = m.blending === T.AdditiveBlending, veil = m.blending === T.NormalBlending && m.transparent && m.depthWrite === false && !m.premultipliedAlpha;
+          const d = {};
+          if (chunk && (add || veil)) {
+            d[add ? 'NYC_ADD' : 'NYC_BLEND'] = 1; if (add && m.isSpriteMaterial) d.NYC_GAIN = 1;   // single large glows only: stacked particles would compound if (m.toneMapped !== false) d.NYC_TM = 1;
+            m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = add ? T.SrcAlphaFactor : T.OneMinusSrcAlphaFactor;
+            m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor;
+          }
+          if (!own && m.toneMapped === false || d.NYC_ADD || d.NYC_BLEND) { m.userData.nycFx = 1; m.defines = { ...(m.defines || {}), NYC_DISPLAY: (S.exposure || 1).toFixed(3), ...d }; if (own) m.fragmentShader = FXPARS + "\n" + m.fragmentShader; m.needsUpdate = true; }
+        }
       }
     });
   }
