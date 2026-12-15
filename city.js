@@ -22,7 +22,7 @@ window.K.city = (() => {
   // far: boxes, never beyond full fog. sky: skyline towers.
   const cfg = () => phone()
     ? { near: 0, mid: 1300, far: 5200, low: 9, cache: 28e6 }
-    : { near: 600, mid: 2200, far: 9500, low: 0, cache: 110e6 };
+    : { near: 600, mid: 1900, far: 9500, low: 0, cache: 110e6 };
 
   // Scene origins: SC.<key>.data names one of these (they were the centres of data/s/<name>.json;
   // scene code is written in metres from them). r: detail radius. sky: towers a builder may look up.
@@ -434,6 +434,15 @@ window.K.city = (() => {
     const near2 = ctx.near ** 2, mid2 = ctx.mid ** 2, reach2 = ctx.reach ** 2, year = ctx.year;
     const M = [], col = [], roof = [], look = { rgb: [0, 0, 0], roof: [0, 0, 0] };
     const lo = [Infinity, Infinity], hi = [-Infinity, 0, -Infinity];
+    const mass = new Map();
+    const put = (x, z, w, d, h, ang, pid, y0) => {
+      const a = ang / 255 * Math.PI, cs = Math.cos(a), sn = Math.sin(a);
+      M.push(cs * w, 0, sn * w, 0, 0, h, 0, 0, -sn * d, 0, cs * d, 0, x, 0, z, 1);
+      K.lotLook(pid, h, y0, year, look);
+      col.push(look.rgb[0], look.rgb[1], look.rgb[2], look.cw); roof.push(look.roof[0], look.roof[1], look.roof[2]);
+      const r = (w + d) / 2;
+      lo[0] = Math.min(lo[0], x - r); lo[1] = Math.min(lo[1], z - r); hi[0] = Math.max(hi[0], x + r); hi[1] = Math.max(hi[1], h); hi[2] = Math.max(hi[2], z + r);
+    };
     for (let i = 0; i < c.n; i++) {
       if (c.tall[i]) continue; // the skyline tiles draw these
       const px = c.px[i] + ti * XT, pz = c.pz[i] + tj * XT, d2 = dist2(F, px, pz);
@@ -442,16 +451,24 @@ window.K.city = (() => {
       const y0 = c.y0[i] ? c.y0[i] + 1799 : 0, y1 = c.y1[i] ? c.y1[i] + 1799 : 0;
       if (!standing(y0, y1, year) || rule.removed(px, pz)) continue;
       const h = c.h[i] / 4, w = c.w[i] / 4, d = c.d[i] / 4;
-      // Sheds and garages do not read from kilometres away.
-      if (h < C.low || (d2 > 16e6 && h < 7 && w * d < 90)) continue;
+      const area = w * d;
+      if (h < C.low) continue;
       const x = (px + .5 - OFF - F.gx) * F.k, z = pz + .5 - OFF - F.gz;
       if (ctx.cut.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r) || (ctx.filter && !ctx.filter(x, z, h, y0))) continue;
-      const a = c.ang[i] / 255 * Math.PI, cs = Math.cos(a), sn = Math.sin(a);
-      M.push(cs * w, 0, sn * w, 0, 0, h, 0, 0, -sn * d, 0, cs * d, 0, x, 0, z, 1);
-      K.lotLook(px * 65536 + pz, h, y0, year, look);
-      col.push(look.rgb[0], look.rgb[1], look.rgb[2], look.cw); roof.push(look.roof[0], look.roof[1], look.roof[2]);
-      const r = (w + d) / 2;
-      lo[0] = Math.min(lo[0], x - r); lo[1] = Math.min(lo[1], z - r); hi[0] = Math.max(hi[0], x + r); hi[1] = Math.max(hi[1], h); hi[2] = Math.max(hi[2], z + r);
+      // Past 2.5 km the small houses of a block stand as one mass: it reads the same through the haze
+      // and is what keeps the whole city inside the triangle budget.
+      if (d2 > 6.25e6 && area < 260 && h < 16) {
+        const key = (px >> 6) * 4096 + (pz >> 6), m = mass.get(key);
+        if (m) { m.a += area; m.h += h * area; m.x += x * area; m.z += z * area; m.n++; }
+        else mass.set(key, { a: area, h: h * area, x: x * area, z: z * area, n: 1, ang: c.ang[i], pid: px * 65536 + pz, y0 });
+        continue;
+      }
+      put(x, z, w, d, h, c.ang[i], px * 65536 + pz, y0);
+    }
+    for (const m of mass.values()) {
+      if (m.a < 60) continue; // a lone shed
+      const side = Math.min(62, Math.sqrt(m.a * 1.25));
+      put(m.x / m.a, m.z / m.a, side, side, m.h / m.a, m.ang, m.pid, m.y0);
     }
     if (!M.length) return null;
     const im = new T.InstancedMesh(boxGeo(), material, M.length / 16);
@@ -558,14 +575,20 @@ window.K.city = (() => {
     layer(land.beaches, K.std('#8f8672', .98), .065);
     layer(land.lakes, K.std('#1d3138', .4, .1), .07);
     if (land.streets) {
-      const seg = streetSegments(land.streets), pick = [];
-      for (let i = 0; i < seg.length; i += 5) if ((seg[i] / 10 - F.gx) ** 2 + (seg[i + 1] / 10 - F.gz) ** 2 < R * R) pick.push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
-      if (pick.length) g.add(streets(new Float32Array(pick), rect, look));
+      // Streets stop reading as lines a few kilometres out; the land carries on to the fog.
+      // Kerbs only where they can be told from the roadway.
+      const seg = streetSegments(land.streets), close = [], pick = [], SR = Math.min(R, 3800), WR = Math.min(R, 1700);
+      for (let i = 0; i < seg.length; i += 5) {
+        const d = (seg[i] / 10 - F.gx) ** 2 + (seg[i + 1] / 10 - F.gz) ** 2;
+        if (d < SR * SR) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
+      }
+      if (close.length) g.add(streets(new Float32Array(close), rect, look, true));
+      if (pick.length) g.add(streets(new Float32Array(pick), rect, look, false));
     }
     return g;
   }
   // Roadbed and sidewalk strips along each centreline, as the map draws them (lib.js streetSurface).
-  function streets(seg, rect, look) {
+  function streets(seg, rect, look, kerbs) {
     const road = new T.Color(look.road || '#2f3033'), walk = new T.Color(look.walk || '#6f6d68');
     const mat = new T.MeshLambertMaterial({ vertexColors: true });
     clipped(mat, rect);
@@ -586,7 +609,7 @@ window.K.city = (() => {
     const corners = [], normals = [], colors = [];
     for (const lane of [0, 1]) { const c = lane ? road : walk; for (const [i, j] of [[0, 1], [1, 1], [1, -1], [0, -1]]) { corners.push(i, lane, j); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b); } }
     const g = new T.InstancedBufferGeometry();
-    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    g.setIndex(kerbs ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [4, 5, 6, 4, 6, 7]);
     g.setAttribute('position', new T.Float32BufferAttribute(corners, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));

@@ -163,7 +163,7 @@
     }
     // The rest of the city streams in behind the scene. On a fast connection it is already
     // here; on a slow one the scene shows first and the horizon fills in.
-    if (S.cityRest) await Promise.race([S.cityRest, new Promise(r => setTimeout(r, 2500))]);
+    if (S.cityRest) await Promise.race([S.cityRest, new Promise(r => setTimeout(r, 1500))]);
     return S;
   }
 
