@@ -18,6 +18,7 @@ window.FILMS = {
   'Daredevil: Born Again': { s: 'Daredevil', t: 'Born Again', c: '#1a0b0c', k: '#f0353c' },
   'Thunderbolts*': { t: 'Thunderbolts*', c: '#f0c21b', k: '#17130a' },
   'Avengers: Doomsday': { s: 'Avengers', t: 'Doomsday', c: '#0a4326', k: '#9af0b4' },
+  'Spider-Man: Brand New Day': { s: 'Spider-Man', t: 'Brand New Day', c: '#2a0f3d', k: '#ff7bd5' },
 };
 window.EVENTS = [
   { id: 'rebirth', y: 1943, year: '1943', title: 'Project Rebirth', place: 'An antique shop in Brooklyn', boro: 'Brooklyn', film: 'Captain America: The First Avenger', rel: '2011',
@@ -83,6 +84,9 @@ window.EVENTS = [
   { id: 'void', y: 2027, year: 'c. 2027', title: 'The Void', place: 'Midtown, around the Watchtower', boro: 'Manhattan', film: 'Thunderbolts*', rel: '2025',
     text: 'Valentina Allegra de Fontaine has bought Avengers Tower and renamed it the Watchtower. When Bob Reynolds, the Sentry, loses the fight with himself, his dark side, the Void, spreads over Midtown and turns New Yorkers into shadows burned onto the walls.',
     after: 'Yelena Belova, Bucky Barnes, Red Guardian, Ghost and John Walker go into the Void after Bob and bring him back, and the missing people come back with him. Valentina introduces the team to the press as the New Avengers.' },
+  { id: 'roosevelt', y: 2027.5, year: 'c. 2028', title: 'The Mindwave', place: 'Roosevelt Island, East River', boro: 'Manhattan', film: 'Spider-Man: Brand New Day', rel: '2026',
+    text: "The Department of Damage Control holds Jean Grey in a perspex cell at its facility on the north end of Roosevelt Island. When she breaks loose, a wave of her power rolls out across the river and freezes everyone within about two miles, except Peter Parker.",
+    after: 'Peter takes off his inhibitor, webs up the Hand, who guard the facility, and reaches Jean as she drags Metzger toward her. Frank Castle fires on her from outside the field; Peter takes the bullet, and Jean keeps him alive through the night before leaving the city by bus.' },
   { id: 'incursion', y: 2027.6, year: 'c. 2027', title: 'The Incursion', place: 'One World Trade Center, Lower Manhattan', boro: 'Manhattan', film: 'Avengers: Doomsday', rel: '2026',
     text: 'Night over Lower Manhattan. One World Trade Center and the Financial District are lit as on any other evening, and the harbor beyond them is dark. Two other Earths hang in the sky above the skyline, one to the left and one to the right, both mostly in shadow.',
     after: 'The final trailer shows nothing more of New York, and Marvel has not said which worlds these are. Doctor Strange in the Multiverse of Madness gave the sight its name: an incursion, two universes colliding until one or both are destroyed.' },
