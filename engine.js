@@ -161,9 +161,10 @@
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
     }
-    // The rest of the city streams in behind the scene. On a fast connection it is already
-    // here; on a slow one the scene shows first and the horizon fills in.
-    if (S.cityRest) await Promise.race([S.cityRest, new Promise(r => setTimeout(r, 1500))]);
+    // The far ground closes the horizon before the scene shows; the rest of the city is built
+    // tile by tile once the scene is on screen (two frames from now).
+    if (S.cityFirst) await Promise.race([S.cityFirst, new Promise(r => setTimeout(r, 500))]);
+    if (S.cityGo) { const go = S.cityGo; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 700); }
     return S;
   }
 

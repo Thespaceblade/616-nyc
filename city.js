@@ -303,8 +303,10 @@ window.K.city = (() => {
     for (let k = 0; k < n; k++) {
       const px = r.u(), pz = r.u(), h = r.u(), y0 = r.u(), y1 = r.u(), flag = r.u(), rings = r.poly(), secs = r.sections();
       let model = flag & 1 ? [[], [], secs] : null, top = h, built = y0;
-      if (flag & 2) { const roofs = r.faces(); model = [roofs, r.walls(roofs)]; }
-      const d = dist2(F, px, pz);
+      const d = dist2(F, px, pz), far = d > 4e6;
+      if (flag & 2) { const roofs = r.faces(), walls = r.walls(roofs); if (!(far && model)) model = [roofs, walls]; }
+      // Past 2 km a tower is its silhouette: outlines to 1.5 m, and no bulkheads or parapet steps.
+      if (far && model && model[2]) model = [[], [], thin(model[2])];
       if (d <= in2 || d > out2 || rule.removed(px, pz) || !rings.length) continue;
       if (!y0 && year && year < 1960) continue; // an undated tower is a recent one: not on a period skyline
       if (!standing(y0, y1, year)) {
@@ -314,13 +316,43 @@ window.K.city = (() => {
       push(D, F, top, built, y1, px, pz, rings, model);
     }
   }
+  function thin(secs) {
+    const out = [];
+    for (const [low, high, ...rings] of secs) {
+      const keep = rings.map(rg => slim(rg, 15)).filter(rg => rg.length >= 6 && (high - low >= 40 || ringArea(rg) >= 6000));
+      if (keep.length) out.push([low, high, ...keep]);
+    }
+    return out.length ? out : secs;
+  }
+  // Douglas-Peucker on a closed ring of flat [x, z] decimetres; tol in decimetres.
+  function slim(rg, tol) {
+    const n = rg.length / 2; if (n <= 4) return rg;
+    // split at the vertex farthest from the first, simplify both halves
+    let far = 0, best = -1;
+    for (let i = 1; i < n; i++) { const d = (rg[2 * i] - rg[0]) ** 2 + (rg[2 * i + 1] - rg[1]) ** 2; if (d > best) { best = d; far = i; } }
+    const keep = new Uint8Array(n + 1); keep[0] = keep[far] = keep[n] = 1;
+    const X = i => rg[2 * (i % n)], Z = i => rg[2 * (i % n) + 1], t2 = tol * tol, stack = [[0, far], [far, n]];
+    while (stack.length) {
+      const [a, b] = stack.pop(); if (b - a < 2) continue;
+      const ax = X(a), az = Z(a), dx = X(b) - ax, dz = Z(b) - az, L = dx * dx + dz * dz || 1;
+      let m = -1, at = 0;
+      for (let i = a + 1; i < b; i++) { const px = X(i) - ax, pz = Z(i) - az, cr = px * dz - pz * dx, d = L === 1 && !dx && !dz ? px * px + pz * pz : cr * cr / L; if (d > m) { m = d; at = i; } }
+      if (m > t2) { keep[at] = 1; stack.push([a, at], [at, b]); }
+    }
+    const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push(rg[2 * i], rg[2 * i + 1]);
+    return out.length >= 6 ? out : rg;
+  }
+  const ringArea = rg => { let s = 0; for (let i = 0, n = rg.length; i < n; i += 2) s += rg[i] * rg[(i + 3) % n] - rg[(i + 2) % n] * rg[i + 1]; return Math.abs(s) / 2; };
   function readFoot(u8, D, F, in2, out2, rule, year) {
     const r = new Reader(u8, F), i = r.u(), j = r.u(), n = r.u();
     r.start(i, j, FT);
     for (let k = 0; k < n; k++) {
       const px = r.u(), pz = r.u(), h = r.u(), y0 = r.u(), y1 = r.u(), rg = r.ring(), d = dist2(F, px, pz);
       if (d <= in2 || d > out2 || !standing(y0, y1, year) || rule.removed(px, pz) || rg.length < 6) continue;
-      push(D, F, h, y0, y1, px, pz, [rg], null);
+      // Seen from over half a kilometre: outlines to the nearest metre or so, and no garden sheds.
+      const out = slim(rg, d > 1.44e6 ? 20 : 12);
+      if (out.length < 6 || (h < 45 && ringArea(out) < 2500)) continue; // under 4.5 m tall and 25 m2
+      push(D, F, h, y0, y1, px, pz, [out], null);
     }
   }
 
@@ -378,11 +410,14 @@ window.K.city = (() => {
     if (!D?.frame || S.cityRest) return S.cityRest;
     const live = () => !S.disposed;
     const dispose = S.dispose; S.dispose = () => { S.disposed = true; dispose(); };
+    let openFirst, start;
+    S.cityFirst = new Promise(r => { openFirst = r; });
+    const go = new Promise(r => { start = r; }); S.cityGo = start;
     S.cityRest = (async () => {
       const ix = await index(); if (!live()) return;
       const C = cfg(), F = D.frame, year = o.year ?? S.year, rule = ruler(F, year);
       const near = o.near ?? D.near ?? D.r ?? 600, sky = Math.max(near, o.sky ?? D.sky ?? near);
-      const fog = S.scene.fog, reach = Math.max(near, Math.min(C.far, (fog?.far || 3000) + 500));
+      const fog = S.scene.fog, reach = Math.max(near, Math.min(C.far, (fog?.far || 3000) + 150)); // nothing shows past full fog
       const mid = Math.min(Math.max(near, o.mid ?? C.mid), reach);
       // Night mode for the far layers: across water a skyline is its windows. o.night scales the window
       // light of the medium ring, skyline and far boxes (default 1.6 when the scene is lit as night, lit > 1).
@@ -390,33 +425,32 @@ window.K.city = (() => {
       const ctx = { lit: lit * night, year, F, near, mid, reach, cut: o.cut || [], filter: o.filter };
       const group = new T.Group(); group.name = 'The city beyond'; S.add(group);
       const add = obj => { if (live() && obj) { group.add(obj); S.add(group); } };
-      const beat = () => new Promise(r => setTimeout(r, 0));
-      const jobs = [];
+      // Far ground first: it closes the horizon, and it is all the first frame waits for.
+      const first = ground(S, D, ctx, o.land || {}).then(add).catch(e => console.warn('far ground', e));
+      first.then(openFirst);
       // Period landmarks and registry models for this year.
       for (const f of rule.place) { try { f(S, D, ctx); } catch (e) { console.warn('city site', e); } }
-      // Far ground first: it closes the horizon.
-      jobs.push(ground(S, D, ctx, o.land || {}).then(add).catch(e => console.warn('far ground', e)));
-      // Medium ring, 2 km tile by tile, and the skyline beyond what the scene already holds.
+      // Everything else downloads now but is only built once the scene is on screen (S.cityGo, called by
+      // the engine after its first frame), one tile per frame, nearest layer first: skyline, ring, far boxes.
       const mats = new Map(), sub = { ...o, lit: ctx.lit, year, far: true, materials: mats };
       const fk = ring(F.gx, F.gz, mid, FT, ix.f), have = new Set(fk);
-      for (const k of fk) jobs.push(tile(`data/t/f/${k}.bin`).then(async u8 => {
-        if (!live()) return; await beat(); if (!live()) return;
+      const work = [];
+      const get = (path, build) => { const p = tile(path).catch(e => { console.warn('city tile', path, e); return null; }); work.push(async () => { const u8 = await p; if (u8 && live()) build(u8); }); };
+      for (const k of ring(F.gx, F.gz, reach, XT, ix.s)) get(`data/t/s/${k}.bin`, u8 => {
+        const part = emptyD(F, 0); readSky(u8, part, F, sky * sky, reach * reach, rule, year);
+        if (part.b.length) K.realCity(S, part, sub).group.userData.layer = 'skyline';
+      });
+      for (const k of fk) get(`data/t/f/${k}.bin`, u8 => {
         const part = emptyD(F, 0); readFoot(u8, part, F, near * near, mid * mid, rule, year);
         if (part.b.length) K.realCity(S, part, sub);
-      }).catch(e => console.warn('city tile', k, e)));
-      for (const k of ring(F.gx, F.gz, reach, XT, ix.s)) jobs.push(tile(`data/t/s/${k}.bin`).then(async u8 => {
-        if (!live()) return; await beat(); if (!live()) return;
-        const part = emptyD(F, 0); readSky(u8, part, F, sky * sky, reach * reach, rule, year);
-        if (part.b.length) K.realCity(S, part, sub);
-      }).catch(e => console.warn('city tile', k, e)));
-      // Far boxes: everything else out to the fog.
+      });
       const material = boxMaterial(ctx.lit);
-      for (const k of ring(F.gx, F.gz, reach, XT, ix.x)) jobs.push(tile(`data/t/x/${k}.bin`).then(async u8 => {
-        if (!live()) return; await beat(); if (!live()) return;
-        add(boxes(u8, k, ctx, have, rule, material, C));
-      }).catch(e => console.warn('city tile', k, e)));
-      await Promise.all(jobs);
-    })().catch(e => console.warn('city', e));
+      for (const k of ring(F.gx, F.gz, reach, XT, ix.x)) get(`data/t/x/${k}.bin`, u8 => add(boxes(u8, k, ctx, have, rule, material, C)));
+      await Promise.race([go, new Promise(r => setTimeout(r, 4000))]);
+      const frame = () => new Promise(r => { const t = setTimeout(r, 60); if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+      for (const job of work) { if (!live()) return; try { await job(); } catch (e) { console.warn('city tile', e); } await frame(); }
+      await first;
+    })().catch(e => console.warn('city', e)).finally(() => openFirst());
     return S.cityRest;
   }
 
@@ -437,7 +471,7 @@ window.K.city = (() => {
     const near2 = ctx.near ** 2, mid2 = ctx.mid ** 2, reach2 = ctx.reach ** 2, year = ctx.year;
     const M = [], col = [], roof = [], look = { rgb: [0, 0, 0], roof: [0, 0, 0] };
     const lo = [Infinity, Infinity], hi = [-Infinity, 0, -Infinity];
-    const mass = new Map();
+    const mass = new Map(), merge2 = Math.max(ctx.mid, Math.min(2500, .55 * ctx.reach)) ** 2, hazy2 = Math.max(merge2, (.7 * ctx.reach) ** 2);
     const put = (x, z, w, d, h, ang, pid, y0) => {
       const a = ang / 255 * Math.PI, cs = Math.cos(a), sn = Math.sin(a);
       M.push(cs * w, 0, sn * w, 0, 0, h, 0, 0, -sn * d, 0, cs * d, 0, x, 0, z, 1);
@@ -460,8 +494,10 @@ window.K.city = (() => {
       if (ctx.cut.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r) || (ctx.filter && !ctx.filter(x, z, h, y0))) continue;
       // Past 2.5 km the small houses of a block stand as one mass: it reads the same through the haze
       // and is what keeps the whole city inside the triangle budget.
-      if (d2 > 6.25e6 && area < 260 && h < 16) {
-        const key = (px >> 6) * 4096 + (pz >> 6), m = mass.get(key);
+      // Deeper into the haze (past 70% of the fog) whole blocks do, short of the towers.
+      const deep = d2 > hazy2;
+      if (deep ? h < 45 : d2 > merge2 && area < 260 && h < 16) {
+        const key = (deep ? 1e8 : 0) + (px >> 6) * 4096 + (pz >> 6), m = mass.get(key);
         if (m) { m.a += area; m.h += h * area; m.x += x * area; m.z += z * area; m.n++; }
         else mass.set(key, { a: area, h: h * area, x: x * area, z: z * area, n: 1, ang: c.ang[i], pid: px * 65536 + pz, y0 });
         continue;
@@ -528,7 +564,7 @@ window.K.city = (() => {
   // ---------- far ground: the citywide land, parks and streets of data/land.json
   let landP, streetP;
   const landData = () => landP || (landP = fetch('data/land.json').then(r => { if (!r.ok) throw new Error('land HTTP ' + r.status); return r.json(); }).catch(e => { landP = null; throw e; }));
-  // Street centrelines decode once: [x, z, dx, dz, width] per segment, city metres.
+  // Street centrelines decode once: [x, z, dx, dz, width] per segment, in city metres (land polygons are decimetres).
   function streetSegments(encoded) {
     if (streetP) return streetP;
     const out = []; let cursor = 0, x = 0, z = 0;
@@ -580,7 +616,7 @@ window.K.city = (() => {
     if (land.streets) {
       // Streets stop reading as lines a few kilometres out; the land carries on to the fog.
       // Kerbs only where they can be told from the roadway.
-      const seg = streetSegments(land.streets), close = [], pick = [], SR = Math.min(R, 3800), WR = Math.min(R, 1700);
+      const seg = streetSegments(land.streets), close = [], pick = [], SR = Math.min(ctx.reach, 3600), WR = Math.min(R, 1500);
       // The centrelines also cover the far shore, where this city has no land: keep streets on land only.
       const N = Math.ceil(SR / 5), cv = document.createElement('canvas'); cv.width = cv.height = N;
       const c2 = cv.getContext('2d', { willReadFrequently: true }); c2.fillStyle = '#fff'; c2.beginPath();
@@ -588,9 +624,11 @@ window.K.city = (() => {
       c2.fill('evenodd');
       const mask = c2.getImageData(0, 0, N, N).data;
       const dry = (x, z) => { const u = Math.floor((x - F.gx + SR) / 10), v = Math.floor((z - F.gz + SR) / 10); return u >= 0 && v >= 0 && u < N && v < N && mask[(v * N + u) * 4] > 127; };
+      // Streets under the scene's own tiles are never drawn (the shader clips them): leave them out.
+      const inside = (x, z) => x > rect[0] + 80 && z > rect[1] + 80 && x < rect[2] - 80 && z < rect[3] - 80;
       for (let i = 0; i < seg.length; i += 5) {
-        const d = (seg[i] / 10 - F.gx) ** 2 + (seg[i + 1] / 10 - F.gz) ** 2;
-        if (d < SR * SR && dry((seg[i] + seg[i + 2] / 2) / 10, (seg[i + 1] + seg[i + 3] / 2) / 10)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
+        const mx = seg[i] + seg[i + 2] / 2, mz = seg[i + 1] + seg[i + 3] / 2, d = (mx - F.gx) ** 2 + (mz - F.gz) ** 2;
+        if (d < SR * SR && !inside((mx - F.gx) * F.k, mz - F.gz) && dry(mx, mz)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
       }
       if (close.length) g.add(streets(new Float32Array(close), rect, look, true));
       if (pick.length) g.add(streets(new Float32Array(pick), rect, look, false));
@@ -611,11 +649,11 @@ window.K.city = (() => {
         float w = section>32. ? section-32. : abs(section);
         float walkW = section>0. && section<=32. ? clamp(.26*w,2.2,4.6) : 0.;
         float halfWidth = .5*w + (1.-lane)*walkW;
-        vec2 p = (street.xy + position.x*street.zw + halfWidth*(axis*(position.x-.5)*1.4 + vec2(-axis.y,axis.x)*position.z))*.1;
+        vec2 p = street.xy + position.x*street.zw + halfWidth*(axis*(position.x-.5)*1.4 + vec2(-axis.y,axis.x)*position.z);
         vec3 transformed = vec3(p.x,.09+.03*lane,p.y);
       `);
     };
-    mat.customProgramCacheKey = () => 'nyc-far-streets';
+    mat.customProgramCacheKey = () => 'nyc-far-streets-m';
     const corners = [], normals = [], colors = [];
     for (const lane of [0, 1]) { const c = lane ? road : walk; for (const [i, j] of [[0, 1], [1, 1], [1, -1], [0, -1]]) { corners.push(i, lane, j); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b); } }
     const g = new T.InstancedBufferGeometry();
