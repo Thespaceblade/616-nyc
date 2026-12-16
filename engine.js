@@ -151,7 +151,8 @@
       if (v.key === key && v.state === 'loading') {
         // Everything the scene will draw, also what its story reveals later, is drawn once behind the loading
         // notice: nothing is left to build in the first frame or in the middle of the story.
-        try { while (!S.drawn) prime(S, 1e9); } catch (e) { console.warn(e); if (S.warm) unprime(S); }
+        try { while (!S.drawn && v.key === key && v.state === 'loading') { prime(S, 14); if (!S.drawn) await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); } } catch (e) { console.warn(e); }
+        if (v.key !== key || v.state !== 'loading') return;
         finish(v, S);
       }
     } catch (e) {
@@ -298,6 +299,35 @@
     }
   }
   let primeRT = null;
+  const cam0 = S => { const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S); eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix(); return cam; };
+  // Compiling a program blocks the page for as long as the driver takes (a quarter second each on Direct3D
+  // with a cold cache, a hundred programs a scene). Where the browser can compile on its own threads
+  // (KHR_parallel_shader_compile), every program of a new scene is started there first: three is asked to
+  // compile the scene while the questions it would block on are answered at once, the driver is polled until
+  // all are built, and those stand-in programs are dropped. The real ones, built next by prime(), are then
+  // the same sources again and come from the browser's program cache.
+  function ahead(S, cam) {
+    const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (!ext || /[?&]ahead=0/.test(location.search)) return null;
+    const P = renderer.properties, fresh = [], made = [];
+    const real = { create: gl.createProgram, param: gl.getProgramParameter }, check = renderer.debug.checkShaderErrors;
+    gl.createProgram = function () { const p = real.create.call(gl); made.push(p); return p; };
+    gl.getProgramParameter = function (p, what) { return made.includes(p) ? (what === gl.LINK_STATUS ? true : 0) : real.param.call(gl, p, what); };
+    renderer.debug.checkShaderErrors = false;
+    const post = aside(S);
+    try { renderer.compile(S.scene, cam); } catch (e) { console.warn(e); }
+    if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; }
+    renderer.debug.checkShaderErrors = check; gl.createProgram = real.create; gl.getProgramParameter = real.param;
+    if (!made.length) return null;
+    const seen = new Set();
+    S.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m && !seen.has(m)) { seen.add(m); const p = P.get(m).programs; if (p) for (const g of p.values()) if (made.includes(g.program)) { fresh.push(m); break; } } });
+    const t0 = performance.now();
+    return {
+      done: () => performance.now() - t0 > 20000 || made.every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)),
+      // The stand-ins know nothing of their uniforms: let three forget them, and build each again when drawn.
+      end: () => { for (const m of fresh) m.dispose(); if (S.ms) { S.ms.ahead = Math.round(performance.now() - t0); S.ms.aheadN = made.length; } },
+    };
+  }
   // Draw out of sight the way look.js will draw on screen: same kind of target, same colour state.
   function aside(S) {
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
@@ -369,15 +399,18 @@
         if (o.visible && [].concat(o.material).some(m => m && m.transmission > 0)) { o._fc = o.frustumCulled; o.frustumCulled = false; glass.push(o); return; }
         if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
       });
+      const kick = ms < 1e6 ? ahead(S, cam0(S)) : null;
       const list = first.concat(rest);
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
-      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark };
+      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark, kick };
     }
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
     // Programs depend on where the scene is drawn. look.js draws it into a linear target and tone-maps on
     // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
+    // Wait (without blocking) for the programs started on the driver's own threads.
+    if (w.kick) { if (!w.kick.done() && ms < 1e6) return; w.kick.end(); w.kick = null; }
     const post = aside(S), tone = post && post.tone;
     while (w.i < w.list.length && performance.now() - t0 < ms) {
       const a = w.i, b = ms > 1e6 ? w.list.length : a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();   // all at once when nothing is on screen to keep moving
