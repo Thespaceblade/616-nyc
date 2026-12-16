@@ -529,6 +529,16 @@
     const flare = K.glow({ add: o => ferry.add(o) }, '#fff1d0', 3.2, 0, weldY, -HB - .25, 1);
     const flare2 = K.glow({ add: o => ferry.add(o) }, '#ff9a3c', 9, 0, weldY, -HB - .3, .55);
     const weldL = new T.PointLight('#ffe9c8', 2.4, 16, 1.7); weldL.position.set(.4, weldY + .3, -HB - 1.2); ferry.add(weldL);
+    // the crew's work lights: two floodlights clamped to the bow rail on the main deck, swung down onto the seam and the
+    // armour (practical lights; the shared night preset does the rest)
+    { const fk = kit();
+      for (const x of [-5.6, 1.8]) {
+        const p = V(x, 5.75, -HB + (x < 0 ? 1.6 : .9)), aim = IMP.clone().add(V(0, 1.2, 0)), d = aim.clone().sub(p).normalize(), ry = Math.atan2(d.x, d.z), rx = -Math.asin(d.y);
+        fk.at(p.x, p.y, p.z, ry, () => { fk.box(Mt.metal, '#2a2d31', 0, 0, 0, .5, .36, .26); fk.box(Mt.lit, '#fff4dc', 0, 0, .14, .42, .28, .02); fk.box(Mt.metal, '#2a2d31', 0, -.3, -.05, .06, .4, .06); }, rx);
+        K.glow({ add: o => ferry.add(o) }, '#fff1d6', 1.6, p.x + d.x * .25, p.y + d.y * .25, p.z + d.z * .25, .85);
+        const L = new T.SpotLight('#fff0d8', 3.6, 34, .5, .6, 1.2); L.position.copy(p).addScaledVector(d, .3); const tg = new T.Object3D(); tg.position.copy(aim); ferry.add(L, tg); L.target = tg;
+      }
+      fk.finish(ferry, false); }
 
     // ---- particles: weld sparks, cut-edge drips, spray at the falls, smoke from the cut
     const sparks = points(320, .065, '#ffc070', K.dotTex), drip = points(120, .09, '#ff8a3a', K.dotTex), spray = points(260, .9, '#d9e8f2', K.dotTex, false, .35);

@@ -146,6 +146,10 @@
     // the Manhattan grid: avenues run 29 degrees east of true north
     const AV = V(Math.sin(.506), 0, -Math.cos(.506)), ST = V(Math.cos(.506), 0, Math.sin(.506));   // uptown; crosstown east
     const C0 = ll(40.75172, -73.99395);
+    // no street trees on this stretch of the avenue's kerbs and the corner (the lamp post stands there); points in dm
+    { const c = ll(40.75145, -73.99399), tr = D.tr || [], keep = [];
+      for (let i = 0; i < tr.length; i += 4) { const dx = tr[i] / 10 - c[0], dz = tr[i + 1] / 10 - c[1], a = dx * AV.x + dz * AV.z, s = dx * ST.x + dz * ST.z; if (Math.abs(s) < 17 && a > -70 && a < 150) continue; keep.push(tr[i], tr[i + 1], tr[i + 2], tr[i + 3]); }
+      D.tr = keep; }
     const B = base(S, D, 'dusk', { shadow: 110, at: [C0[0], 0, C0[1]] });
     S.near = .2;
     const R = rng(33), q = new URLSearchParams(location.search), pin = q.has('bt') ? +q.get('bt') : null, clock = () => pin != null ? (pin < 0 ? 30 : pin) : S.t % TOT;
@@ -193,11 +197,13 @@
     k.finish({ add: o => S.add(o) }, true);
     // the crowd on both corners, stopped and looking up at the screen, phones out
     const look = p => Math.atan2(sg.position.x - p.x, sg.position.z - p.z);
+    const mjP0 = P(-5, curbW - 2.4), camMJ = P(-1.2, curbW + 2.2, 1.45);   // the drop-off and the camera that holds on MJ
+    const segD = p => { const ab = mjP0.clone().sub(camMJ).setY(0), ap = p.clone().sub(camMJ).setY(0), u = Math.max(0, Math.min(1, ap.dot(ab) / ab.lengthSq())); return ap.sub(ab.multiplyScalar(u)).length(); };
     const outfits = ['casual', 'student', 'tailored', 'crew', 'casual', 'student', 'uniform'];
     let nCrowd = 0;
     if (window.CH) for (let i = 0; i < 160 && nCrowd < 54; i++) {
       const westSide = R() < .7, a = -46 + R() * 50, s = westSide ? curbW - .6 - R() * 4.2 : curbE + .6 + R() * 4, p = P(a, s);
-      if (B.ix.inside(p.x, p.z, .6) || p.distanceTo(sub) < 3 || p.distanceTo(lampBase) < 1 || p.distanceTo(P(-5, curbW - 2.4)) < 2.2) continue;
+      if (B.ix.inside(p.x, p.z, .6) || segD(p) < 1.3 || p.distanceTo(sub) < 3 || p.distanceTo(lampBase) < 1 || p.distanceTo(P(-5, curbW - 2.4)) < 2.2) continue;
       try { CH.figure({ add: o => S.add(o), up: f => S.up(f), scene: S.scene }, 'civilian', p.x, p.z, { ry: look(p) + (R() - .5) * .5, pose: R() < .75 ? 'watch' : 'stand', phase: R(), outfit: outfits[nCrowd % outfits.length] }); nCrowd++; } catch (e) { }
     }
     // Spider-Man and MJ. The swing in down the avenue (two arcs), the drop on the corner, the hop up to the lamp.
@@ -232,10 +238,19 @@
       scr.set(t < 21 ? 0 : t < 29 ? 1 : 2);
     }
     S.up(() => play(clock()));
+    // on the lamp post: crouched, watching; when his name comes up, both hands go to his head
+    if (perch.f && perch.f.rig && perch.f.rig.arms && perch.f.rig.arms[1] && perch.f.rig.arms[1].reach) S.up(() => {
+      const t = clock(), r = perch.f.rig; if (t < 28.8) return;
+      const u = sm((t - 28.8) / .7), sh = .012 * Math.sin(S.t * 9);
+      const L = [V(-.37, .026, .39), V(-.15, .8 + sh, .07)], Rr = [V(.42, .27, -.32), V(.15, .8 - sh, .07)];
+      const a = L[0].lerp(L[1], u), b = Rr[0].lerp(Rr[1], u);
+      r.arms[0].reach(a.x, a.y, a.z, -1, .15, .55); r.arms[1].reach(b.x, b.y, b.z, 1, .15, .55);
+      if (r.head) r.head.rotation.x = -.15 + .35 * u;
+    });
     // camera: the swing in from street level, MJ set down, over his shoulder up at the screen, front on to the lamp, the wide
     const shots = [
       [0, t => { const p = swingAt(Math.min(t, 8.2)).p; const pa = p.clone().sub(corner).dot(AV); return [P(Math.max(-9, pa - 8), 1, 2.5 + p.y * .5), p.clone().add(V(0, .4, 0)), 46]; }],
-      [8.2, t => { const u = sm((t - 8.2) / 3.5); return [P(-12.5, -4.5, 1.8 + 5 * u), mjP.clone().setY(1.2).lerp(perchP, u), 42]; }],
+      [8.2, t => { const u = sm((t - 10.3) / 1.6); return [camMJ.clone().add(V(0, 3.2 * u, 0)), mjP.clone().setY(1.25).lerp(perchP, u), 38 + 6 * u]; }],
       [12.2, t => { const u = sm((t - 12.2) / 8); return [perchP.clone().addScaledVector(ST, -3.4).addScaledVector(AV, 2.6).setY(10.9 + .4 * u), sg.position.clone().lerp(perchP, -.02), 46 - 6 * u]; }],
       [21, t => { const u = sm((t - 21) / 13), f = perchP.clone().add(V(0, .7, 0)), ds = sg.position.clone().sub(perchP).setY(0).normalize(), side = V(-ds.z, 0, ds.x); return [f.clone().addScaledVector(ds, 8.5 - 3.5 * u).addScaledVector(side, 2.5 - 1.5 * u).setY(8.4 + .5 * u), f, 46 - 8 * u]; }],
       [35, t => { const u = sm((t - 35) / 13); return [P(-62 - 20 * u, -2, 6 + 16 * u), P(4, -2, 8), 52]; }],
