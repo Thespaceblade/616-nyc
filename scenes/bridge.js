@@ -12,7 +12,8 @@
   const { base, cam, inLand } = SC._h;
   const pi = Math.PI, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), lerp = (a, b, u) => a + (b - a) * u, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const ZE = 600, WY = -32;         // the Harlem River, 31 m (103 ft) under the arch crown; shared ground (the bluffs) at 0
+  const ZA = -800, ZB = 600, WY = -32;   // the gorge runs north (-z) to 800 m and south to 600 m, as far as the city's ground data goes
+         // the Harlem River, 31 m (103 ft) under the arch crown; shared ground (the bluffs) at 0
   const DY = 4;          // the roadway: about 36 m over the water
   const HALF = 19.6;     // half the deck: 8 lanes, shoulders, median, parapets (widened 30 ft in 2009-13)
   const SPAN = 169;      // main arch, 555 ft between skewbacks
@@ -139,11 +140,107 @@
       roof: roofPts ? taper(extrudeProfile(roofPts, p.W - .12, .02), .2, belt, top + .05) : null,
     };
   }
+  // ---- close-range cars: lofted bodies (rounded hood, roof and flanks, cut wheel arches) and a separate greenhouse.
+  // z runs along the car (front +z), x across. top: the body's top line rear to front; gl: [rear base, rear top,
+  // front top, front base, roof height] of the glass.
+  const SHAPE = {
+    sedan: { L: 4.9, W: 1.86, r: .34, wb: 2.85, ax: .05, yb: .3, top: [[-2.45, .62], [-2.42, .86], [-2.3, .97], [-1.6, 1.0], [1.05, .97], [1.3, .93], [2.2, .8], [2.45, .6]], gl: [-1.62, -.98, .32, 1.2, 1.44] },
+    compact: { L: 4.35, W: 1.8, r: .32, wb: 2.6, ax: .05, yb: .3, top: [[-2.17, .62], [-2.16, .94], [-2.05, 1.0], [1.0, .95], [1.95, .8], [2.17, .6]], gl: [-2.06, -1.82, .22, 1.06, 1.46] },
+    suv: { L: 4.95, W: 1.95, r: .38, wb: 2.9, ax: .05, yb: .4, top: [[-2.47, .66], [-2.46, 1.1], [1.2, 1.08], [2.25, .98], [2.47, .72]], gl: [-2.39, -2.25, .55, 1.26, 1.78] },
+    crossover: { L: 4.65, W: 1.88, r: .36, wb: 2.75, ax: .05, yb: .36, top: [[-2.32, .62], [-2.31, 1.0], [-2.15, 1.05], [1.1, 1.0], [2.1, .9], [2.32, .66]], gl: [-2.18, -1.9, .4, 1.15, 1.62] },
+    minivan: { L: 5.15, W: 1.98, r: .35, wb: 3.05, ax: .1, yb: .34, top: [[-2.57, .62], [-2.56, 1.04], [1.4, 1.02], [2.35, .88], [2.57, .64]], gl: [-2.49, -2.36, .8, 1.6, 1.78] },
+    pickup: { L: 5.85, W: 2.0, r: .4, wb: 3.68, ax: .1, yb: .45, top: [[-2.92, .72], [-2.91, 1.15], [-.6, 1.16], [1.35, 1.18], [2.55, 1.12], [2.92, .86]], gl: [-.56, -.46, .74, 1.4, 1.9], bed: [-2.85, -.66] },
+  };
+  SHAPE.taxi = SHAPE.sedan; SHAPE.police = SHAPE.crossover;
+  const HI = {};
+  const prof = (pts, z) => { if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { const [a, b] = pts[i - 1], [c, d] = pts[i], u = (z - a) / (c - a || 1); return lerp(b, d, u); } return pts[pts.length - 1][1]; };
+  // A closed loft through cross-sections (rounded rectangles), capped at both ends.
+  function loft(stations) {
+    const pos = [], idx = [];
+    const ring = ({ z, yb, yt, hb, ht, rt, rb }) => {
+      const pts = [];
+      const arc = (cx, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+      arc(hb - rb, yb + rb, rb, -pi / 2, 0, 1); arc(ht - rt, yt - rt, rt, 0, pi / 2, 2);
+      arc(-ht + rt, yt - rt, rt, pi / 2, pi, 2); arc(-hb + rb, yb + rb, rb, pi, pi * 1.5, 1);
+      return pts.map(([x, y]) => [x, y, z]);
+    };
+    const rings = stations.map(ring), n = rings[0].length;
+    rings.forEach(r => r.forEach(q => pos.push(...q)));
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n, c = a + n, d = b + n; idx.push(a, b, c, b, d, c); }
+    for (const [j, flip] of [[0, true], [rings.length - 1, false]]) {   // end caps: a fan from the section's centre
+      const cz = rings[j][0][2], c = pos.length / 3, cy = (stations[j].yb + stations[j].yt) / 2; pos.push(0, cy, cz);
+      for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; flip ? idx.push(c, b, a) : idx.push(c, a, b); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function hiGeo(type) {
+    if (HI[type]) return HI[type];
+    const p = SHAPE[type], L2c = p.L / 2, hw0 = p.W / 2, R = p.r + .07, axles = [p.ax - p.wb / 2, p.ax + p.wb / 2];
+    const zs = []; for (let z = -L2c; z < L2c - .01; z += .18) zs.push(z); zs.push(L2c);
+    axles.forEach(a => { for (let d = -R; d <= R + .001; d += R / 3) zs.push(a + d); }); zs.sort((a, b) => a - b);
+    const Z = zs.filter((z, i) => !i || z - zs[i - 1] > .03);
+    const plan = z => { const e = Math.max(0, Math.abs(z) - (L2c - .55)) / .55; return hw0 * (1 - .13 * e * e) * (1 - .015 * (z / L2c) ** 2); };
+    const body = loft(Z.map(z => {
+      let yb = p.yb; axles.forEach(a => { const d = Math.abs(z - a); if (d < R) yb = Math.max(yb, p.r + Math.sqrt(R * R - d * d)); });
+      const yt = prof(p.top, z), hb = plan(z), end = Math.abs(z) > L2c - .02;
+      return { z, yb: Math.min(yb, yt - .1), yt: end ? yt - .06 : yt, hb: end ? hb - .1 : hb, ht: (end ? hb - .1 : hb) - .07, rt: Math.min(.2, (yt - yb) * .45), rb: .05 };
+    }));
+    const [zr0, zr1, zf1, zf0, roof] = p.gl, belt = z => prof(p.top, z) - .015;
+    const hRoof = z => z < zr1 ? lerp(belt(zr0), roof, Math.sqrt(sm((z - zr0) / (zr1 - zr0)))) : z > zf1 ? lerp(roof, belt(zf0), sm((z - zf1) / (zf0 - zf1)) ** 1.15) : roof + .025 * Math.sin(pi * (z - zr1) / (zf1 - zr1));
+    const gz = []; for (let i = 0; i <= 12; i++) gz.push(lerp(zr0, zf0, i / 12));
+    const glass = loft(gz.map(z => { const b = belt(z), h = Math.max(b + .03, hRoof(z)), hb = plan(z) - .05; return { z, yb: b - .04, yt: h, hb, ht: hb * .8, rt: Math.min(.1, (h - b) * .4), rb: .01 }; }));
+    const rz = []; for (let i = 0; i <= 8; i++) rz.push(lerp(zr1 + .06, zf1 - .06, i / 8));
+    const roofG = loft(rz.map(z => { const h = hRoof(z) + .018, hb = (plan(z) - .05) * .8 + .015; return { z, yb: h - .08, yt: h, hb, ht: hb - .02, rt: .06, rb: .01 }; }));
+    return HI[type] = { p, body, glass, roof: roofG, axles, belt, hRoof, plan };
+  }
+  const tyreHi = new T.CylinderGeometry(1, 1, 1, 14).rotateZ(pi / 2), hubHi = new T.CylinderGeometry(1, 1, 1, 10).rotateZ(pi / 2);
+  function vehicleHi(k, col, type, o) {
+    const G = hiGeo(type), p = G.p, W = p.W, [zr0, zr1, zf1, zf0, roof] = p.gl;
+    k.geo(G.body, Mt.paint, col); k.geo(G.glass, Mt.glass, '#26323c'); k.geo(G.roof, Mt.paint, col);
+    // pillars in body colour along the glass edges
+    const side = (z, y) => (G.plan(z) - .05) * lerp(1, .8, clamp((y - G.belt(z)) / Math.max(.05, roof - G.belt(z)), 0, 1)) + .012;
+    for (const sx of [-1, 1]) {
+      const A0 = [sx * side(zf0 - .05, G.belt(zf0)), G.belt(zf0 - .05), zf0 - .05], A1 = [sx * side(zf1, roof), roof - .05, zf1];
+      k.rod(Mt.paint, col, A0, A1, .045);
+      const C0 = [sx * side(zr0 + .05, G.belt(zr0)), G.belt(zr0 + .05), zr0 + .05], C1 = [sx * side(zr1, roof), roof - .06, zr1];
+      if (zr1 - zr0 > .2) k.rod(Mt.paint, col, C0, C1, type === 'sedan' || type === 'taxi' ? .12 : .06);
+      const bz = lerp(zr1, zf1, type === 'minivan' ? .62 : .5);
+      k.rod(Mt.paint, col, [sx * side(bz, G.belt(bz)), G.belt(bz), bz], [sx * side(bz, roof), roof - .05, bz], .05);
+      if (type === 'suv' || type === 'minivan' || type === 'crossover') { const dz = lerp(zr0, zr1, .5) + .45; k.rod(Mt.paint, col, [sx * side(dz, G.belt(dz)), G.belt(dz), dz], [sx * side(dz, roof), roof - .05, dz], .06); }
+      k.box(Mt.paint, col, sx * (G.plan(zf0 - .25) + .04), G.belt(zf0) + .06, zf0 - .25, .1, .07, .12);   // mirror
+    }
+    if (p.bed) { k.box(Mt.matte, '#1d1e20', 0, 1.0, (p.bed[0] + p.bed[1]) / 2, W - .26, .05, p.bed[1] - p.bed[0] - .08); k.box(Mt.paint, col, 0, 1.1, -.62, W - .1, .12, .06); }
+    k.box(Mt.matte, '#1a1b1c', 0, p.yb - .02, p.ax, W - .22, .03, p.L - .7);   // underbody
+    // wheels in their arches, with dark wells so nothing shows through
+    for (const za of G.axles) {
+      k.box(Mt.matte, '#0f1011', 0, p.r + .1, za, W - .3, p.r * 1.7, (p.r + .07) * 1.9);
+      for (const sx of [-1, 1]) {
+        k.part(tyreHi, Mt.matte, '#151515', k.mat(sx * (W / 2 - .15), p.r, za, .23, p.r, p.r));
+        k.part(hubHi, Mt.metal, o.hub || '#a8adb1', k.mat(sx * (W / 2 - .03), p.r, za, .02, p.r * .62, p.r * .62));
+        k.part(hubHi, Mt.matte, '#2a2c2e', k.mat(sx * (W / 2 - .02), p.r, za, .015, p.r * .2, p.r * .2));
+      }
+    }
+    // faces: grille, headlamps wrapping the corners, tail lamps, bumpers, plates
+    const fz = p.L / 2, rzE = -p.L / 2, hy = prof(p.top, fz - .12) - .14, ty = prof(p.top, rzE + .1) - .14;
+    k.box(Mt.matte, '#141516', 0, hy - .1, fz - .03, W * .42, .16, .06);
+    k.box(Mt.matte, '#1e1f21', 0, p.yb + .14, fz - .04, W - .12, .2, .1); k.box(Mt.matte, '#1e1f21', 0, p.yb + .14, rzE + .04, W - .12, .2, .1);
+    for (const sx of [-1, 1]) {
+      k.box(Mt.lit, '#f3f1ea', sx * W * .34, hy, fz - .07, W * .24, .09, .1, 0, -sx * .18, 0);
+      k.box(Mt.lit, '#dfe7ef', sx * W * .43, hy - .02, fz - .2, .05, .07, .25);
+      k.box(Mt.lit, o.brake ? '#ff2a1a' : '#8a0f10', sx * W * .37, ty, rzE + .05, W * .22, .1, .08, 0, sx * .15, 0);
+      k.box(Mt.lit, o.brake ? '#ff2a1a' : '#7a0e10', sx * (W / 2 - .02), ty, rzE + .22, .04, .09, .28);
+    }
+    k.box(Mt.paint, '#e9e7dc', 0, p.yb + .3, rzE + .01, .32, .16, .02);
+    if (o.door) k.at(-W / 2 + .02, 0, zf0 - .2, -o.door, () => { k.box(Mt.paint, col, -.03, (p.yb + G.belt(zf0)) / 2 + .05, -.55, .06, G.belt(zf0) - p.yb - .05, 1.1); k.box(Mt.glass, '#26323c', -.03, G.belt(zf0) + .2, -.52, .04, .36, .95); });
+    if (type === 'taxi') { k.box(Mt.lit, '#fff4c8', 0, roof + .1, (zr1 + zf1) / 2, .62, .2, .26); k.box(Mt.paint, '#111', 0, .66, 0, W + .01, .05, 3.2); }
+    if (type === 'police') { k.box(Mt.paint, '#1d3f8f', 0, .78, 0, W + .01, .16, 3.4); k.box(Mt.metal, '#222', 0, roof + .06, zf1 - .4, 1.25, .08, .3); }
+  }
   const tyre = new T.CylinderGeometry(1, 1, 1, 8).rotateZ(pi / 2), hub = new T.CylinderGeometry(1, 1, 1, 6).rotateZ(pi / 2);
   // A car on the road at y = 0 in kit-local space, front toward +z.
   function vehicle(k, x, y, z, ry, col, type = 'sedan', o = {}) {
     k.at(x, y, z, ry, () => {
       if (type === 'truck' || type === 'flatbed' || type === 'semi' || type === 'bus') return bigRig(k, col, type, o);
+      if (o.hi && SHAPE[type]) return vehicleHi(k, col, type, o);
       const G = carGeo(type), p = G.p, W = p.W;
       k.geo(G.body, Mt.paint, col);
       k.geo(G.glass, Mt.glass, '#2c3a46');
@@ -351,10 +448,10 @@
   // the hanging-car rescue from off the south edge, then back out as the Goblin's glider comes in.
   const SHOTS = [
     { p: [-95, 31, 205], t: [4, -3, -8], fov: 44, hold: 10, drift: .08 },
-    { p: [-9.5, DY + 3.3, 17.2], t: [5.5, DY + 5.4, 8.4], fov: 54, hold: 9, drift: .05, move: 7, via: [[-58, DY + 16, 88], [-34, DY + 5, 30]] },
-    { p: [30, DY + 8.5, -6.5], t: [-14, DY + 3.5, 8], end: [-20, DY + 6.6], fov: 52, hold: 9, track: 1, move: 4, via: [[-6, DY + 9, 4], [6, DY + 10, -4]] },
+    { p: [-10.5, DY + 3.4, 17.6], t: [4.5, DY + 3.9, 7.8], fov: 46, hold: 9, drift: .05, move: 7, via: [[-58, DY + 16, 88], [-34, DY + 5, 30]] },
+    { p: [22, DY + 6.4, -2], t: [-2, DY + 3.5, 8.5], end: [-7, DY + 4.0], fov: 36, hold: 9, track: 1, move: 4, via: [[-6, DY + 9, 4], [6, DY + 10, -4]] },
     { p: [-12.5, DY + 3.7, 29.5], t: [-4.5, DY + .9, 17.6], fov: 50, hold: 10, drift: .1, move: 6, via: [[-30, DY + 6.5, 8], [-26, DY + 4, 27]] },
-    { p: [-95, 31, 205], t: [4, -3, -8], fov: 44, hold: 0, move: 9, via: [[-6, DY + 24, 70], [-50, 36, 150]] },
+    { p: [-95, 31, 205], t: [4, -3, -8], fov: 44, hold: 0, move: 9, via: [[-10, DY + 13, 66], [-52, 29, 150]] },
   ];
   const TOT = SHOTS.reduce((a, s, i) => a + s.hold + (i ? s.move : 0), 0);   // 64 s
   // Action timeline (loop seconds).
@@ -381,7 +478,7 @@
     // ---- the river's banks in local coordinates, every 25 m along the river
     const ZS = [], XL = [], XR = [];
     let guess = 0;
-    for (let z = -ZE - 50; z <= ZE + 50; z += 25) {
+    for (let z = ZA - 50; z <= ZB + 50; z += 25) {
       let best = null;
       for (let x = -460; x <= 500; x += 2) {
         const [wx, wz] = W2(x, z); if (dry(wx, wz)) continue;
@@ -397,12 +494,12 @@
     // ---- carve bands: Manhattan bluff (60 m: slope + Harlem River Drive terrace), Bronx (95 m: slope, Major Deegan, Metro-North)
     const GM = 60, GB = 95, SM = 36, SB = 42, TER = -26.6;
     const quads = [], edges = [];
-    for (let z = -ZE; z < ZE; z += 200) {
+    for (let z = ZA; z < ZB; z += 200) {
       const z1 = z + 200, c0 = (xl(z) + xr(z)) / 2, c1 = (xl(z1) + xr(z1)) / 2;
       const qm = [[xl(z) - GM, z], [c0, z], [c1, z1], [xl(z1) - GM, z1]], qb = [[c0, z], [xr(z) + GB, z], [xr(z1) + GB, z1], [c1, z1]];
       quads.push(qm, qb); edges.push([qm[0], qm[3]], [qb[1], qb[2]]);
-      if (z === -ZE) edges.push([qm[0], qm[1]], [qb[0], qb[1]]);
-      if (z1 === ZE) edges.push([qm[3], qm[2]], [qb[2], qb[3]]);
+      if (z === ZA) edges.push([qm[0], qm[1]], [qb[0], qb[1]]);
+      if (z1 === ZB) edges.push([qm[3], qm[2]], [qb[2], qb[3]]);
     }
     const inQuad = (x, z) => quads.some(q => pip(x, z, q));
     const dOut = (x, z) => { let d = 1e9; for (const [a, b] of edges) d = Math.min(d, segDist(x, z, a, b)); return d; };
@@ -417,7 +514,7 @@
       const u = sm(d / sl), n = (noise(x * .09, z * .09) * 1.4 + noise(x * .31, z * .31) * .5) * Math.sin(pi * Math.min(1, d / sl));
       let y = TER * u + n * 2.2;
       if (dW < 4.5) y = lerp(WY + .4, y, sm(dW / 4.5));
-      y *= sm((ZE - Math.abs(z)) / 160);   // the gorge eases back up to the city's ground toward the band ends, far off in the haze
+      y *= sm(Math.min(z - ZA, ZB - z) / 170);   // the gorge eases back up to the city's ground toward the band ends, far off in the haze
       if (info) { info.man = man; info.dW = dW; info.d = d; info.slope = d < sl; }
       return Math.min(0, y);
     }
@@ -460,7 +557,7 @@
     {
       // 3 m cells near the bridge, 6 m rows toward the band ends (far off in the haze)
       const step = 3, X0 = Math.floor((Math.min(...XL) - GM - 6) / 3) * 3, X1 = Math.ceil((Math.max(...XR) + GB + 6) / 3) * 3, ZR = [];
-      for (let z = -ZE; z <= ZE; z += Math.abs(z) < 600 ? 3 : 6) ZR.push(z);
+      for (let z = ZA; z <= ZB; z += Math.abs(z) < 450 ? 3 : 6) ZR.push(z);
       const nx = Math.round((X1 - X0) / step) + 1, nz = ZR.length;
       const H = new Float32Array(nx * nz), IN = new Uint8Array(nx * nz), info = {}, C = new Float32Array(nx * nz * 3);
       const rockC = new T.Color('#6f685d'), litter = new T.Color('#6b5233'), litter2 = new T.Color('#7c5d2c'), grass = new T.Color('#59603f'), rip = new T.Color('#8a857b'), mud = new T.Color('#4d4a40'), c = new T.Color();
@@ -497,13 +594,13 @@
         if (!far) tk.part(crown, Mt.leaf, FALL[R() * FALL.length | 0], tk.mat(x + (R() - .5) * h * .3, y + h * .55, z + (R() - .5) * h * .3, h * .24, h * .26, h * .24, R(), R() * 3, R()));
       };
       let nt = 0;
-      for (let z = -ZE + 40; z < ZE - 40; z += Math.abs(z) < 760 ? 5 : 8) for (let s of [-1, 1]) {
+      for (let z = ZA + 40; z < ZB - 40; z += Math.abs(z) < 450 ? 5 : 8) for (let s of [-1, 1]) {
         const L0 = xl(z), R0 = xr(z);
         for (let d = 4; d < (s < 0 ? GM : GB); d += 5) {
           const x = (s < 0 ? L0 - d : R0 + d) + (R() - .5) * 3, zz = z + (R() - .5) * 3;
           const yy = hgt(x, zz, info); if (!info.slope || info.dW < 6) continue;
           if (Math.abs(zz) < 26 && Math.abs(x) < 430) continue;   // under the deck: rubble and shade only
-          if (R() < (s < 0 ? .7 : .45)) { tree(x, yy, zz, .8 + R() * .5, Math.abs(zz) > 760); nt++; }
+          if (R() < (s < 0 ? .7 : .45)) { tree(x, yy, zz, .8 + R() * .5, Math.abs(zz) > 450); nt++; }
         }
       }
       // the park on the bluff tops (the city's own park polygons), within reach of the camera
@@ -524,7 +621,7 @@
     // ================================================================ the riverside: Harlem River Drive, Metro-North, the Major Deegan
     const ribbonGeo = (off, w, man) => {   // a strip along the river at a distance off from the shore
       const pos = [], uv = [], idx = [];
-      for (let z = -ZE + 10, i = 0; z <= ZE - 10; z += 10, i++) {
+      for (let z = ZA + 10, i = 0; z <= ZB - 10; z += 10, i++) {
         const c = man ? xl(z) - off : xr(z) + off, c2 = man ? xl(z + 1) - off : xr(z + 1) + off, tx = 1, tz = c2 - c, Lt = Math.hypot(tx, tz), nxv = tx / Lt, nzv = -tz / Lt;
         pos.push(c - nxv * w / 2, 0, z - nzv * w / 2, c + nxv * w / 2, 0, z + nzv * w / 2); uv.push(0, z / 8, w / 8, z / 8);
         if (i) idx.push(2 * i - 2, 2 * i, 2 * i - 1, 2 * i - 1, 2 * i, 2 * i + 1);
@@ -536,7 +633,7 @@
     strip(13, 15.5, true, TER + .06, asph);              // Harlem River Drive, two lanes each way
     strip(10, 8, false, TER + .05, ballast);             // Metro-North Hudson Line, two tracks
     strip(38, 30, false, TER + .06, asph);               // Major Deegan Expressway, three lanes each way
-    const along = (fn) => { for (let z = -ZE + 20; z < ZE - 20; z += 12) fn(z); };
+    const along = (fn) => { for (let z = ZA + 20; z < ZB - 20; z += 12) fn(z); };
     along(z => {
       for (const [off, man, col, dash] of [[13, true, '#d8b43a', 0], [9.2, true, '#e8e6df', 1], [16.8, true, '#e8e6df', 1], [38, false, '#d8b43a', 0], [28.7, false, '#e8e6df', 1], [33.3, false, '#e8e6df', 1], [42.7, false, '#e8e6df', 1], [47.3, false, '#e8e6df', 1]]) {
         const c = man ? xl(z) - off : xr(z) + off, c2 = man ? xl(z + 6) - off : xr(z + 6) + off;
@@ -555,13 +652,13 @@
       for (const [off, man, sgn] of lanesF) for (let i = 0; i < 9; i++) {
         const im = ims[R() * ims.length | 0]; if (im.used >= im.n) continue;
         const id = im.used++; im.b.setColorAt(id, cc.set(PAINT[R() * PAINT.length | 0])); im.gl.setColorAt(id, cc.set('#141b22'));
-        flows.push({ im, id, off, man, sgn, s: R() * (2 * ZE - 40), v: 13 + R() * 6 });
+        flows.push({ im, id, off, man, sgn, s: R() * (ZB - ZA - 40), v: 13 + R() * 6 });
       }
       ims.forEach(im => { im.b.count = im.gl.count = im.used; });
       const M4 = new T.Matrix4(), Q = new T.Quaternion(), P3 = V(), S1 = V(1, 1, 1), Yax = V(0, 1, 0);
       S.up((t) => {
         for (const f of flows) {
-          const FL = 2 * ZE - 40, z = -ZE + 20 + ((f.s + f.sgn * f.v * t) % FL + FL) % FL, c = f.man ? xl(z) - f.off : xr(z) + f.off, c2 = f.man ? xl(z + 1) - f.off : xr(z + 1) + f.off;
+          const FL = ZB - ZA - 40, z = ZA + 20 + ((f.s + f.sgn * f.v * t) % FL + FL) % FL, c = f.man ? xl(z) - f.off : xr(z) + f.off, c2 = f.man ? xl(z + 1) - f.off : xr(z + 1) + f.off;
           P3.set(c, TER + .06, z); Q.setFromAxisAngle(Yax, Math.atan2(c2 - c, 1) + (f.sgn > 0 ? 0 : pi)); M4.compose(P3, Q, S1);
           f.im.b.setMatrixAt(f.id, M4); f.im.gl.setMatrixAt(f.id, M4);
         }
@@ -776,7 +873,7 @@
     }
 
     // ================================================================ the jam: the Cross Bronx at a dead stop, both ways
-    const OCK = V(8.5, DY + 5.6, 8.0);              // Ock's harness at full height, over the hole he came up through
+    const OCK = V(10.6, DY + 1.35, 5.6);            // Ock walking on his arms, body 2-3 m up, over the hole he came up through
     const SPA = V(-6, DY, LANES[2]);                // Spider-Man's perch: a white SUV in lane 3, facing Ock
     const VC = V(-4, DY, LANES[3]);                  // the administrator's car, lane 4
     const PICK = V(1.5, DY, LANES[1]);               // the car Ock picks up and throws
@@ -799,7 +896,7 @@
         if (!keepOut(cx, z, len, ty)) {
           const col = ty === 'taxi' ? '#f2c21b' : PAINT[R() * PAINT.length | 0];
           const door = near && R() < .35 && ty !== 'semi' && ty !== 'truck' ? .9 + R() * .3 : 0;
-          vehicle(k, cx, dy(cx), z, s * pi / 2 + (R() - .5) * .08, col, ty, { far: Math.abs(cx) > 110, brake: R() < .35, door, box: ['#ecebe6', '#d9d6cc', '#f1efe9', '#b9c3c9'][R() * 4 | 0] });
+          vehicle(k, cx, dy(cx), z, s * pi / 2 + (R() - .5) * .08, col, ty, { far: Math.abs(cx) > 110, hi: Math.abs(cx) < 75, hub: R() < .3 ? '#2b2d30' : '#a8adb1', brake: R() < .35, door, box: ['#ecebe6', '#d9d6cc', '#f1efe9', '#b9c3c9'][R() * 4 | 0] });
           if (door) abandoned.push([cx, z, s]);
         }
         x += len + 1.4 + R() * 2.6;
@@ -807,9 +904,9 @@
     }
     // police cruisers working up the Manhattan-bound shoulder from the Bronx end
     const bars = [];
-    for (const x of [64, 74]) { vehicle(k, x, DY, -17.1, -pi / 2, '#f4f4f2', 'police'); bars.push(x); }
+    for (const x of [64, 74]) { vehicle(k, x, DY, -17.1, -pi / 2, '#f4f4f2', 'police', { hi: 1 }); bars.push(x); }
     // Spider-Man's SUV and the administrator's sedan sit in their lanes until the action needs them
-    vehicle(k, SPA.x, DY, SPA.z, pi / 2, '#eeeeec', 'suv');
+    vehicle(k, SPA.x, DY, SPA.z, pi / 2, '#eeeeec', 'suv', { hi: 1 });
     // ---- the work zone: water-filled barrels, drums and cones closing lanes 1-2, the pipe truck, an arrow board
     for (let x = -46; x > -100; x -= 3.2) { const z = 8.4 - Math.max(0, (x + 60) / 14 * 0) ; k.cyl(Mt.paint, '#ef6a1d', x, DY + .5, z, .29, 1); for (const yy of [.3, .7]) k.cyl(Mt.paint, '#f3f0e8', x, DY + yy, z, .295, .1); k.cyl(Mt.matte, '#1c1c1c', x, DY + .05, z, .38, .1); }
     for (let x = -100; x < -46; x += 2.6) k.at(x, DY, 1.4, 0, () => { k.box(Mt.matte, '#1c1c1c', 0, .02, 0, .36, .04, .36); k.part(new T.ConeGeometry(.15, .72, 8), Mt.paint, '#ff6a1a', k.mat(0, .4, 0, 1, 1, 1)); k.cyl(Mt.paint, '#f2f2ee', 0, .42, 0, .1, .07); });
@@ -818,9 +915,9 @@
     for (const [px, py, pz] of [[-74.5, 0, -1.2], [-74.5, 0, 1.2], [-71.6, 0, -1.2], [-71.6, 0, 1.2], [-73, 2.05, 0]]) pipeAt(px, DY + 2.4 + py, LANES[1] + pz, pi / 2);
     pipeAt(-57, DY + 1.15, 3.2, .5);                                     // one rolled off across lane 1
     // the "taco": a sedan folded under a dropped pipe section
-    vehicle(k, -30, DY - .02, LANES[0], pi / 2 + .12, '#8e949a', 'sedan', { rx: 0, rz: 0 });
+    vehicle(k, -30, DY - .02, LANES[0], pi / 2 + .12, '#8e949a', 'sedan', { rx: 0, rz: 0, hi: 1 });
     pipeAt(-30.2, DY + 1.55, LANES[0] + .2, pi / 2 + 1.35);
-    vehicle(k, -23, DY + 1.48, LANES[1] - .3, pi / 2 - .4, '#1d3360', 'crossover', { rz: pi - .1 });   // one on its roof
+    vehicle(k, -23, DY + 1.48, LANES[1] - .3, pi / 2 - .4, '#1d3360', 'crossover', { rz: pi - .1, hi: 1 });   // one on its roof
     // arrow board trailer at the taper, amber lamps
     k.box(Mt.paint, '#f2a516', -102, DY + 1.6, 4.2, .2, 1.6, 3); k.box(Mt.matte, '#151515', -101.9, DY + 1.6, 4.2, .05, 1.4, 2.8); k.box(Mt.paint, '#f2a516', -102.5, DY + .55, 4.2, 2, .5, 1.6);
     const arrowLamps = []; for (let i = 0; i < 7; i++) arrowLamps.push(K.glow({ add: o => root.add(o) }, '#ffb020', .5, -101.8, DY + 1.6, 4.2 + 1.2 - i * .4, .9));
@@ -845,7 +942,7 @@
     const spray = (() => { const n = 260, pos = new Float32Array(n * 3), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); const m = new T.PointsMaterial({ map: K.dotTex, color: '#dfe9ee', size: .32, transparent: true, opacity: .85, depthWrite: false }); const o = new T.Points(geo, m); o.frustumCulled = false; root.add(o); const vel = []; for (let i = 0; i < n; i++) vel.push(V((R() - .8) * 10, 1 + R() * 6, (R() - .5) * 8)); return { o, pos, geo, vel, m, n }; })();
 
     // ---- the cars that move: the one Ock throws, the administrator's, the one in his claw while he rises
-    const mkCar = (ty, col) => { const g = new T.Group(), ck = kit(); vehicle(ck, 0, 0, 0, 0, col, ty, { brake: true }); ck.finish(g, true); root.add(g); return g; };
+    const mkCar = (ty, col) => { const g = new T.Group(), ck = kit(); vehicle(ck, 0, 0, 0, 0, col, ty, { brake: true, hi: 1 }); ck.finish(g, true); root.add(g); return g; };
     const thrown = mkCar('sedan', '#b9bdc0'), vcar = mkCar('compact', '#3d434b');
     const hooks = [V(-.55, 1.32, -.9), V(.55, 1.32, -.9)].map(p => { const o = new T.Object3D(); o.position.copy(p); vcar.add(o); return o; });
     const strands = [V(-.8, .9, -2.0), V(.8, .9, -2.0), V(-.75, .45, .4), V(.75, .45, .4)].map(p => { const o = new T.Object3D(); o.position.copy(p); vcar.add(o); return o; });
@@ -857,6 +954,11 @@
     // ---- Doctor Octopus: long dark coat, round dark glasses, the harness at his back; raised on his arms
     const og = new T.Group(); root.add(og);
     const ock = window.CH ? fig(og, 'docock', { pose: 'hover', externalArms: true, phase: .6 }) : null;
+    if (ock && og.children[0]) {   // Alfred Molina's build: broad and solid at 1.8 m; hair swept back to the collar
+      og.children[0].scale.set(1.1, 1, 1.12);
+      const hd = ock.rig && ock.rig.head;
+      if (hd) { const hm = std('#1d1a1a', .8); for (const [x, y, z, sx, sy, sz] of [[0, -.02, -.09, .125, .12, .08], [.075, -.05, -.06, .05, .09, .07], [-.075, -.05, -.06, .05, .09, .07]]) { const m = new T.Mesh(egg, hm); m.position.set(x, y, z); m.scale.set(sx, sy, sz); hd.add(m); } }
+    }
     const arms = [0, 1, 2, 3].map(() => tentacle(root, 64));
     const SIDE = [-1, 1, 1, -1], UPPER = [true, false, true, false];
     // ---- Spider-Man, Iron Spider, waldoes out: on the SUV (crouched), then at the broken parapet (pulling)
@@ -901,7 +1003,7 @@
       if (i === 1) return [V(18.5, DY + .05, 15.5), Yv, .8, 1];                                     // planted in lane 4
       if (i === 2) {                                                                                // the thrower
         const grab = ph(t, TL.grab[0], TL.grab[1]), lift = ph(t, TL.rise[0], TL.rise[1]), wind = ph(t, TL.wind[0], TL.wind[1]), sw = ph(t, TL.wind[1], TL.rel), back2 = ph(t, TL.rel + .3, TL.rel + 2.5);
-        const rest = V(15, DY + 6.5, 12), over = V(9.5 + 1.2 * wind - 4 * sw, DY + 10.6 + .4 * Math.sin(t * .9) - 1.5 * sw, 6.6);
+        const rest = V(14.5, DY + 4.2, 11), over = V(9.5 + 1.2 * wind - 4 * sw, DY + 8.4 + .4 * Math.sin(t * .9) - 1.5 * sw, 6.6);
         let p = rest.clone().lerp(PICK.clone().add(V(0, 1.6, 0)), grab).lerp(over, lift);
         if (t > TL.rel) p = over.clone().lerp(rest, back2);
         const reach = ph(t, TL.reach[0], TL.reach[1]);
@@ -910,14 +1012,14 @@
       }
       // i === 3: swats the administrator's car through the parapet, then tears at the suit
       const sw = ph(t, TL.swat[0] - .8, TL.swat[0]), hit = ph(t, TL.swat[0], TL.swat[1]), rec = ph(t, TL.swat[1], TL.swat[1] + 1.5), reach = ph(t, TL.reach[0] + .8, TL.reach[1] + .8);
-      let p = V(12, DY + 4.5, 15.5);
+      let p = V(13, DY + 3.5, 13);
       p.lerp(V(-1, DY + 1.4, 12.2), sw).lerp(V(-6.5, DY + 1.0, 17.0), hit).lerp(V(4, DY + 4.0, 15), rec);
       if (reach > 0) p.lerp(SPC.clone().add(V(.45 + .1 * Math.sin(t * 2.6), 1.15, -.5)), reach);
       return [p, reach > .5 ? V(1, .3, .3).normalize() : V(1, .2, 0).normalize(), .5, 1];
     }
     function ockPose(t) {
       const sink = ph(t, TL.sink[0], TL.sink[1]) * (1 - ph(t, TL.rise[0], TL.rise[1]));
-      og.position.set(OCK.x, OCK.y - 2.6 * sink + .15 * Math.sin(t * 1.1), OCK.z);
+      og.position.set(OCK.x + .25 * Math.sin(t * .7), OCK.y - 3.8 * sink + .12 * Math.sin(t * 1.1), OCK.z + .2 * Math.cos(t * .5));
       const toSp = t > 36 ? SPC.clone().sub(og.position) : V(-1, 0, .05);
       og.rotation.set(0, Math.atan2(toSp.x, toSp.z), .04 * Math.sin(t * .8));
       og.updateMatrixWorld(true);
@@ -941,8 +1043,8 @@
       if (t < TL.grab[1]) { thrown.position.copy(PICK); thrown.rotation.set(0, pi / 2, 0); }
       else if (t < tRel) { const u = ph(t, TL.grab[1], TL.grab[1] + 2.5); thrown.position.copy(PICK).lerp(heldPos, u); thrown.rotation.set(-.3 * u + .1 * Math.sin(t), pi / 2 + .9 * u, .5 * u); }
       else if (t < tHit) {
-        const u = (t - tRel) / TL.fly, P0 = V(6.7, DY + 9.6, 6.6);
-        thrown.position.set(lerp(P0.x, LAND.x, u), lerp(P0.y, LAND.y, u) - 1.6 * Math.sin(pi * u), lerp(P0.z, LAND.z, u));
+        const u = (t - tRel) / TL.fly, P0 = V(6.7, DY + 7.1, 6.6);
+        thrown.position.set(lerp(P0.x, LAND.x, u), lerp(P0.y, LAND.y, u * u), lerp(P0.z, LAND.z, u));   // flung flat, falling faster as it goes
         thrown.rotation.set(-.3 + 1.2 * u, pi / 2 + .9 - .7 * u, .5 + pi * 1.4 * u);
       } else { const u = ph(t, tHit, tHit + 1.8), e = 1 - (1 - u) * (1 - u); thrown.position.set(lerp(LAND.x, -53, e), DY + .78 + .9 * Math.sin(pi * Math.min(1, u * 2.2)) * (1 - u), lerp(LAND.z, 3.6, e)); thrown.rotation.set(-.3 + 1.2 + .2 * e, pi / 2 + .2 + 1.2 * e, .5 + pi * 1.4 + pi * .6 * e); }
       // the barrels and the burst of water
@@ -954,7 +1056,7 @@
       spA.visible = t < TL.swap; spC.visible = !spA.visible;
       if (spA.visible) {
         const j = ph(t, TL.jump[0], TL.jump[1]), up = Math.sin(pi * j);
-        spA.position.set(lerp(SPA.x, -13, j), DY + lerp(1.92, 0, j) + 3.6 * up, lerp(SPA.z, 11.2, j)); spA.rotation.y = pi / 2;   // facing +x, toward Ock
+        spA.position.set(lerp(SPA.x, -13, j), DY + lerp(1.92, 0, j) + 7.0 * up, lerp(SPA.z, 11.2, j)); spA.rotation.y = pi / 2;   // facing +x, toward Ock
         spAflip.rotation.x = j > 0 && j < 1 ? -pi * 2 * sm(j) : 0;
       }
       // the administrator's car: in lane 4, swatted to the edge, over it, held on webs, hauled back a little
@@ -998,12 +1100,12 @@
     if (peterA) S.labelObj('Spider-Man', spA, 2.4);
     if (ock) S.labelObj('Doctor Octopus', og, 2.8);
     S.cam = cam(toW(SHOTS[0].p), toW(SHOTS[0].t), SHOTS[0].fov); S.camPlanned = true; S.swing = 1e-6;
-    loop(S, toW, () => clock, () => thrown.position);
+    loop(S, toW, () => clock, () => thrown.position, () => spA.visible ? spA.position : spC.position);
     S.anchors.bridge = root; if (ock) S.anchors.ock = og; if (peterA) S.anchors.spidey = spA;
   };
 
   // A loop through SHOTS: hold (with a slow drift, or tracking the thrown car), then a spline move to the next.
-  function loop(S, toW, clockOf, carOf) {
+  function loop(S, toW, clockOf, carOf, spOf) {
     const q = new URLSearchParams(location.search), pin = q.has('bt') ? +q.get('bt') : null;
     const W = a => V(...toW(a));
     const legs = []; let tot = 0;
@@ -1014,23 +1116,27 @@
     const P0 = V(), Q0 = V(), tmp = V(), car = V();
     function held(s, u, out, look) {
       if (s.track) {   // ride along the median shoulder with the thrown car
-        const c = carOf ? car.copy(carOf()) : car.set(0, 0, 0), e = sm(clamp((u * s.hold - 1.2) / 6.2, 0, 1));
+        // from behind Ock along the westbound lanes, closing on Spider-Man as the car goes over him, then on to where it lands
+        const lt = u * s.hold, c = carOf ? car.copy(carOf()) : car.set(0, 0, 0), sp = spOf ? spOf() : c, e = sm(clamp((lt - .8) / 4.4, 0, 1));
         const p = V(lerp(s.p[0], s.end[0], e), lerp(s.p[1], s.end[1], e), s.p[2]);
         out.copy(W(p.toArray()));
-        const tl = V(...s.t).lerp(V(c.x - 2, c.y + .8, c.z), sm(clamp((u * s.hold - .6) / 1.4, 0, 1)));
+        const mid = V((c.x + sp.x) / 2, (c.y + sp.y) / 2 + .9, (c.z + sp.z) / 2);
+        const tl = V(...s.t).lerp(mid, sm(clamp((lt - .6) / 1.6, 0, 1))).lerp(V(c.x + 3, c.y + .5, c.z), sm(clamp((lt - 5.6) / 1.6, 0, 1)));
         look.copy(W(tl.toArray())); return;
       }
       const t = W(s.t), p = W(s.p), a = (u - .5) * (s.drift || 0), d = p.clone().sub(t);
       out.set(t.x + d.x * Math.cos(a) + d.z * Math.sin(a), p.y, t.z - d.x * Math.sin(a) + d.z * Math.cos(a)); look.copy(t);
     }
-    function pose(t) {
+    let pose = function (t) {
       t = ((t % tot) + tot) % tot;
       const Lg = legs.find(l => t >= l.t0 && t < l.t0 + l.d) || legs[0], u = (t - Lg.t0) / Lg.d;
       if (Lg.kind === 'hold') { held(Lg.s, u, P0, Q0); return Lg.s.fov; }
       const e = sm(u); Lg.path.getPointAt(e, P0);
       held(Lg.a, 1, tmp, Q0); const qa = Q0.clone(); held(Lg.b, 0, tmp, Q0); Q0.lerpVectors(qa, Q0.clone(), sm(Math.min(1, u * 1.2)));
       return Lg.a.fov + (Lg.b.fov - Lg.a.fov) * e;
-    }
+    };
+    const bc = q.has('bc') ? q.get('bc').split(',').map(Number) : null;   // a fixed bridge-local camera for checking details
+    if (bc) { const f0 = pose; pose = t => { f0(t); P0.copy(W(bc.slice(0, 3))); Q0.copy(W(bc.slice(3, 6))); return bc[6] || 40; }; }
     S.beatPose = t => { const f = pose(t); return { p: P0.toArray(), t: Q0.toArray(), fov: f }; };
     if (pin === -1) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, st = new WeakMap(), prev = S.cull;
