@@ -985,5 +985,7 @@ window.LOOK = (() => {
   }
 
   return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; },
-    world: (t, weather) => world(t, weather), sunDir, setTime, get now() { return LOOK_world; } };
+    world: (t, weather) => world(t, weather), sunDir, setTime, get now() { return LOOK_world; },
+    // engine.js, when it lets a scene go: the clock no longer holds it (it held every scene ever shown).
+    forget: S => { rigged.delete(S); } };
 })();

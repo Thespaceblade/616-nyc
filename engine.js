@@ -11,6 +11,37 @@
   const fmt = n => n.toLocaleString('en-US');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---------- scene code, fetched when a scene is about to be built
+  // The pages load the shared kit (city, landmarks, districts, the scene registry in scenes.js). Each scene's
+  // own files, and the figure kit every scene builder uses, are loaded here first, in this order. A scene
+  // file must be listed in NEED (with any scene file it borrows from) or it is never loaded; a key only its
+  // own file registers (SC.key = {...}) is listed in OWN so the pages know it before the file arrives.
+  const KIT = ['characters.js', 'chitauri.js'];
+  const NEED = {
+    rebirth: ['rebirth43.js'], liberty: ['liberty2024.js'], expo: ['expo2010.js'],
+    sanctum: ['scenes/sanctum.js'], village: ['scenes/village.js'], ferry: ['scenes/ferry.js'], coney: ['scenes/coney.js'],
+    reveal: ['scenes/reveal.js'], bridge: ['scenes/bridge.js'], times: ['scenes/times.js'], harlem: ['scenes/times.js', 'scenes/harlem.js'],
+    rockefeller: ['scenes/rockefeller.js'], gargantos: ['scenes/gargantos.js'], ultron: ['scenes/ultron.js'], void: ['scenes/void.js'],
+    grc: ['scenes/grc.js'], kitchen: ['scenes/kitchen.js'], josie: ['scenes/kitchen.js', 'scenes/josie.js'],
+    incursion: ['scenes/incursion.js'], roosevelt: ['scenes/roosevelt.js'], dodc: ['scenes/roosevelt.js', 'scenes/dodc.js'],
+  };
+  const OWN = ['incursion', 'roosevelt', 'dodc'];
+  if (window.SC) for (const k of OWN) if (!SC[k]) SC[k] = { lazy: true, build() { throw new Error(k + ' is not loaded'); } };
+  // Deploys stamp each file's content hash into V616 (tools/stamp.mjs), so cached copies are never stale.
+  const ver = p => { const h = window.V616 && V616.f && V616.f[p]; return h ? p + '?v=' + h : p; };
+  const scripts = new Map();
+  function script(src) {
+    if (!scripts.has(src)) scripts.set(src, [...document.scripts].some(s => s.getAttribute('src')?.split('?')[0] === src) ? Promise.resolve() : new Promise((ok, no) => {
+      const s = document.createElement('script'); s.src = ver(src); s.async = false;   // run in the order asked
+      s.onload = ok; s.onerror = () => { scripts.delete(src); s.remove(); no(new Error(src + ' did not load')); };
+      document.head.appendChild(s);
+    }));
+    return scripts.get(src);
+  }
+  // Fetched into the cache without running, for a scene that may come next (the next event in line).
+  const soon = key => { if (key === 'today' || !SC[key] && !NEED[key]) return; for (const src of KIT.concat(NEED[key] || [])) if (!scripts.has(src) && !document.querySelector(`link[data-src="${src}"]`)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = ver(src); l.dataset.src = src; document.head.appendChild(l); } };
+  const need = key => key === 'today' || !SC[key] && !NEED[key] ? Promise.resolve() : Promise.all(KIT.concat(NEED[key] || []).map(script));
+
   // ---------- views
   const views = [];
   const built = new Map(); // key -> finished scene, shared by every view that shows it
@@ -42,7 +73,16 @@
     const busy = new Set(views.map(v => v.key).concat(keep));
     for (const v of views) if (v.trip) { busy.add(v.trip.S.key); if (v.trip.fade) busy.add(v.trip.fade.S.key); }
     const extra = [...built.keys()].filter(k => !busy.has(k) && k !== 'today');
-    while (extra.length > 4) { const k = extra.shift(), S = built.get(k); built.delete(k); if (S.dispose) S.dispose(); else S.scene.traverse(o => { o.geometry?.dispose(); }); }
+    while (extra.length > 4) { const k = extra.shift(), S = built.get(k); built.delete(k); drop(S); }
+  }
+  // S.dispose (lib.js) lets go of materials and textures; the geometry is let go here, all but what a scene still
+  // kept shares (that would only be sent to the GPU again). Left alone, every scene ever visited stayed in memory:
+  // its buffers on the GPU, and its arrays through three's attribute cache.
+  function drop(S) {
+    if (S.dispose) S.dispose();
+    window.LOOK?.forget?.(S);
+    const keep = new Set(); for (const L of built.values()) L.scene.traverse(o => { if (o.geometry) keep.add(o.geometry); });
+    S.scene.traverse(o => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); });
   }
   function dolly(v, k) {
     if (!v.controls) return;
@@ -65,7 +105,7 @@
     return cache[id];
   }
   async function fetchData(id, onBytes) {
-    const res = await fetch(id.endsWith('.bin') || id.endsWith('.json') ? id : `data/s/${id}.json`);
+    const url = id.endsWith('.bin') || id.endsWith('.json') ? id : `data/s/${id}.json`, res = await fetch(window.V616 && V616.d ? url + '?v=' + V616.d : url);
     if (!res.ok) throw new Error(id + " HTTP " + res.status);
     const total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes && onBytes(got, total); }
@@ -132,9 +172,19 @@
     if (v.load) v.load.hidden = true; v.state = 'ready';
     if (S.flys) { v.controls.minDistance = 40; v.controls.maxDistance = 40000; }
     v.opts.onReady?.(v);
+    if (S.flys) soonPaint();
     if (v.pin) { const id = v.pin; v.pin = null; if (S.flys) flyToEvent(v, id); }
   }
 
+  // The facade atlas (facades.js) is painted the first time a scene's buildings need it, a seventh of a second
+  // inside the scene's build, and sent to the GPU in its first frame. With the map on screen and idle, do both
+  // ahead, in three separate moments, so the flight into the first scene does not carry them.
+  let painted = false;
+  const idle = f => setTimeout(() => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 3000 }) : f(), 400);
+  function soonPaint() {
+    if (painted || !K.facades?.init) return; painted = true;
+    setTimeout(() => idle(() => { const A = K.facades.init(); idle(() => { renderer.initTexture(A.albedo); idle(() => renderer.initTexture(A.data)); }); }), 1200);
+  }
   // Scenes in progress, shared so a view that switches away and back never builds the same scene twice.
   const building = new Map();
   function progress(key, text) { for (const v of views) if (v.key === key && v.load && v.state !== 'ready') v.load.textContent = text; }
@@ -177,6 +227,7 @@
     (function wait() { if (!views.some(v => v.trip && v.trip.leg && v.trip.speed > .15) || performance.now() - t0 > 5000) r(); else setTimeout(wait, 30); })();
   });
   async function buildScene(key) {
+    await need(key);
     const def = SC[key];
     if (!def) throw new Error('No scene ' + key);
     // The shared city (city.js): the detail tiles around the scene's origin, cached across scenes.
@@ -310,27 +361,76 @@
   // compile the scene while the questions it would block on are answered at once, the driver is polled until
   // all are built, and those stand-in programs are dropped. The real ones, built next by prime(), are then
   // the same sources again and come from the browser's program cache.
+  // The programs started here are the real ones, not stand-ins: three r147 waits on a program twice, when it
+  // checks it for errors (skipped here) and when it reads its uniforms (answered here with none). Once the
+  // driver has linked them all, the materials are told to read their uniforms again when first drawn, which
+  // no longer waits. No browser program cache is relied on (it missed for most programs during a flight).
+  const NOU = { seq: [], map: {} };
   function ahead(S, cam) {
     const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile');
     if (!ext || /[?&]ahead=0/.test(location.search)) return null;
-    const P = renderer.properties, fresh = [], made = [];
-    const real = { create: gl.createProgram, param: gl.getProgramParameter }, check = renderer.debug.checkShaderErrors;
-    gl.createProgram = function () { const p = real.create.call(gl); made.push(p); return p; };
-    gl.getProgramParameter = function (p, what) { return made.includes(p) ? (what === gl.LINK_STATUS ? true : 0) : real.param.call(gl, p, what); };
+    const list = renderer.info.programs, made = [], check = renderer.debug.checkShaderErrors;
+    list.push = function (p) { made.push([p, p.getUniforms]); p.getUniforms = () => NOU; return Array.prototype.push.call(this, p); };
     renderer.debug.checkShaderErrors = false;
     const post = aside(S);
     try { renderer.compile(S.scene, cam); } catch (e) { console.warn(e); }
     if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; }
-    renderer.debug.checkShaderErrors = check; gl.createProgram = real.create; gl.getProgramParameter = real.param;
+    try { shade(S, cam); } catch (e) { console.warn(e); }
+    renderer.debug.checkShaderErrors = check; delete list.push;
     if (!made.length) return null;
-    const seen = new Set();
-    S.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m && !seen.has(m)) { seen.add(m); const p = P.get(m).programs; if (p) for (const g of p.values()) if (made.includes(g.program)) { fresh.push(m); break; } } });
+    const P = renderer.properties, stub = new Set(made.map(m => m[0])), seen = new Set();
+    for (const [p, real] of made) p.getUniforms = real;
+    S.scene.traverse(o => { for (const m of [].concat(o.material || [], o.customDepthMaterial || [], o.customDistanceMaterial || [])) if (m && !seen.has(m)) { seen.add(m); const q = P.get(m); if (stub.has(q.currentProgram)) { q.currentProgram = null; q.uniformsList = null; q.__version = -1; } } });
     const t0 = performance.now();
     return {
-      done: () => performance.now() - t0 > 20000 || made.every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)),
-      // The stand-ins know nothing of their uniforms: let three forget them, and build each again when drawn.
-      end: () => { for (const m of fresh) m.dispose(); if (S.ms) { S.ms.ahead = Math.round(performance.now() - t0); S.ms.aheadN = made.length; } },
+      done: () => performance.now() - t0 > 20000 || made.every(([p]) => gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)),
+      end: () => {
+        // The errors three would have reported, now that asking no longer waits.
+        if (check) for (const [p] of made) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false) console.error('THREE.WebGLProgram: Shader Error', p.name, gl.getProgramInfoLog(p.program));
+        if (S.ms) { S.ms.ahead = Math.round(performance.now() - t0); S.ms.aheadN = made.length; }
+      },
     };
+  }
+  // The shadow passes draw every caster with a depth material of their own choosing (three's WebGLShadowMap
+  // getDepthMaterial), which renderer.compile never sees. Stand-ins with the same program parameters are
+  // compiled here in the same out-of-sight way; three shares a program among materials with equal parameters.
+  // The stand-ins live as long as the scene, so their programs are still there when its shadows first need them.
+  let shadeRT = null;
+  function shade(S, cam) {
+    if (!renderer.shadowMap.enabled) return;
+    const kinds = new Set(); S.scene.traverse(o => { if (o.isLight && o.castShadow) kinds.add(o.isPointLight ? 'dist' : 'depth'); });
+    if (!kinds.size) return;
+    const vsm = renderer.shadowMap.type === T.VSMShadowMap, flip = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide };
+    const mats = S._shade || (S._shade = new Map());
+    const stand = (m, kind) => {
+      const side = m.shadowSide != null ? m.shadowSide : vsm ? m.side : flip[m.side];
+      const key = [kind, side, !!m.map, !!m.alphaMap, m.alphaTest > 0, !!m.displacementMap, (m.clippingPlanes || []).length].join();
+      let d = mats.get(key);
+      if (!d) {
+        d = kind === 'dist' ? new T.MeshDistanceMaterial() : new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+        Object.assign(d, { side, map: m.map, alphaMap: m.alphaMap, alphaTest: m.alphaTest, displacementMap: m.displacementMap, clippingPlanes: m.clippingPlanes, clipShadows: m.clipShadows });
+        mats.set(key, d);
+      }
+      return d;
+    };
+    const fog = S.scene.fog, keep = [];
+    if (!shadeRT) shadeRT = new T.WebGLRenderTarget(1, 1);   // a shadow map is a plain target: linear, no tone mapping
+    renderer.setRenderTarget(shadeRT); S.scene.fog = null;   // a shadow pass draws with no scene, so no fog
+    try {
+      for (const kind of kinds) {
+        S.scene.traverseVisible(o => {   // a shadow pass skips hidden objects
+          if (!o.castShadow || !o.material || !(o.isMesh || o.isLine || o.isPoints)) return;
+          const c = kind === 'dist' ? o.customDistanceMaterial : o.customDepthMaterial;
+          keep.push([o, o.material]); o.material = c || (Array.isArray(o.material) ? o.material.map(m => stand(m, kind)) : stand(o.material, kind));
+        });
+        renderer.compile(S.scene, cam);
+        for (const [o, m] of keep) o.material = m; keep.length = 0;
+      }
+    } finally {
+      for (const [o, m] of keep) o.material = m;
+      S.scene.fog = fog; renderer.setRenderTarget(null);
+    }
+    if (!S._shadeOff) { const off = S.dispose; S._shadeOff = true; S.dispose = function () { for (const m of mats.values()) m.dispose(); mats.clear(); return off ? off.apply(this, arguments) : S.scene.traverse(o => { o.geometry?.dispose(); }); }; }
   }
   // Draw out of sight the way look.js will draw on screen: same kind of target, same colour state.
   function aside(S) {
@@ -433,6 +533,8 @@
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1);
     w.cam.aspect = 1.6; clip(S, w.cam, aim); w.cam.updateProjectionMatrix();
     paint(S, w.cam, aim, { left: 0, top: 0, width: 64, height: 64 });
+    // The shadow passes have taken the depth programs they draw with; let the stand-ins' other variants go.
+    if (S._shade) setTimeout(() => { if (S._shade) { for (const m of S._shade.values()) m.dispose(); S._shade.clear(); } }, 10000);
   }
   // More of it a frame while the camera hovers than while it flies.
   const set = (key, ms = 9) => { const S = built.get(key); if (S && !S.drawn) prime(S, ms); return S && S.drawn ? S : undefined; };
@@ -798,9 +900,12 @@
     if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); }
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
-    window.LOOK?.govern();
+    // The governor (look.js) lowers quality for a machine that cannot hold the frame rate. It judges the steady
+    // picture only: frames spent flying, building or drawing a new scene out of sight are not the machine's pace.
+    let busy = staging.length > 0 || views.some(v => v.trip || v.state === 'loading');
     if (staging.length) stage(6);
-    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) prime(S, 8); else if (S) eager = null; }
+    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) { prime(S, 8); busy = true; } else if (S) eager = null; }
+    if (!busy) window.LOOK?.govern();
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
@@ -862,5 +967,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { renderer, makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, travel, warm, need: key => need(key).catch(() => {}), soon, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
