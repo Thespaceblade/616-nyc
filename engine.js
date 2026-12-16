@@ -170,7 +170,7 @@
   }
 
   // ---------- the whole city, today
-  const EV_LL = { rebirth: [40.6765, -74.0130], expo: [40.7461, -73.84485], harlem: [40.81002, -73.95005], times: [40.758, -73.9855], battle: [40.75272, -73.97723], sanctum: [40.72906, -74.00057], ferry: [40.684, -74.026], coney: [40.5745, -73.981], village: [40.73082, -73.99754], heist: [40.7535, -73.9765], grc: [40.7115, -74.0155], reveal: [40.7505, -73.9905], liberty: [40.68925, -74.0445], rockefeller: [40.75874, -73.9787], gargantos: [40.7525, -73.981], kitchen: [40.762, -73.9925], void: [40.7545, -73.9745], incursion: [40.7127, -74.0134], expo43: [40.7448, -73.8462], centralpark: [40.77404, -73.97086], damage: [40.7518, -73.9780], ultron: [40.7537, -73.9762], queens: [40.718, -73.844], thor: [40.7295, -74.0012], bridge: [40.8466, -73.9286], josie: [40.7618, -73.9922] };
+  const EV_LL = { rebirth: [40.6765, -74.0130], expo: [40.7461, -73.84485], harlem: [40.81002, -73.95005], times: [40.758, -73.9855], battle: [40.75272, -73.97723], sanctum: [40.72906, -74.00057], ferry: [40.684, -74.026], coney: [40.5745, -73.981], village: [40.73082, -73.99754], heist: [40.7535, -73.9765], grc: [40.7115, -74.0155], reveal: [40.7505, -73.9905], liberty: [40.68925, -74.0445], rockefeller: [40.75874, -73.9787], gargantos: [40.72362, -74.0000], kitchen: [40.762, -73.9925], void: [40.7545, -73.9745], incursion: [40.7127, -74.0134], roosevelt: [40.7705, -73.9420], dodc: [40.7154, -74.0044], expo43: [40.7448, -73.8462], centralpark: [40.77404, -73.97086], damage: [40.7518, -73.9780], ultron: [40.7537, -73.9762], queens: [40.718, -73.844], thor: [40.7295, -74.0012], bridge: [40.8466, -73.9286], josie: [40.7618, -73.9922] };
   function fly(v, key) {
     const S = v.S; if (!S || !S.flys || !S.flys[key]) return;
     v.labels.classList.toggle('close', key !== 'city');
@@ -313,14 +313,18 @@
     progress('today', `Placing ${fmt(far.reduce((n, c) => n + c.n, 0))} buildings`);
     await new Promise(r => setTimeout(r, 30));
     const small = innerWidth < 760;
-    const met = K.ll(D0, 40.75352, -73.97653), san = K.ll(D0, 40.72906, -74.00057), lib = K.ll(D0, 40.68925, -74.04450);
-    const cuts = [[met, 50], [san, 9], [lib, 110]];
+    // MCU buildings on real sites come from the one registry (mcu-sites.js), as they stand today.
+    const rule = K.city.ruler(K.city.frame(K.city.LAT0, K.city.LON0), undefined, false, true);
+    const sanF = MCU.sanctum.frame(D0), facing = sanF.ry;
+    const met = K.ll(D0, ...MCU.tower.at), san = sanF.mid, lib = K.ll(D0, 40.68925, -74.04450);
+    const cuts = [[lib, 110]];
     // One mesh per tile, so a landmark flight can cull whole neighborhoods.
     const tiles = [];
     for (const c of far) {
       const keep = [];
       for (let i = 0; i < c.n; i++) {
         if (c.y1[i] || (small && c.h[i] < 48)) continue; // demolished since the survey; low-rise on phones
+        if (rule.removed(c.px[i] + c.ti * K.city.XT, c.pz[i] + c.tj * K.city.XT)) continue;
         const x = c.px[i] + c.ti * K.city.XT - K.city.OFF + .5, z = c.pz[i] + c.tj * K.city.XT - K.city.OFF + .5;
         if (cuts.some(([p, r]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < r * r)) continue;
         keep.push(i);
@@ -359,19 +363,14 @@
       for (const cell of cells) cell.im.visible = frustum.intersectsBox(cell.bounds);
     };
     // today's landmarks
-    const sd = await K.city.scene({ at: [40.72906, -74.00057], r: 120, near: 120, sky: 0 }, 'sanctumToday');
-    L.tower(S, met[0], met[1], { ry: K.GRID + Math.PI, lit: .6, variant: 'newavengers' });
-    const facing = sanFacing(sd);
-    // Keep the map usable if a decorative pass fails after adding the model.
-    const before = S.scene.children.length;
-    try {
-      L.sanctum(S, san[0], san[1], facing, .8);
-    } catch (error) {
-      if (S.scene.children.length === before) throw error;
-      console.warn('Sanctum details incomplete', error);
+    for (const site of rule.late) {
+      // Keep the map usable if a decorative pass fails after adding the model.
+      const before = S.scene.children.length;
+      try { site.place(S, D0, { lit: .8, full: true, reach: 1e9 }); }
+      catch (error) { if (S.scene.children.length === before) throw error; console.warn(site.name + ' details incomplete', error); }
     }
     L.liberty(S, lib[0], lib[1], 1, { ry: -2.4, copper: true });
-    S.label('New Avengers Tower', met[0], 330, met[1]);
+    S.label(MCU.tower.forYear().name, met[0], 330, met[1]);
     S.label('Sanctum Sanctorum', san[0], 25, san[1]);
     S.label('Statue of Liberty, restored copper', lib[0], 106, lib[1]);
     // event pins
@@ -382,21 +381,12 @@
     S.cam = ov;
     S.flys = {
       city: ov,
-      sanctum: { p: [san[0] + 45 * Math.sin(facing + .11), 22, san[1] + 45 * Math.cos(facing + .11)], t: [san[0], 12, san[1]], fov: 42 },
+      // from over the roofs across Bleecker Street, down onto the front
+      sanctum: { p: [sanF.out(38)[0] + 6 * sanF.t[0], 46, sanF.out(38)[1] + 6 * sanF.t[1]], t: [sanF.x, 10, sanF.z], fov: 40 },
       tower: { p: [met[0] - 420, 260, met[1] + 560], t: [met[0], 180, met[1]], fov: 42 },
       liberty: { p: [lib[0] - 150, 90, lib[1] - 165], t: [lib[0], 60, lib[1]], fov: 42 },
     };
     return S;
-  }
-  function sanFacing(sd) {
-    // replicate the Sanctum file's choice: face the nearest open street
-    const lots = sd.b.map(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return { ring: r, x: x / r.length, z: z / r.length }; });
-    const s0 = K.ll(sd, 40.72906, -74.00057);
-    const pip = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-    const near = lots.filter(l => Math.hypot(l.x - s0[0], l.z - s0[1]) < 90 && Math.hypot(l.x - s0[0], l.z - s0[1]) > 9);
-    let best = 0, bs = 1e9;
-    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, dx = Math.sin(a), dz = Math.cos(a); let s = 1; while (s < 60 && near.some(l => pip(s0[0] + dx * s, s0[1] + dz * s, l.ring))) s++; if (s < bs) { bs = s; best = a; } }
-    return best;
   }
 
 
