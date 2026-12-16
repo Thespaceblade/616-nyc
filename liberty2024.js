@@ -6,11 +6,15 @@
   const { base, cam, P, inLand } = SC._h;
   const pi = Math.PI, tau = pi * 2;
   const RY = .575;                       // the statue faces south-east, down the harbour
+  // The scaffold, shield and cast are laid out in the units of the statue as it was first built here (1.22
+  // times life size, feet at 53). The shared island (liberty-island.js) is true scale, so the whole dressing
+  // is scaled by FIT.s and lifted by FIT.y to sit on it, and people are scaled back up by FIG.
+  const FIT = K.libertyIsland ? K.libertyIsland.fit : { s: 1, y: 0 }, FIG = 1 / FIT.s;
   const v = p => new T.Vector3(...p);
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-  const toWorld = p => v(p).applyAxisAngle(v([0, 1, 0]), RY).toArray();
-  const toLocal = p => v(p).applyAxisAngle(v([0, 1, 0]), -RY).toArray();
+  const toWorld = p => v(p).multiplyScalar(FIT.s).applyAxisAngle(v([0, 1, 0]), RY).add(v([0, FIT.y, 0])).toArray();
+  const toLocal = p => v(p).sub(v([0, FIT.y, 0])).applyAxisAngle(v([0, 1, 0]), -RY).divideScalar(FIT.s).toArray();
 
   P.libertyNWH = {
     sky: { top: '#05040e', mid: '#1f1533', bot: '#0b0912', stars: 1, sun: [.1, .5, -.86], sunCol: '#dfe4ff', fog: '#1a1429', near: 500, far: 6400 },
@@ -205,14 +209,6 @@
     const hook = mix([cx, top + 1.6, cz], jib, .7); k.span(M.tube, hook, add3(hook, [0, -19, 0]), .05); k.box(M.crane, add3(hook, [0, -19.6, 0]), [.7, 1.2, .5]);
     k.box(M.red, apex, [.45, .45, .45]); redPts.push(apex, add3(jib, [0, 1, 0]));
     lampPts.push([cx - 1.2, top - 1, cz + 3.6]);
-    // Fort Wood: coping lights on the star points, parapet rail.
-    const corner = j => { const r = j % 2 ? 46 : 62; return [r * Math.cos(j * pi / 11), -r * Math.sin(j * pi / 11)]; };
-    for (let j = 0; j < 22; j++) {
-      const a = corner(j), b = corner(j + 1);
-      k.span(M.dark, [a[0], 8.1, a[1]], [b[0], 8.1, b[1]], .07);
-      for (let i = 0; i < 5; i++) { const q = mix([a[0], 7, a[1]], [b[0], 7, b[1]], i / 5); k.span(M.dark, q, add3(q, [0, 1.1, 0]), .07); }
-      if (j % 2 === 0) { const q = [a[0] * .95, 7.5, a[1] * .95]; k.box(M.dark, q, [.9, .7, .9]); k.box(M.lamp, add3(q, [0, .4, 0]), [.7, .12, .7]); lampPts.push(add3(q, [0, 1, 0])); }
-    }
     k.finish(true);
     blooms(root, lampPts, '#ffd9a0', 7.5, .8); blooms(root, redPts, '#ff3a22', 9, .9);
     // Real light on the work: a few pools on the statue and base.
@@ -275,10 +271,10 @@
   const HOLD = .62;
   // CH figures are built into a loose holder, posed, and frozen on HOLD.
   function chFig(S, kind, o = {}) {
-    const h = new T.Group(), shim = { add: x => h.add(x), up: f => f(HOLD, 0), scene: S.scene };
+    const h = new T.Group(), shim = { add: x => h.add(x), up: f => f(HOLD, 0), scene: S.scene }; h.scale.setScalar(FIG);
     const f = CH.figure(shim, kind, 0, 0, { pose: o.pose || 'stand', phase: o.phase || 0, outfit: o.outfit || '', externalArms: !!o.externalArms });
     h.updateMatrixWorld(true);
-    return { h, f, at: obj => obj.getWorldPosition(new T.Vector3()) };
+    return { h, f, at: obj => obj.getWorldPosition(new T.Vector3()).divideScalar(FIG) };
   }
   // Turn a holder so the local axis `ax` (through local point `piv`) lies along `dir`, local +z toward `face`, piv at `at`.
   function aim(h, piv, ax, at, dir, face) {
@@ -286,9 +282,9 @@
     const Y = v(dir).normalize(), F = v(face), Z = F.addScaledVector(Y, -Y.dot(F)).normalize(), X = Y.clone().cross(Z);
     const m = new T.Matrix4().makeBasis(X, Y, Z).multiply(new T.Matrix4().makeBasis(x1, y1, z1).transpose());
     h.quaternion.setFromRotationMatrix(m);
-    h.position.copy(v(at)).sub(v(piv).applyQuaternion(h.quaternion));
+    h.position.copy(v(at)).sub(v(piv).multiplyScalar(FIG).applyQuaternion(h.quaternion));
   }
-  const place = (h, p) => p.clone().applyQuaternion(h.quaternion).add(h.position);
+  const place = (h, p) => p.clone().multiplyScalar(FIG).applyQuaternion(h.quaternion).add(h.position);
   // Swap materials by colour inside one figure (CH shares materials between figures, so clone, never edit).
   function repaint(obj, map, only) {
     obj.traverse(o => {
@@ -334,7 +330,7 @@
 
   // ---- the Lizard (Connors): ~2.7 m standing, here crouched on the scaffold, roaring up at the deck
   function lizard(root, at, ry) {
-    const g = new T.Group(); g.position.set(...at); g.rotation.y = ry; root.add(g);
+    const g = new T.Group(); g.position.set(...at); g.rotation.y = ry; g.scale.setScalar(FIG); root.add(g);
     const skin = M.scales, belly = M.belly, dk = M.lizDark;
     ell(g, skin, [0, 1.06, -.14], [.3, .27, .27], [.3, 0, 0]);                      // pelvis
     ell(g, skin, [0, 1.42, .08], [.37, .44, .31], [.62, 0, 0]);                     // belly
@@ -817,8 +813,9 @@
 
   // ------------------------------------------------------------------ the island works yard and the harbour
   function yard(S, D, root) {
-    const k = kit(S.scene), R = rng(41), lampPts = [];
-    const ok = (x, z) => inLand(D, x, z) && inLand(D, x + 5, z) && inLand(D, x - 5, z) && inLand(D, x, z + 5) && inLand(D, x, z - 5);
+    const isl = K.libertyIsland, lot = new T.Group(); lot.position.y = isl ? isl.GY : 0; S.add(lot);
+    const k = kit(lot), R = rng(41), lampPts = [];
+    const ok = (x, z) => isl ? isl.clear(x, z, 4.5) : inLand(D, x, z) && inLand(D, x + 5, z) && inLand(D, x - 5, z) && inLand(D, x, z + 5) && inLand(D, x, z - 5);
     let placed = 0;
     for (let i = 0; i < 400 && placed < 22; i++) {
       const a = R() * tau, r = 68 + R() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -831,7 +828,7 @@
       placed++;
     }
     k.finish(true);
-    blooms(S.scene, lampPts, '#ffe0aa', 12, .85);
+    blooms(lot, lampPts, '#ffe0aa', 12, .85);
   }
 
   // ------------------------------------------------------------------ staging
@@ -935,11 +932,11 @@
   }
 
   SC.liberty.build = function (S, D) {
-    const B = base(S, D, 'libertyNWH', { shadow: 190, at: [0, 50, 0], cut: [[0, 0, 110]], lit: 2.4, land: { water: '#0e1c30', park: '#22332f' } });
+    const B = base(S, D, 'libertyNWH', { shadow: 190, at: [0, 50, 0], cut: [[0, 0, 320]], lit: 2.4, land: { water: '#0e1c30', park: '#22332f' } });
     S.scene.fog.far = 6400;
-    const root = new T.Group(); root.rotation.y = RY; S.add(root);
+    const root = new T.Group(); root.rotation.y = RY; root.scale.setScalar(FIT.s); root.position.y = FIT.y; S.add(root);
     // In 2024 the refit has stripped the patina: the statue stands in bare, new copper.
-    const statue = L.liberty(S, 0, 0, 1, { ry: RY, copper: true });
+    const statue = L.liberty(S, 0, 0, 1, { ry: RY, copper: true, year: 2024, season: 'fall', night: true });
     statue.traverse(o => { if (o.isSprite) o.material.opacity = .6; });
     refit(S, root); shield(S, root); cast(S, root); yard(S, D, root);
 
@@ -955,6 +952,6 @@
     if (lot) { const sp = K.cyl(.9, 3, 113, std('#9cacc4', .4, .5), 8); sp.position.set(lot.x, lot.h + 56, lot.z); S.add(sp); K.glow(S, '#ff452c', 60, lot.x, lot.h + 114, lot.z, .9); S.label('Lower Manhattan', lot.x, lot.h + 130, lot.z); }
     S.label('Statue of Liberty, mid-refit', ...toWorld([4, 122, 0]));
     S.cam = cam(toWorld(WIDE), toWorld(WIDE_AIM), 42); S.camPlanned = true; S.swing = .5;
-    loop(S, toWorld(WIDE_AIM), toWorld(AIM), v(CAM).distanceTo(v(AIM)), Math.asin((CAM[1] - AIM[1]) / v(CAM).distanceTo(v(AIM))));
+    loop(S, toWorld(WIDE_AIM), toWorld(AIM), v(CAM).distanceTo(v(AIM)) * FIT.s, Math.asin((CAM[1] - AIM[1]) / v(CAM).distanceTo(v(AIM))));
   };
 })();
