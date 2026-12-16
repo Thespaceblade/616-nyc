@@ -95,22 +95,22 @@ window.LOOK = (() => {
   // occlusion depth, grade and vignette.
   const NIGHT = { night: 1, wetNight: 1, snow: 1, incursion: 1, incursionOwn: 1, violet: 1 };
   const CINE = {
-    day: { ao: 1.5, bloom: [.22, 4.2], grade: { sat: 1.1, con: 1.13, gain: [1.035, 1, .955], lift: [0, .012, .03] }, vig: .3 },
-    dark: { ao: 1.3, bloom: [.6, 2.4], grade: { sat: 1.12, con: 1.12, gain: [1.04, 1, .95], lift: [0, .012, .03] }, vig: .42 },
+    day: { ao: 1.9, bloom: [.22, 4.2], grade: { sat: 1.12, con: 1.16, gain: [1.035, 1, .955], lift: [0, .012, .03] }, vig: .3 },
+    dark: { ao: 1.5, bloom: [.6, 2.4], grade: { sat: 1.12, con: 1.16, gain: [1.04, 1, .95], lift: [0, .012, .03] }, vig: .42 },
     overcast: { ao: 1.7, bloom: [.18, 4.2], grade: { sat: .98, con: 1.13, gain: [1, 1, 1.02], lift: [0, .008, .018] }, vig: .32 },
     smoke: { air: .8, ao: 1.6, bloom: [.3, 3.4], grade: { sat: .9, con: 1.12, gain: [1.05, 1, .92], lift: [.012, .008, 0] }, vig: .36 },
     void: { ao: 1.7, bloom: [.15, 4.2], grade: { sat: .85, con: 1.14, gain: [.98, 1, 1.01], lift: [0, .004, .008] }, vig: .4 },
     dawn: { air: .7, ao: 1.4, bloom: [.4, 3], grade: { sat: 1.1, con: 1.1, gain: [1.05, 1, .96], lift: [.008, .004, .03] }, vig: .32 },
     golden: { air: .7, ao: 1.4, bloom: [.36, 3.2], grade: { sat: 1.12, con: 1.12, gain: [1.06, 1, .93], lift: [0, .01, .034] }, vig: .32 },
     dusk: { air: .6, ao: 1.4, bloom: [.42, 2.8], grade: { sat: 1.1, con: 1.12, gain: [1.04, 1, .96], lift: [.004, .008, .034] }, vig: .34 },
-    map: { air: .35, ao: 1.3, bloom: [.15, 4.2], grade: { sat: 1.08, con: 1.08, gain: [1.02, 1, .98], lift: [0, .006, .016] }, vig: .22 },
+    map: { air: .2, ao: 1., bloom: [.15, 4.2], grade: { sat: 1.08, con: 1.08, gain: [1.02, 1, .98], lift: [0, .006, .016] }, vig: .22 },
     incursionOwn: { air: 0, ao: 0, bloom: [1.5, .22], grade: { sat: 1, con: 1, gain: [1, 1, 1], lift: [0, 0, 0] }, vig: .2 },
   };
   // A film's own cast, where it has one: laid over the preset's grade.
   const FILM = {
-    steel: { sat: 1, con: 1.15, gain: [.995, 1, 1.02], lift: [0, .008, .022] },          // The Avengers, Age of Ultron: cool, hard daylight
+    steel: { sat: 1.04, con: 1.2, gain: [.995, 1, 1.02], lift: [0, .008, .022] },          // The Avengers, Age of Ultron: cool, hard daylight
     warm43: { sat: .94, con: 1.11, gain: [1.07, 1.01, .88], lift: [.022, .01, 0] },        // The First Avenger: amber period stock
-    tealOrange: { sat: 1.15, con: 1.13, gain: [1.06, 1, .93], lift: [0, .016, .036] },     // street-level nights: sodium against teal
+    tealOrange: { sat: 1.15, con: 1.2, gain: [1.06, 1, .93], lift: [0, .008, .022] },     // street-level nights: sodium against teal
     doom: { sat: .97, con: 1.05, gain: [.97, 1.02, .98], lift: [0, .006, .004] },          // Doomsday: a green cast in the dark
   };
   const FILMS = { battle: 'steel', heist: 'steel', damage: 'steel', ultron: 'steel', rebirth: 'warm43', expo43: 'warm43',
@@ -130,13 +130,13 @@ window.LOOK = (() => {
       -(Math.cos(LAT) * Math.sin(DECL) - Math.sin(LAT) * Math.cos(DECL) * Math.cos(H))).normalize();
   }
   // Colour keys against the sun's elevation in degrees: night, dusk, golden hour, day.
-  const KEYS = [-8, 4, 20, 45];
+  const KEYS = [-8, 3, 12, 35], AIR = [-8, 2, 10, 26];   // the sun warms early; the sky and haze stay neutral until it is low
   const TABLE = {
-    top: ['#03050b', '#24345c', '#3d5f8a', '#4f7fb5'], mid: ['#1a2333', '#f19a6a', '#f3c48d', '#cdd8e1'], bot: ['#0b0f16', '#5c4652', '#7a6a5e', '#9aa4ab'],
-    fog: ['#121925', '#b98a7c', '#d8b48e', '#c3ccd3'], disc: ['#1a2233', '#ffb070', '#ffcf8a', '#fff1d6'],
-    sun: ['#ff8f4d', '#ff9a5c', '#ffb274', '#ffe2bd'], sky: ['#3d4f82', '#d99c98', '#e9b49c', '#a8c6f2'], ground: ['#17130f', '#3e3238', '#463a40', '#6d5d4c'],
+    top: ['#03050b', '#24345c', '#3d5f8a', '#4f7fb5'], mid: ['#1a2333', '#f19a6a', '#f0c9a0', '#bdd0e4'], bot: ['#0b0f16', '#5c4652', '#7a6a5e', '#9aa4ab'],
+    fog: ['#121925', '#a98c86', '#cdbba8', '#b9c8d8'], disc: ['#1a2233', '#ffb070', '#ffcf8a', '#fff1d6'],
+    sun: ['#ff8f4d', '#ff9a5c', '#ffb878', '#fff0dc'], sky: ['#3d4f82', '#d99c98', '#e9b49c', '#a8c6f2'], ground: ['#17130f', '#3e3238', '#463a40', '#6d5d4c'],
   };
-  const NUM = { hemi: [.34, .55, .7, .78], exp: [1.15, 1.04, 1, 1] };
+  const NUM = { hemi: [.3, .5, .6, .7], exp: [1.1, 1.04, 1, 1] };
   const GREY = { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', sky: '#c2cfde', ground: '#57534c', sun: '#f3f0e8' };
   // Colours are made on first use: lib.js switches three's colour management on after this file has loaded.
   const tc = {}; let SMOKE, SNOWSKY, SNOWFOG, RAINFOG, BLACK;
@@ -144,7 +144,8 @@ window.LOOK = (() => {
     for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
     SMOKE = new T.Color('#bfb19b'); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
   }
-  function keyAt(e) { let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1]) i++; return [i, ss(KEYS[i], KEYS[i + 1], e)]; }
+  function keyAt(e, K = KEYS) { let i = 0; while (i < K.length - 2 && e > K[i + 1]) i++; return [i, ss(K[i], K[i + 1], e)]; }
+  const SUNLIT = { sun: 1, disc: 1 };
   const WEATHER = { clear: {}, overcast: { overcast: 1 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
   function world(t, wx, out) {
     if (!BLACK) colours();
@@ -152,11 +153,11 @@ window.LOOK = (() => {
       top: new T.Color(), mid: new T.Color(), bot: new T.Color(), fog: new T.Color(), disc: new T.Color() };
     const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0;
     sunDir(t, w.sunDir);
-    const e = Math.asin(w.sunDir.y) * 180 / Math.PI, [i, k] = keyAt(e), day = ss(-6, 6, e);
-    for (const n in tc) w[n].copy(tc[n][i]).lerp(tc[n][i + 1], k);
+    const e = Math.asin(w.sunDir.y) * 180 / Math.PI, [si, sk] = keyAt(e), [i, k] = keyAt(e, AIR), day = ss(-6, 6, e);
+    for (const n in tc) { if (SUNLIT[n]) w[n].copy(tc[n][si]).lerp(tc[n][si + 1], sk); else w[n].copy(tc[n][i]).lerp(tc[n][i + 1], k); }
     w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; w.elevation = e; w.day = day;
     w.hemi = NUM.hemi[i] + (NUM.hemi[i + 1] - NUM.hemi[i]) * k; w.exposure = NUM.exp[i] + (NUM.exp[i + 1] - NUM.exp[i]) * k;
-    const sunI = 3.5 * ss(-1.5, 16, e) * (.86 + .14 * ss(15, 45, e)), moonI = .95 * ss(-2, -8, e);
+    const sunI = 3.3 * ss(-1.5, 16, e) * (.9 + .1 * ss(15, 45, e)), moonI = .95 * ss(-2, -8, e);
     w.moon = moonI >= sunI; w.keyDir.copy(w.moon ? MOON : w.sunDir); w.key = Math.max(sunI, moonI);
     if (w.moon) { w.sun.set('#8fa9ff'); w.disc.set('#1a2233'); }
     w.stars = (1 - day) * (1 - oc) * (1 - rain) * (1 - snow);
@@ -175,8 +176,8 @@ window.LOOK = (() => {
   // Each event's hour and weather in its film (research dossiers; "night" is one hour for all, so every night matches).
   const N = 23;
   const TIMES = {
-    today: [17.2, 'clear'], sanctumToday: [18.1, 'clear'],            // the site's own present: late golden light (owner's choice, sanctum.md)
-    rebirth: [16.6, 'clear'], expo43: [N, 'clear'],                    // 1943: late afternoon; the Stark Expo at night
+    today: [17.2, 'clear'], sanctumToday: [18.5, 'clear'],            // the site's own present: late golden light (owner's choice, sanctum.md)
+    rebirth: [17.3, 'clear'], expo43: [N, 'clear'],                    // 1943: late afternoon; the Stark Expo at night
     expo: [N, 'clear'], harlem: [N, 'clear'], coney: [N, 'clear'], liberty: [N, 'clear'], rockefeller: [N, 'snow'], ultron: [N, 'clear'],
     kitchen: [N, 'rain'], josie: [N, 'rain'],                          // josie.md: night, wet street; both builders rain
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
@@ -184,9 +185,9 @@ window.LOOK = (() => {
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
     village: [10.4, 'clear'],                                          // sanctum.md (Infinity War): morning/midday, clear and sunny
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
-    ferry: [11, 'clear'],                                              // ferry.md: daytime, sunny, light haze
+    ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
-    grc: [13.5, 'clear'],                                              // scene is built as day; grc.md says night: to settle
+    grc: [N, 'clear'],                                                 // grc.md and scenes/grc.js: night
     reveal: [18.5, 'clear'],
     dodc: [9.4, 'clear'], roosevelt: [18.6, 'clear'],                  // Brand New Day: the scenes' own declared morning and dusk (time not confirmed, brand-new-day.md)                                           // reveal.md: late afternoon into dusk, clear
   };
@@ -285,7 +286,7 @@ window.LOOK = (() => {
     if (S._look) return S._look;
     const name = S.lookAs || SCENES[S.key || key] || nameAt(S.key || key) || S.lookName || classify(S, findSun(S));
     const day = !NIGHT[name];
-    const look = { name, air: day ? .32 : .2, ...P[name], ...(CINE[name] || (day ? CINE.day : CINE.dark)) };
+    const look = { name, air: day ? .18 : .08, ...P[name], ...(CINE[name] || (day ? CINE.day : CINE.dark)) };
     const film = FILM[FILMS[S.key || key]];
     if (film) look.grade = film;
     return S._look = look;
@@ -414,19 +415,26 @@ window.LOOK = (() => {
 	    nycA = nycTone( nycA );
 	  #endif
 	  // A dark veil hides more of a bright ground than its alpha says; a mid-grey one does not.
+	  // The screen blends in gamma space, so in linear light a thin veil or glow would add far more than it did.
+	  // NYC_REF is the brightness of the ground these were drawn over (dark at night, bright by day).
+	  float nycD0 = pow( NYC_REF, 2.2 );
 	  #ifdef NYC_BLEND
-	  float nycP = mix( NYC_VEIL, 1., smoothstep( .45, .8, max( nycA.r, max( nycA.g, nycA.b ) ) ) );
-	  #endif
-	  nycA = clamp( nycA * nycAl, 0., .94 );
-	  #ifdef NYC_ADD
-	    float nycM = max( nycA.r, max( nycA.g, nycA.b ) );
-	    #ifdef NYC_GAIN
-	      gl_FragColor = vec4( nycUntone( nycA ), 1. + 1.4 * nycM * smoothstep( 0., .15, nycM ) / ( 1. - .8 * nycM ) );
-	    #else
-	      gl_FragColor = vec4( nycUntone( nycA ), 1. );
-	    #endif
+	    // A veil: the same colour, with the coverage that lands one layer over that ground where the screen had it.
+	    nycA = clamp( nycA, 0., .94 );
+	    float nycCm = max( nycA.r, max( nycA.g, nycA.b ) ), nycDen = nycD0 - nycCm;
+	    float nycT = pow( pow( nycCm, 1. / 2.2 ) * nycAl + ( 1. - nycAl ) * NYC_REF, 2.2 );
+	    float nycK = mix( nycAl, clamp( ( nycD0 - nycT ) / ( abs( nycDen ) < 1e-4 ? 1e-4 : nycDen ), 0., 1. ), smoothstep( .01, .06, abs( nycDen ) ) );
+	    gl_FragColor = vec4( nycUntone( nycA ) * nycK, nycK );
 	  #else
-	    gl_FragColor = vec4( nycUntone( nycA ), 1. - pow( 1. - nycAl, nycP ) );
+	    // A glow: what it added to that ground.
+	    nycA = clamp( pow( NYC_REF + pow( clamp( nycA, 0., 1. ), vec3( 1. / 2.2 ) ) * nycAl, vec3( 2.2 ) ) - nycD0, 0., .94 );
+	    float nycM = max( nycA.r, max( nycA.g, nycA.b ) );
+	    vec3 nycU = max( nycUntone( nycA ) - .0015, 0. );
+	    #ifdef NYC_GAIN
+	      gl_FragColor = vec4( nycU, 1. + 1.4 * nycM * smoothstep( 0., .15, nycM ) / ( 1. - .8 * nycM ) );
+	    #else
+	      gl_FragColor = vec4( nycU, 1. );
+	    #endif
 	  #endif
 	}
 #elif defined( NYC_DISPLAY )
@@ -540,7 +548,7 @@ window.LOOK = (() => {
     const cap = Math.min(9000, items.length + inst.reduce((n, o) => n + o.count, 0));
     if (!cap) return;
     const geo = new T.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
-    const mat = new T.MeshBasicMaterial({ color: 0x000000, alphaMap: blobTexture(), transparent: true, opacity: look.blob, depthWrite: false, toneMapped: false });
+    const mat = new T.MeshBasicMaterial({ color: 0x000000, alphaMap: blobTexture(), transparent: true, opacity: Math.min(.82, look.blob * (L.tier === "full" ? 1.7 : 1)), depthWrite: false, toneMapped: false });
     // Sit just in front of the ground it lies on (the depth buffer is logarithmic, so polygon offset has no effect).
     mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF_EXT\n vFragDepth = 1. + gl_Position.w * .988;\n#endif'); };
     mat.customProgramCacheKey = () => 'nyc-blob';
@@ -607,13 +615,13 @@ window.LOOK = (() => {
         ` + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float nycPool = nycV( vNycWet * .11 ) * .6 + nycV( vNycWet * .37 + 9. ) * .3 + nycV( vNycWet * 1.3 ) * .1;
         nycPool = smoothstep( .5, .62, nycPool );
-        roughnessFactor = mix( .34, .035, nycPool );
-        diffuseColor.rgb *= mix( .62, .34, nycPool );`)
+        roughnessFactor = mix( .3, .03, nycPool );
+        diffuseColor.rgb *= mix( .5, .22, nycPool );`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( .0, .3, nycPool );')
         // Standing water throws back the glow of the street: warm near lamps and shopfronts, cool elsewhere.
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        { vec3 nycE = normalize( vViewPosition ); float nycG = .16 + .84 * pow( 1. - clamp( dot( nycE, normal ), 0., 1. ), 3. );
-          totalEmissiveRadiance += mix( vec3( .05, .07, .11 ), vec3( .2, .13, .06 ), nycV( vNycWet * .045 + 3. ) ) * nycG * ( .25 + .75 * nycPool ); }`);
+        { vec3 nycE = normalize( vViewPosition ); float nycG = pow( 1. - clamp( dot( nycE, normal ), 0., 1. ), 3. );
+          totalEmissiveRadiance += mix( vec3( .012, .018, .03 ), vec3( .05, .032, .015 ), nycV( vNycWet * .045 + 3. ) ) * nycG * nycPool; }`);
     };
     mat.customProgramCacheKey = () => key + '-nycWet';
     return mat;
@@ -624,12 +632,12 @@ window.LOOK = (() => {
         #ifdef USE_ENVMAP
         {
           vec3 nycV = normalize( vViewPosition );
-          float nycF = pow( 1. - clamp( dot( nycV, normal ), 0., 1. ), 4. );
-          totalEmissiveRadiance += getIBLRadiance( nycV, normal, .05 ) * glass * ( .1 + .85 * nycF );
+          float nycF = pow( 1. - clamp( dot( nycV, normal ), 0., 1. ), 5. );
+          totalEmissiveRadiance += getIBLRadiance( nycV, normal, .05 ) * glass * ( .06 + .94 * nycF );
           #if NUM_DIR_LIGHTS > 0
             // The sun in the panes: a tight glint and a broad sheen.
             float nycS = max( dot( reflect( - nycV, normal ), directionalLights[ 0 ].direction ), 0. );
-            totalEmissiveRadiance += directionalLights[ 0 ].color * glass * ( pow( nycS, 220. ) * 2.2 + pow( nycS, 24. ) * .22 );
+            totalEmissiveRadiance += directionalLights[ 0 ].color * glass * ( pow( nycS, 220. ) * 4. + pow( nycS, 20. ) * .4 );
           #endif
         }
         #endif`;
@@ -650,7 +658,8 @@ window.LOOK = (() => {
           const fxq = q.get('fx') || 'add,veil,gain', add = m.blending === T.AdditiveBlending && fxq.includes('add'), veil = m.blending === T.NormalBlending && m.transparent && m.depthWrite === false && !m.premultipliedAlpha && fxq.includes('veil');
           const d = {};
           if (chunk && (add || veil)) {
-            d[add ? 'NYC_ADD' : 'NYC_BLEND'] = 1; if (add && m.isSpriteMaterial && fxq.includes('gain')) d.NYC_GAIN = 1; if (veil) d.NYC_VEIL = NIGHT[look.name] ? '1.' : '1.8';   // single large glows only: stacked particles would compound if (m.toneMapped !== false) d.NYC_TM = 1;
+            d[add ? 'NYC_ADD' : 'NYC_BLEND'] = 1; const dark = NIGHT[look.name]; if (add && m.isSpriteMaterial && !dark && fxq.includes('gain')) d.NYC_GAIN = 1; d.NYC_REF = add ? (dark ? (m.isPointsMaterial ? '.2' : '.05') : '.5') : (dark ? '.04' : '.8');   // gain on single large glows only: stacked particles would compound
+            if (m.toneMapped !== false) d.NYC_TM = 1;
             m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = add ? T.SrcAlphaFactor : T.OneMinusSrcAlphaFactor;
             m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor;
           }
@@ -784,7 +793,7 @@ window.LOOK = (() => {
         col *= vec3( ao, mix( 1., ao, .97 ), mix( 1., ao, .9 ) );
       #endif
       // Air: with distance the colour drains and leans to the sky's, well before the fog proper takes over.
-      { float t = air * ( 1. - sky ) * smoothstep( fogNear * .6, fogFar, z );
+      { float t = air * ( 1. - sky ) * smoothstep( fogNear, fogFar, z );
         float lum = dot( col, vec3( .2126, .7152, .0722 ) );
         col = mix( col, vec3( lum ), t * .4 ); col = mix( col, hazeCol * ( .35 + .65 * min( lum / max( dot( hazeCol, vec3( .2126, .7152, .0722 ) ), 1e-3 ), 1.6 ) ), t * .3 ); }
       // Haze toward the sun picks up its colour: on far geometry and in the band of sky at the horizon.
