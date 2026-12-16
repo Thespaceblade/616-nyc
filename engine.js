@@ -5,6 +5,7 @@
   renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.setScissorTest(true);
+  window.LOOK?.init(renderer);
   const pmrem = new T.PMREMGenerator(renderer), environments = new Map();
   const header = document.querySelector('header'), overlay = document.body.dataset.overlay != null;
   const fmt = n => n.toLocaleString('en-US');
@@ -93,6 +94,7 @@
       sk.material.dispose();
     }
     S.scene.environment = environments.get(S.skyKey).texture;
+    window.LOOK?.finish(S, v.key);
     const cfg = S.cam;
     v.cam = new T.PerspectiveCamera(cfg.fov, 1, S.near || 1, S.far || 9000);
     v.cam.position.set(...cfg.p);
@@ -567,17 +569,18 @@
   function paint(S, cam, target, r) {
     renderer.toneMappingExposure = S.exposure;
     if (S.cull) { cam.updateMatrixWorld(); S.cull(cam); }
-    renderer.render(S.scene, cam);
+    if (window.LOOK) LOOK.render(renderer, S, cam, target, r); else renderer.render(S.scene, cam);
     S.drawn = true;
   }
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
-    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75) * (window.LOOK?.state.scale || 1);
     // Size the buffer and the element together, in px: 100vh is not innerHeight on mobile.
     if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); }
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
+    window.LOOK?.govern();
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
@@ -639,5 +642,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
