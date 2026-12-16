@@ -118,7 +118,20 @@ window.SANCTUM = (() => {
     const mat = m => typeof m === 'string' ? M[m] : m || M.matte;
     const box = (col, x, y, z, w, h, d, m, rx = 0, ry = 0, rz = 0) => part(cube, mat(m), col, matrix(x, y, z, w, h, d, rx, ry, rz));
     const wedgeBox = (col, x, y, z, w, h, d, m, rx = 0, ry = 0, rz = 0) => part(wedge, mat(m), col, matrix(x, y, z, w, h, d, rx, ry, rz));
-    const cyl = (col, x, y, z, r, h, m, rx = 0, rz = 0, seg) => part(seg === 6 ? drum6 : drum, mat(m), col, matrix(x, y, z, r, h, r, rx, 0, rz));
+    const drum48 = once('g-drum48', () => new T.CylinderGeometry(1, 1, 1, 48));
+    const cyl = (col, x, y, z, r, h, m, rx = 0, rz = 0, seg) => part(seg === 6 ? drum6 : seg === 48 ? drum48 : drum, mat(m), col, matrix(x, y, z, r, h, r, rx, 0, rz));
+    // A square frustum (hipped pavilion roof): base w x d, top shrunk by k, height h.
+    const frustumGeo = k => once('g-fr' + k, () => { const g = new T.BufferGeometry(), b = .5, t = .5 * k;
+      const p = [-b, -.5, -b, b, -.5, -b, b, -.5, b, -b, -.5, b, -t, .5, -t, t, .5, -t, t, .5, t, -t, .5, t];
+      g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 3, 2, 6, 3, 6, 7, 1, 0, 4, 1, 4, 5, 0, 3, 7, 0, 7, 4, 2, 1, 5, 2, 5, 6]);
+      const n = g.toNonIndexed(); n.computeVertexNormals(); return n; });
+    const frustum = (col, x, y, z, w, h, d, k, m) => part(frustumGeo(k), mat(m), col, matrix(x, y, z, w, h, d));
+    // A hipped block w x h x d whose four faces all slope in by the same inset (a mansard storey).
+    const hipGeo = (w, h, d, i) => once(['g-hip', w, h, d, i].map(v => typeof v === 'number' ? v.toFixed(3) : v).join(), () => { const g = new T.BufferGeometry(), a = w / 2, b = d / 2, y = h / 2, c = a - i, e = b - i;
+      const p = [-a, -y, -b, a, -y, -b, a, -y, b, -a, -y, b, -c, y, -e, c, y, -e, c, y, e, -c, y, e];
+      g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 3, 2, 6, 3, 6, 7, 1, 0, 4, 1, 4, 5, 0, 3, 7, 0, 7, 4, 2, 1, 5, 2, 5, 6]);
+      const n = g.toNonIndexed(); n.computeVertexNormals(); return n; });
+    const hipped = (col, x, y, z, w, h, d, i, m) => part(hipGeo(w, h, d, i), mat(m), col, matrix(x, y, z, 1, 1, 1));
     const tyre = (col, x, y, z, r, w, m) => part(wheel, mat(m), col, matrix(x, y, z, r, r, w));
     const cap = (col, x, y, z, r, h, m, rx = 0, rz = 0) => part(cone, mat(m), col, matrix(x, y, z, r, h, r, rx, 0, rz));
     const oval = (col, x, y, z, w, h, d, m, rx = 0, ry = 0, rz = 0) => part(egg, mat(m), col, matrix(x, y, z, w, h, d, rx, ry, rz));
@@ -198,7 +211,7 @@ window.SANCTUM = (() => {
       groups.clear(); walls.clear();
       return out;
     }
-    return { at, atM, box, wedgeBox, cyl, tyre, cap, oval, rod, sign, slab, prism, finish, M, matrix };
+    return { at, atM, box, wedgeBox, cyl, tyre, cap, oval, rod, frustum, hipped, sign, slab, prism, finish, M, matrix };
   }
   function roofTex() {
     return once('roofTex', () => { const R = rng(5); const t = tex(cv(256, 256, g => { g.fillStyle = '#9a9a96'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = 100 + R() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},.35)`; g.fillRect(R() * 256, R() * 256, 2, 2); } g.strokeStyle = 'rgba(40,40,40,.25)'; for (let k = 0; k < 256; k += 43) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 8, 256); g.stroke(); } })); return t; });
@@ -207,179 +220,330 @@ window.SANCTUM = (() => {
   // ---------------------------------------------------------------- the Sanctum
   // Local frame: x along the front (towards Sullivan), y up, z out to the street; the front wall
   // stands on the property line (z = 0), the body runs back to z = -depth.
-  // After the films' facade: a stone parlour floor up a short stoop, heavy timber double doors in an
-  // arched stone portal, two storeys of dark red-brown brick with stone surrounds, the round Window of
-  // the Worlds centred over the door with the Seal of the Vishanti in its iron tracery, a bracketed
-  // cornice and a slate mansard with dormers and iron cresting.
-  const SAN = { base: 1.55, parlor: 6.3, f2: 10.2, cornice: 15.0, top: 19.6, win: [0, 12.0], winR: 2.15 };
+  // After the films (Doctor Strange 2016 concept art and aerial plate, Infinity War close-ups of the
+  // roof, No Way Home's wide shot; notes in research/sanctum-exterior.md): a Beaux-Arts mansion of
+  // four storeys. A rusticated limestone ground floor with the door up two low steps between urns;
+  // two tall storeys of red-brown brick dressed in pale limestone (stacked pilasters, window
+  // architraves and hoods, a round rose window over the door, an arched window on a balustraded
+  // balcony above it, iron balconettes); a deep bracketed cornice; and a steep verdigris copper
+  // mansard storey in which the Window of the Worlds stands as a great round bronze dormer between
+  // arched dormers with iron balconies. The end bay rises into a steep pavilion roof with a chimney,
+  // the films' corner pavilion.
+  // o: { W, depth, lit, night, open (doors open on the foyer), far (light version for distant views),
+  //      onWindow(disc, mat, r) }
+  const SAN = { base: .62, parlor: 5.6, f2: 10.6, f3top: 14.6, cornice: 15.6, top: 21.0, pav: 24.2, win: [0, 18.35], winR: 2.15 };
   function model(A, o = {}) {
-    const W = o.W || 15.2, Dp = o.depth || 14, w2 = W / 2, lit = o.lit ?? .6;
-    const { box, cyl, rod, oval, slab, wedgeBox, cap } = A;
-    const brick = '#8a4a3a', brickDark = '#6e3a2f', stone = '#a8957c', stoneLt = '#c4b39a', brown = '#7a5f4c', slate = '#2a3236',
-      iron = '#1c1f22', bronze = '#8a6a3a', oak = '#2e1a12', glassC = '#2b3437';
-    const glow = '#ffb46a';
-    const P = SAN, ctrW = 5.6;
-    // --- body: stone base and parlour, brick above, all on the lot
-    slab('stone', brown, 0, P.base / 2, -Dp / 2, W, P.base, Dp);
-    if (o.open) { // leave the doorway and a foyer open behind it
-      const hw = 2.3 / 2, ht = P.base + 3.25 + hw, fd = 4.4;
-      for (const s of sides) slab('stone', stone, s * (w2 + hw) / 2, (P.base + P.parlor) / 2, -Dp / 2, w2 - hw, P.parlor - P.base, Dp);
-      slab('stone', stone, 0, (ht + P.parlor) / 2, -Dp / 2, hw * 2, P.parlor - ht, Dp);
-      slab('stone', stone, 0, (P.base + ht) / 2, -(fd + Dp) / 2, hw * 2, ht - P.base, Dp - fd);
-    } else slab('stone', stone, 0, (P.base + P.parlor) / 2, -Dp / 2, W, P.parlor - P.base, Dp);
-    slab('brick', brick, 0, (P.parlor + P.cornice) / 2, -Dp / 2, W, P.cornice - P.parlor, Dp);
-    // centre pavilion, slightly proud, brick with stone quoins
-    slab('brick', brickDark, 0, (P.parlor + P.cornice) / 2, .16, ctrW, P.cornice - P.parlor, .32);
-    for (const s of sides) for (let y = P.parlor + .2, k = 0; y < P.cornice - .3; y += .52, k++) box(stoneLt, s * (ctrW / 2 - (k % 2 ? .25 : .32)), y + .23, .33, k % 2 ? .5 : .64, .44, .06);
-    for (const s of sides) for (let y = P.parlor + .2, k = 0; y < P.cornice - .3; y += .52, k++) box(stoneLt, s * (w2 - (k % 2 ? .25 : .32)), y + .23, .03, k % 2 ? .5 : .64, .44, .06);
-    // rusticated joints on the stone floors
-    for (let y = .35; y < P.base; y += .4) box('#5d4a3c', 0, y, .005, W, .04, .02);
-    for (let y = P.base + .45; y < P.parlor - .2; y += .55) for (const s of sides) box('#8a7a64', s * (w2 + 1.75) / 2, y, .005, w2 - 1.75, .05, .02);
-    // belt courses and water table
-    box(stoneLt, 0, P.base + .06, .08, W + .1, .16, .2);
-    box(stoneLt, 0, P.parlor, .12, W + .1, .3, .28); box(stone, 0, P.parlor + .2, .22, W + .1, .1, .1);
-    box(stoneLt, 0, P.f2 - .05, .07, W, .14, .16);
-    // --- the stoop: eight steps up to the parlour floor, cheek walls, railings and lamps
-    const steps = 8, run = .34, rise = P.base / steps, sw = 3.3;
-    for (let i = 0; i < steps; i++) { const z = .2 + (steps - i) * run - run / 2; box(i % 2 ? '#9b8b76' : '#a39380', 0, rise * (i + .5), z, sw, rise, run + .02); box('#c9bca8', 0, rise * (i + 1) - .01, z + run / 2 - .015, sw + .02, .03, .04); }
-    box('#a39380', 0, P.base - .05, .25, sw + .2, .1, .5); // landing
-    for (const s of sides) {
-      const x = s * (sw / 2 + .2);
-      // stone cheek wall stepping down with the stair
-      for (let i = 0; i < steps; i++) { const z = .2 + (steps - i) * run - run / 2; box(stone, x, (rise * (i + 1) + .45) / 2, z, .4, rise * (i + 1) + .45, run + .01); }
-      box(stoneLt, x, P.base + .48, .3, .5, .1, .6);
-      // iron railing and newel lantern
-      const zEnd = .2 + steps * run + .05;
-      rod(iron, [x, .95, zEnd], [x, P.base + 1.05, .4], .028);
-      rod(iron, [x, .5, zEnd], [x, P.base + .6, .4], .016);
-      for (let i = 0; i <= 10; i++) { const k = i / 10, z = zEnd + (.4 - zEnd) * k, yb = .45 + (P.base + .5 - .45) * k; rod(iron, [x, yb, z], [x, yb + .52, z], .012); }
-      cyl(iron, x, .55, zEnd, .07, 1.1); oval(bronze, x, 1.15, zEnd, .09, .09, .09, 'metal');
-      box(iron, x, 1.42, zEnd, .26, .05, .26); box(glow, x, 1.62, zEnd, .2, .34, .2, 'lit'); cap(iron, x, 1.88, zEnd, .2, .18);
+    const W = o.W || 15.2, Dp = o.depth || 14, w2 = W / 2, lit = o.lit ?? .6, hi = !o.far;
+    const { box, cyl, rod, oval, slab, cap, frustum, hipped } = A;
+    const P = SAN, T0 = .5; // T0: thickness of the facade skin (the depth of every window reveal)
+    const brick = '#7c4135', brickDk = '#633429', lime = '#b2aa9b', limeLt = '#c9c1b1', limeDk = '#857c6e', granite = '#6d6863',
+      copper = '#33594e', copperDk = '#27463c', copperLt = '#507d6c', roofTop = '#3d403f', bronze = '#8a693a', bronzeDk = '#5c4426',
+      iron = '#16181a', oak = '#2e1a12', glassC = '#253037', sashC = '#2b2a27', glow = '#ffb46a', stepC = '#9a9285';
+    const warm = o.night || lit > .7;
+    // bays: a wide centre bay (door, rose window, arched window, Window of the Worlds) and two each side
+    const cb = 2.55, xi = cb + 1.3, xo = w2 - 1.55, wx = [-xo, -xi, xi, xo], endP = w2 - .38;
+
+    // A storey of facade skin with real openings ([x, w, y0, y1]): piers, panels under the sills and over
+    // the heads. deco(x0, x1, y0, y1) dresses each solid piece. body: also fill the storey behind it.
+    function skin(kind, col, y0, y1, ops, deco, body = true) {
+      const s = ops.slice().sort((a, b) => a[0] - b[0]); let x = -w2;
+      const piece = (xa, xb, ya, yb) => { if (xb - xa < .01 || yb - ya < .01) return; slab(kind, col, (xa + xb) / 2, (ya + yb) / 2, -T0 / 2, xb - xa, yb - ya, T0); deco && deco(xa, xb, ya, yb); };
+      for (const [cx, w, oy0, oy1] of s) { piece(x, cx - w / 2, y0, y1); piece(cx - w / 2, cx + w / 2, y0, oy0); piece(cx - w / 2, cx + w / 2, oy1, y1); x = cx + w / 2; }
+      piece(x, w2, y0, y1);
+      if (body) slab(kind, col, 0, (y0 + y1) / 2, -(Dp + T0) / 2, W, y1 - y0, Dp - T0);
     }
-    // --- the portal: arched stone surround, fanlight with radial iron, heavy double doors
-    const dw = 2.3, dh = 3.25, dy = P.base, ar = dw / 2;
+    // Glazing set back in a reveal: dark sash frames, meeting rail, mullion and glazing bars; an arched
+    // head gets a fanlight and stone fill outside the arc. f: { arch, panes, fill, z, fz, fd }
+    function pane(x, y0, w, h, f = {}) {
+      const z = f.z ?? -.36, arch = f.arch ? w / 2 : 0, hr = h - arch, tr = f.tr ?? .7;
+      box(glassC, x, y0 + h / 2, z - .03, w, h, .03, 'glass');
+      if (warm) box(glow, x, y0 + h * .45, z - .08, w * .9, h * .55, .02, 'lit');
+      for (const s of sides) box(sashC, x + s * (w / 2 - .04), y0 + hr / 2, z, .08, hr, .08, 'paint');
+      box(sashC, x, y0 + .04, z, w, .08, .08, 'paint');
+      if (!arch) box(sashC, x, y0 + h - .04, z, w, .08, .08, 'paint');
+      else box(sashC, x, y0 + hr, z, w, .07, .08, 'paint');
+      box(sashC, x, y0 + hr * tr, z, w, .07, .08, 'paint');
+      box(sashC, x, y0 + hr / 2, z + .01, .06, hr, .06, 'paint');
+      if (hi) {
+        const n = f.panes || 3;
+        for (let i = 1; i < n; i++) box(sashC, x, y0 + hr * tr * i / n, z + .015, w, .03, .04, 'paint');
+        for (const s of sides) box(sashC, x + s * w / 4, y0 + hr * tr / 2, z + .015, .03, hr * tr, .04, 'paint');
+        box(sashC, x, y0 + hr * (1 + tr) / 2, z + .015, w, .03, .04, 'paint');
+      }
+      if (arch) {
+        const cy = y0 + hr, r = arch - .04;
+        if (hi) for (let i = 1; i < 4; i++) { const a = PI * i / 4; rod(sashC, [x, cy, z], [x + Math.cos(a) * r, cy + Math.sin(a) * r, z], .022); }
+        for (let i = 0; i < 10; i++) { const a0 = PI * i / 10, a1 = PI * (i + 1) / 10; rod(sashC, [x + Math.cos(a0) * r, cy + Math.sin(a0) * r, z], [x + Math.cos(a1) * r, cy + Math.sin(a1) * r, z], .035); }
+        const fz = f.fz ?? -T0 / 2, fd = f.fd ?? T0 - .02;
+        for (const s of sides) for (let k = 0; k < 5; k++) { const yy = (k + .5) / 5 * arch, xx = Math.sqrt(arch * arch - yy * yy), fw = arch - xx + .03; box(f.fill || lime, x + s * (arch - fw / 2), cy + yy, fz, fw, arch / 5 + .01, fd); }
+      }
+    }
+    // Stone architrave on the wall face: jambs, flat head or voussoir arch with keystone, sill on corbels,
+    // and optionally an entablature hood on consoles (hood) with a pediment (ped).
+    function surround(x, y0, w, h, f = {}) {
+      const arch = f.arch ? w / 2 : 0, hr = h - arch, b = .2, pz = .1, col = f.col || limeLt;
+      for (const s of sides) box(col, x + s * (w / 2 + b / 2), y0 + hr / 2, pz / 2, b, hr, pz);
+      if (!arch) box(col, x, y0 + h + b / 2, pz / 2, w + 2 * b, b, pz);
+      else { const n = 11; for (let i = 0; i < n; i++) { const a = PI * (i + .5) / n, r = arch + b / 2, key = i === 5; box(key ? limeLt : col, x + Math.cos(a) * r, y0 + hr + Math.sin(a) * r, pz / 2 + (key ? .04 : 0), key ? .3 : PI * r / n + .03, key ? b + .3 : b, pz + (key ? .08 : 0), 'matte', 0, 0, a - half); } }
+      box(limeLt, x, y0 - .07, .12, w + .45, .14, .3);
+      if (hi) for (const s of sides) box(lime, x + s * (w / 2 + .05), y0 - .23, .1, .16, .18, .2);
+      if (f.key && !arch) box(limeLt, x, y0 + h + .12, pz + .03, .32, .44, .12);
+      if (f.hood) {
+        const yh = y0 + h + b;
+        box(lime, x, yh + .14, .08, w + .5, .28, .16);
+        box(limeLt, x, yh + .34, .18, w + .8, .12, .36); box(limeLt, x, yh + .43, .2, w + .7, .06, .3);
+        for (const s of sides) { box(limeLt, x + s * (w / 2 + .3), yh + .02, .16, .18, .5, .3); if (hi) oval(lime, x + s * (w / 2 + .3), yh - .24, .2, .09, .12, .1); }
+        if (f.ped) { const hs = (w + .8) / 2, sl = .3, rise = hs * Math.tan(sl);
+          for (const s of sides) box(limeLt, x + s * hs / 2, yh + .49 + rise / 2, .18, hs / Math.cos(sl) + .05, .12, .34, 'matte', 0, 0, -s * sl);
+          for (let k = 0; k < 3; k++) box(lime, x, yh + .5 + rise * (k + .5) / 3 * .9, .1, hs * 2 * (1 - (k + .5) / 3) * .95, rise / 3, .1); }
+      }
+    }
+    function pilaster(x, y0, y1, w = .55) {
+      box(lime, x, y0 + .3, .14, w + .16, .6, .28); box(limeLt, x, y0 + .62, .16, w + .22, .08, .32);
+      const s0 = y0 + .66, s1 = y1 - .45;
+      box(limeLt, x, (s0 + s1) / 2, .1, w, s1 - s0, .2);
+      if (hi) for (const s of [-1, 0, 1]) box(lime, x + s * w * .28, (s0 + s1) / 2, .205, .05, s1 - s0 - .2, .02);
+      box(lime, x, y1 - .4, .14, w + .1, .1, .26); box(limeLt, x, y1 - .22, .16, w + .3, .3, .32);
+      if (hi) for (const s of sides) box(limeLt, x + s * (w / 2 + .05), y1 - .24, .3, .14, .18, .1);
+    }
+    function balconette(x, y, w) {
+      box(limeLt, x, y - .02, .28, w + .5, .1, .56);
+      if (!hi) { box(iron, x, y + .45, .54, w + .4, .8, .03); return; }
+      const xa = x - w / 2 - .2, xb = x + w / 2 + .2;
+      rod(iron, [xa, y + .9, .54], [xb, y + .9, .54], .022); rod(iron, [xa, y + .14, .54], [xb, y + .14, .54], .016); rod(iron, [xa, y + .78, .54], [xb, y + .78, .54], .012);
+      for (let i = 0; i <= 12; i++) { const xx = xa + (xb - xa) * i / 12; rod(iron, [xx, y + .04, .54], [xx, y + .9, .54], .01); }
+      for (let i = 0; i < 4; i++) lozenge(xa + (xb - xa) * (i + .5) / 4, y + .46, .54, .1, .26);
+      for (const s of sides) rod(iron, [s < 0 ? xa : xb, y + .9, .54], [s < 0 ? xa : xb, y + .9, .02], .016);
+    }
+    // a lozenge of thin iron bar (the scrolled panels of the railings, read at a distance)
+    const lozenge = (x, y, z, w, h) => { const p = [[x - w, y], [x, y + h], [x + w, y], [x, y - h]]; for (let i = 0; i < 4; i++) rod(iron, [p[i][0], p[i][1], z], [p[(i + 1) % 4][0], p[(i + 1) % 4][1], z], .009); };
+    const lattice = (x, y0, y1, z, w, n) => { // iron window guard over the lower part of a ground-floor window
+      if (!hi) return;
+      rod(iron, [x - w / 2, y1, z], [x + w / 2, y1, z], .02); rod(iron, [x - w / 2, y0 + .08, z], [x + w / 2, y0 + .08, z], .02);
+      for (let i = 0; i <= n; i++) { const xx = x - w / 2 + w * i / n; rod(iron, [xx, y0 + .02, z], [xx, y1 + .14, z], .012); box(iron, xx, y1 + .17, z, .04, .09, .04); }
+      for (let i = 0; i < n; i += 2) lozenge(x - w / 2 + w * (i + 1) / n, (y0 + y1) / 2, z, .07, .2);
+    };
+
+    // ================================================================ ground floor
+    const dw = 2.2, dh = 3.7, rd = .9, fd = o.open ? 4.4 : 0, dy = P.base, dTop = dy + dh;
+    const gWin = [1.35, 4.3];
+    skin('stone', lime, 0, P.parlor, wx.map(x => [x, 1.3, gWin[0], gWin[1]]).concat([[0, dw, 0, dTop]]),
+      hi ? (xa, xb, ya, yb) => { for (let y = Math.ceil((ya + .01) / .55) * .55; y < yb - .05; y += .55) if (y > .7) box(limeDk, (xa + xb) / 2, y, .006, xb - xa, .045, .02); } : null, false);
+    // body behind, carved for the door recess (and the foyer when the doors stand open)
+    for (const s of sides) slab('stone', lime, s * (w2 + dw / 2) / 2, P.parlor / 2, -(Dp + T0) / 2, w2 - dw / 2, P.parlor, Dp - T0);
+    slab('stone', lime, 0, (dTop + P.parlor) / 2, -(Dp + T0) / 2, dw, P.parlor - dTop, Dp - T0);
+    slab('stone', lime, 0, dy / 2, -(Dp + T0) / 2, dw, dy, Dp - T0);
+    slab('stone', lime, 0, (dy + dTop) / 2, -(Dp + rd + fd) / 2, dw, dh, Dp - rd - fd);
+    // granite plinth, ground-floor entablature
+    for (const s of sides) box(granite, s * (w2 + 1.75) / 2, .34, .04, w2 - 1.75, .68, .08);
+    box(lime, 0, P.parlor - .32, .08, W + .04, .5, .16); box(limeLt, 0, P.parlor - .02, .2, W + .1, .16, .4); box(limeLt, 0, P.parlor + .08, .16, W + .06, .06, .32);
+    for (const x of wx) {
+      pane(x, gWin[0], 1.3, gWin[1] - gWin[0], { panes: 3 });
+      surround(x, gWin[0], 1.3, gWin[1] - gWin[0], { key: true });
+      lattice(x, gWin[0], gWin[0] + 1.15, -.12, 1.3, 8);
+      if (hi) { box('#1d1d1d', x, .36, .085, .8, .3, .02); for (let i = 0; i < 6; i++) rod(iron, [x - .35 + i * .14, .22, .1], [x - .35 + i * .14, .5, .1], .01); }
+    }
+    // the steps: a stone landing in the recess, two low steps, cheek blocks with urns
+    box(stepC, 0, dy / 2, (.6 - T0) / 2 - .001, 3.4, dy, .6 + T0);
+    box('#a8a093', 0, dy - .01, .58, 3.42, .03, .05);
+    for (const [k, z] of [[2, .775], [1, 1.125]]) { const hgt = dy * k / 3; box(stepC, 0, hgt / 2, z, 3.4, hgt, .35); box('#a8a093', 0, hgt - .01, z + .16, 3.42, .03, .05); }
+    for (const s of sides) {
+      const x = s * 1.95;
+      box(lime, x, .55, .65, .5, 1.1, 1.3); box(limeLt, x, 1.15, .66, .62, .1, 1.42);
+      if (hi) { box(limeDk, x + s * .252, .55, .65, .01, .55, .85); box(limeLt, x + s * .256, .55, .65, .01, .4, .7); }
+      // urn on a pedestal
+      box(lime, x, 1.38, .95, .42, .36, .42); box(limeLt, x, 1.58, .95, .48, .06, .48);
+      cyl(limeLt, x, 1.7, .95, .12, .2); oval(lime, x, 2.0, .95, .3, .26, .3);
+      if (hi) { cyl(limeLt, x, 2.24, .95, .3, .07); cyl(lime, x, 2.3, .95, .2, .06); oval(limeLt, x, 2.4, .95, .1, .12, .1); cyl(limeDk, x, 1.92, .95, .305, .04); }
+    }
+    // the portal: deep reveal, eared architrave, entablature on consoles
+    for (const s of sides) { box(limeLt, s * (dw / 2 + .2), dy + dh / 2, .08, .4, dh, .16); box(limeLt, s * (dw / 2 + .26), dTop - .1, .1, .52, .2, .2); }
+    box(limeLt, 0, dTop + .2, .08, dw + .8, .4, .16);
+    box(lime, 0, dTop + .62, .12, dw + 1.2, .44, .2); box(limeLt, 0, dTop + .92, .28, dw + 1.6, .16, .56); box(limeLt, 0, dTop + 1.03, .3, dw + 1.5, .07, .5);
+    for (const s of sides) { box(limeLt, s * (dw / 2 + .55), dTop + .35, .2, .26, .9, .4); if (hi) oval(lime, s * (dw / 2 + .55), dTop - .15, .26, .12, .16, .14); }
+    if (hi) { box(limeLt, 0, dTop + .62, .25, .7, .38, .08); oval(lime, 0, dTop + .62, .3, .2, .16, .05); }
+    const zd = -rd; // door plane
+    // transom light over the doors
+    box(glassC, 0, dTop - .38, zd - .04, dw, .7, .03, 'glass'); if (warm || o.open) box(glow, 0, dTop - .38, zd - .08, dw * .9, .6, .02, 'lit');
+    box(oak, 0, dTop - .76, zd, dw, .1, .14, 'paint');
+    if (hi) for (let i = 1; i < 8; i++) rod(iron, [-dw / 2 + dw * i / 8, dTop - .72, zd + .02], [-dw / 2 + dw * i / 8, dTop - .04, zd + .02], .015);
+    const leafH = dh - .8;
     if (o.open) {
       // doors swung in on a lamplit foyer: panelled walls, a rug, the foot of the great stair
-      const fd = 4.2;
-      box('#3a2418', 0, dy + dh / 2 + .3, -.12 - fd, dw + .6, dh + .6, .1, 'paint');
-      box(glow, 0, dy + dh * .62, -.1 - fd, dw * .7, dh * .5, .04, 'lit');
-      for (const s of sides) box('#4a2e1e', s * (dw / 2 + .02), dy + dh / 2 + .3, -.12 - fd / 2, .08, dh + .6, fd, 'paint');
-      box('#5a2a22', 0, dy + .02, -.12 - fd / 2, dw * .8, .03, fd * .9, 'cloth');
-      box('#2e1d14', 0, dy - .02, -.12 - fd / 2, dw + .1, .05, fd, 'paint');
-      for (let i = 0; i < 5; i++) box('#3d2618', .3, dy + .18 * (i + .5), -fd + .4 + i * .3, dw * .6, .18, .32, 'paint');
-      box('#ffcf8a', 0, dy + dh - .2, -.12 - fd * .5, .3, .2, .3, 'lit');
-      for (const s of sides) { const th = 1.25, lw = dw / 2 - .04; box(oak, s * (dw / 2 - Math.cos(th) * lw / 2), dy + dh / 2, -.08 - Math.sin(th) * lw / 2, lw, dh, .1, 'paint', 0, s < 0 ? th : -th, 0); }
+      const fz = zd - fd;
+      box('#3a2418', 0, dy + dh / 2, fz + .05, dw + .6, dh, .1, 'paint');
+      box(glow, 0, dy + dh * .6, fz + .12, dw * .7, dh * .5, .04, 'lit');
+      for (const s of sides) box('#4a2e1e', s * (dw / 2 - .02), dy + dh / 2, zd - fd / 2, .06, dh, fd, 'paint');
+      box('#5a2a22', 0, dy + .02, zd - fd / 2, dw * .8, .03, fd * .9, 'cloth');
+      box('#2e1d14', 0, dy - .02, zd - fd / 2, dw, .05, fd, 'paint');
+      for (let i = 0; i < 5; i++) box('#3d2618', .3, dy + .18 * (i + .5), fz + .5 + i * .3, dw * .6, .18, .32, 'paint');
+      box('#ffcf8a', 0, dy + dh - .3, zd - fd * .5, .3, .2, .3, 'lit');
+      for (const s of sides) { const th = 1.25, lw = dw / 2 - .04; box(oak, s * (dw / 2 - Math.cos(th) * lw / 2), dy + leafH / 2, zd - Math.sin(th) * lw / 2, lw, leafH, .1, 'paint', 0, s < 0 ? th : -th, 0); }
+    } else {
+      box('#141414', 0, dy + leafH / 2, zd - .1, dw, leafH, .05);
+      for (const s of sides) {
+        box(oak, s * dw / 4, dy + leafH / 2, zd, dw / 2 - .04, leafH, .1, 'paint');
+        for (const y of [.62, 1.55, 2.45]) { box('#24140e', s * dw / 4, dy + y, zd + .06, dw / 2 - .3, .74, .05, 'paint'); if (hi) box('#3a2318', s * dw / 4, dy + y, zd + .085, dw / 2 - .48, .5, .05, 'paint'); }
+        oval(bronze, s * .2, dy + 1.45, zd + .1, .07, .07, .07, 'metal'); box(bronze, s * .2, dy + 1.2, zd + .08, .05, .3, .04, 'metal');
+      }
+      box('#1a0f0a', 0, dy + leafH / 2, zd + .03, .05, leafH, .12);
     }
-    else box('#141414', 0, dy + dh / 2, -.12, dw, dh, .1);
-    if (!o.open) for (const s of sides) { box(oak, s * dw / 4, dy + dh / 2, -.06, dw / 2 - .04, dh, .1, 'paint');
-      for (const y of [.7, 1.75, 2.75]) { box('#24140e', s * dw / 4, dy + y, .0, dw / 2 - .3, .78, .05, 'paint'); box('#3a2318', s * dw / 4, dy + y, .025, dw / 2 - .48, .52, .05, 'paint'); }
-      box('#1a0f0a', s * .02, dy + dh / 2, -.02, .05, dh, .12);
-      oval(bronze, s * .2, dy + 1.5, .06, .07, .07, .07, 'metal'); box(bronze, s * .2, dy + 1.25, .04, .05, .3, .04, 'metal'); }
-    // fanlight
-    A.at(0, dy + dh, -.05, 0, () => {
-      for (let i = 0; i < 9; i++) { const a = PI * (i + .5) / 9; rod(iron, [0, 0, .02], [Math.cos(a) * ar, Math.sin(a) * ar, .02], .02); }
-      for (let i = 0; i < 18; i++) { const a0 = PI * i / 18, a1 = PI * (i + 1) / 18; rod(iron, [Math.cos(a0) * ar, Math.sin(a0) * ar, .03], [Math.cos(a1) * ar, Math.sin(a1) * ar, .03], .035); rod(iron, [Math.cos(a0) * .45, Math.sin(a0) * .45, .03], [Math.cos(a1) * .45, Math.sin(a1) * .45, .03], .025); }
-    });
-    const fan = once('fanGeo', () => new T.CircleGeometry(1, 24, 0, PI));
-    A.at(0, dy + dh, -.07, 0, () => { box(glow, 0, ar * .45, 0, dw * .9, ar * .9, .02, 'lit'); });
-    // voussoirs and keystone
-    for (let i = 0; i < 13; i++) { const a = PI * (i + .5) / 13, r = ar + .3; box(i === 6 ? stoneLt : stone, Math.cos(a) * r, dy + dh + Math.sin(a) * r, .12, i === 6 ? .5 : .38, i === 6 ? .8 : .56, .3, 'matte', 0, 0, a - half); }
-    for (const s of sides) { box(stone, s * (dw / 2 + .28), dy + dh / 2, .1, .5, dh, .26); box(stoneLt, s * (dw / 2 + .28), dy + dh - .05, .14, .62, .22, .32); for (let y = .5; y < dh; y += .55) box('#8f7d66', s * (dw / 2 + .28), dy + y, .24, .52, .04, .04); }
-    // address plaque beside the door
-    A.sign('177A BLEECKER ST.', dw / 2 + 1.05, dy + 1.9, .03, .9, .2, { bg: '#2a241c', ink: '#e6c98a', font: 'Georgia, serif', size: .5, frame: true });
-    // --- parlour windows: tall round-headed openings with iron grilles, two each side
-    const bays = [-(w2 - 1.35), -(w2 - 3.55), w2 - 3.55, w2 - 1.35];
-    function sash(x, y, w, h, z, arch, grille) {
-      box(glassC, x, y, z + .01, w, h, .04, 'glass');
-      if (o.night || lit > .7) box(glow, x, y - h * .1, z - .02, w * .9, h * .5, .02, 'lit');
-      box('#e6dfd2', x, y, z + .035, w, .05, .05, 'paint'); box('#e6dfd2', x, y, z + .035, .05, h, .05, 'paint');
-      for (const s of sides) box('#e6dfd2', x + s * w / 2, y, z + .03, .08, h, .07, 'paint');
-      box('#e6dfd2', x, y + h / 2, z + .03, w, .08, .07, 'paint'); box('#e6dfd2', x, y - h / 2, z + .03, w, .08, .07, 'paint');
-      if (arch) for (let i = 0; i < 9; i++) { const a = PI * (i + .5) / 9, r = w / 2 + .18; box(stoneLt, x + Math.cos(a) * r, y + h / 2 + Math.sin(a) * r, z + .1, .3, .36, .2, 'matte', 0, 0, a - half); }
-      if (arch) A.at(x, y + h / 2, z + .01, 0, () => { box(glassC, 0, w * .2, 0, w * .92, w * .4, .03, 'glass'); });
-      if (grille) { for (let i = 0; i <= 6; i++) rod(iron, [x - w / 2 + w * i / 6, y - h / 2, z + .2], [x - w / 2 + w * i / 6, y + h / 2 + .02, z + .2], .013); for (const k of [-.45, -.15, .15, .45]) rod(iron, [x - w / 2, y + h * k, z + .2], [x + w / 2, y + h * k, z + .2], .012); for (let i = 0; i <= 6; i++) oval(iron, x - w / 2 + w * i / 6, y + h / 2 + .06, z + .2, .035, .07, .035); }
-      box(stoneLt, x, y - h / 2 - .1, z + .1, w + .4, .14, .3);
+    // address plaque and wall lanterns
+    A.sign('177A BLEECKER ST.', 2.45, 2.3, .03, .62, .3, { bg: '#5a4526', ink: '#f0d9a0', font: 'Georgia, serif', size: .3, frame: true, d: .03 });
+    for (const s of sides) {
+      const x = s * 2.42, y = 3.55;
+      if (hi) { rod(iron, [x, y + .45, .02], [x, y + .45, .4], .02); rod(iron, [x, y + .1, .02], [x, y + .42, .36], .014); }
+      box(iron, x, y + .32, .42, .26, .05, .26); box(glow, x, y + .08, .42, .2, .42, .2, 'lit'); box(iron, x, y - .16, .42, .24, .05, .24);
+      if (hi) for (const dx of [-.11, .11]) for (const dz of [-.11, .11]) rod(iron, [x + dx, y - .14, .42 + dz], [x + dx, y + .3, .42 + dz], .01);
+      cap(iron, x, y + .45, .42, .17, .2); oval(iron, x, y + .58, .42, .04, .06, .04);
     }
-    for (const x of bays) sash(x, P.base + 2.1, 1.3, 2.7, 0, true, true);
-    // basement lights under the parlour windows
-    for (const x of bays) { box('#151515', x, .75, .01, 1.0, .55, .03); for (let i = 0; i <= 5; i++) rod(iron, [x - .5 + i * .2, .45, .1], [x - .5 + i * .2, 1.05, .1], .012); }
-    // --- upper floors: stone-framed sash windows, hood moulds and keystones
-    function upper(x, y, w, h) {
-      sash(x, y, w, h, 0, false, false);
-      for (const s of sides) box(stoneLt, x + s * (w / 2 + .12), y, .08, .2, h + .2, .16);
-      box(stoneLt, x, y + h / 2 + .2, .1, w + .55, .26, .2); box(stone, x, y + h / 2 + .36, .14, w + .7, .08, .24);
-      box(stoneLt, x, y + h / 2 + .2, .2, .28, .34, .1);
+
+    // ================================================================ second floor (piano nobile)
+    const y2 = P.parlor + .1, w2Win = [P.parlor + .85, P.parlor + .85 + 3.1], roseY = P.parlor + 2.55, roseR = 1.05;
+    skin('brick', brick, y2, P.f2, wx.map(x => [x, 1.3, w2Win[0], w2Win[1]]).concat([[0, 2 * roseR + .06, roseY - roseR - .03, roseY + roseR + .03]]));
+    for (const x of wx) {
+      pane(x, w2Win[0], 1.3, w2Win[1] - w2Win[0], { panes: 3 });
+      surround(x, w2Win[0], 1.3, w2Win[1] - w2Win[0], { hood: true, ped: Math.abs(x) < xo - .1 });
     }
-    for (const x of bays) { upper(x, P.parlor + 1.75, 1.3, 2.45); upper(x, P.f2 + 1.75, 1.3, 2.4); }
-    // centre bay, second floor: a small arched window over the portal, under the great window
-    sash(0, P.parlor + 1.15, 1.1, 1.3, .32, true, false);
-    // --- the Window of the Worlds
-    const [, wy] = P.win, R0 = P.winR;
-    A.at(0, wy, .32, 0, () => {
+    // the rose window over the door
+    cyl(glassC, 0, roseY, -.39, roseR, .03, 'glass', half, 0, 48);
+    if (warm) cyl(glow, 0, roseY, -.44, roseR * .9, .02, 'lit', half);
+    for (const sx of sides) for (const sy of sides) for (let k = 0; k < 5; k++) { const yy = (k + .5) / 5 * roseR, xx = Math.sqrt(roseR * roseR - yy * yy), fw = roseR - xx + .06; box(limeLt, sx * (roseR + .03 - fw / 2), roseY + sy * yy, -T0 / 2, fw, roseR / 5 + .01, T0 - .02); }
+    for (let i = 0; i < 20; i++) { const a = i / 20 * PI * 2, key = i % 5 === 0; box(key ? limeLt : lime, Math.cos(a) * (roseR + .22), roseY + Math.sin(a) * (roseR + .22), .06 + (key ? .03 : 0), key ? .42 : .36, key ? .6 : .44, .12 + (key ? .06 : 0), 'matte', 0, 0, a + half); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; rod(limeLt, [Math.cos(a) * .32, roseY + Math.sin(a) * .32, -.34], [Math.cos(a) * roseR, roseY + Math.sin(a) * roseR, -.34], .04); }
+    { const ring = (r, th, z, col, n) => { for (let i = 0; i < n; i++) { const a0 = i / n * 2 * PI, a1 = (i + 1) / n * 2 * PI; rod(col, [Math.cos(a0) * r, roseY + Math.sin(a0) * r, z], [Math.cos(a1) * r, roseY + Math.sin(a1) * r, z], th); } };
+      ring(.32, .05, -.34, limeLt, 16); if (hi) ring(.72, .03, -.34, limeLt, 24); }
+    // carved drops either side of the rose
+    if (hi) for (const s of sides) { box(lime, s * 1.62, roseY + .35, .06, .26, .3, .12); for (let k = 0; k < 4; k++) box(lime, s * 1.62, roseY + .05 - k * .26, .06, .2 - k * .03, .2, .1); }
+    // stacked pilasters
+    for (const x of [-endP, -cb, cb, endP]) pilaster(x, y2, P.f2 - .1);
+
+    // ================================================================ third floor
+    box(limeLt, 0, P.f2, .14, W + .06, .3, .28); box(lime, 0, P.f2 - .21, .08, W + .02, .1, .16);
+    const y3 = P.f2 + .15, w3Win = [P.f2 + .75, P.f2 + .75 + 2.75], arW = 1.7, arWin = [P.f2 + .82, P.f2 + .82 + 3.0];
+    skin('brick', brick, y3, P.f3top, wx.map(x => [x, 1.3, w3Win[0], w3Win[1]]).concat([[0, arW, arWin[0], arWin[1]]]));
+    for (const x of wx) {
+      pane(x, w3Win[0], 1.3, w3Win[1] - w3Win[0], { panes: 3 });
+      surround(x, w3Win[0], 1.3, w3Win[1] - w3Win[0], { key: true });
+      balconette(x, w3Win[0], 1.3);
+    }
+    pane(0, arWin[0], arW, arWin[1] - arWin[0], { arch: true, panes: 3, fill: brick });
+    surround(0, arWin[0], arW, arWin[1] - arWin[0], { arch: true });
+    if (hi) { box(limeLt, 0, arWin[1] + .02, .16, .5, .5, .14); oval(lime, 0, arWin[1] + .02, .24, .16, .2, .06); }
+    // the balustraded balcony on its consoles
+    { const by = P.f2 + .72, bw = 2.9, bz = .72;
+      box(limeLt, 0, by, .42, bw, .16, .84); box(lime, 0, by - .12, .38, bw - .1, .08, .76);
+      for (const s of sides) { box(limeLt, s * 1.05, by - .45, .3, .24, .6, .56); if (hi) oval(lime, s * 1.05, by - .78, .34, .12, .14, .2); }
+      for (const s of sides) box(limeLt, s * (bw / 2 - .12), by + .44, bz, .24, .72, .24);
+      box(limeLt, 0, by + .86, bz, bw, .1, .22); box(limeLt, 0, by + .12, bz, bw - .2, .08, .2);
+      if (hi) for (let i = 0; i < 9; i++) { const x = -1.12 + 2.24 * i / 8; cyl(limeLt, x, by + .3, bz, .045, .2); oval(limeLt, x, by + .52, bz, .085, .16, .085); cyl(limeLt, x, by + .73, bz, .05, .16); }
+      else box(limeLt, 0, by + .46, bz, bw - .3, .7, .14); }
+    for (const x of [-endP, -cb, cb, endP]) pilaster(x, y3, P.f3top);
+    // corner dressing where the side walls show over the low neighbours
+    for (const s of sides) { box(limeLt, s * (w2 + .02), (P.parlor + P.f3top) / 2, -.45, .05, P.f3top - P.parlor, .9); box(limeLt, s * (w2 + .03), P.f2, -.45, .06, .3, .9); }
+
+    // ================================================================ main cornice
+    box(lime, 0, P.f3top + .24, .06, W + .06, .5, .12);
+    if (hi) for (let x = -w2 + .1; x < w2; x += .22) box(limeLt, x, P.f3top + .42, .18, .11, .12, .16);
+    for (let x = -w2 + .3; x < w2 - .1; x += .55) { box(limeLt, x, P.f3top + .58, .38, .2, .24, .62); if (hi) box(lime, x, P.f3top + .47, .64, .14, .12, .14); }
+    box(limeLt, 0, P.f3top + .78, .5, W + .3, .2, 1.02); box(lime, 0, P.f3top + .92, .54, W + .4, .1, 1.1); box(limeDk, 0, P.cornice - .02, .48, W + .3, .04, .96);
+
+    // ================================================================ the mansard storey
+    const mh = P.top - P.cornice, setb = 1.35, mz0 = -.15, mz1 = mz0 - setb, eastX = w2 - 1.9;
+    hipped(copper, 0, P.cornice + mh / 2, -Dp / 2, W - .02, mh, Dp + 2 * mz0, setb);
+    box(roofTop, 0, P.top + .03, -Dp / 2, W - 2 * setb, .06, Dp + 2 * mz1);
+    box(copperLt, (eastX - w2 + setb) / 2, P.top - .04, mz1 + .02, eastX + w2 - setb, .14, .16);
+    box(copperLt, -w2 + setb - .02, P.top - .04, -Dp / 2, .16, .14, Dp + 2 * mz1);
+    // the cornice returns along both side walls (the house stands clear of its low neighbours)
+    for (const s of sides) { box(lime, s * (w2 + .06), P.f3top + .24, -Dp / 2, .12, .5, Dp); box(limeLt, s * (w2 + .25), P.f3top + .78, -Dp / 2 + .25, .5, .2, Dp + .5); box(lime, s * (w2 + .28), P.f3top + .92, -Dp / 2 + .25, .56, .1, Dp + .6); }
+    if (hi) {
+      const sl = Math.atan2(setb, mh);
+      for (let x = -w2 + setb + .1; x < eastX; x += .46) rod(copperLt, [x, P.cornice + .02, mz0 + .03], [x, P.top - .05, mz1 + .03], .016);
+      for (let k = 1; k < 4; k++) { const f = k / 4, x0 = -w2 + setb * f; box(copperDk, (x0 + eastX) / 2, P.cornice + mh * f, mz0 - setb * f + .02, eastX - x0, .035, .04, 'matte', -sl); }
+      // iron cresting along the curb
+      for (let x = -w2 + setb + .1; x < eastX - .1; x += .3) { rod(iron, [x, P.top, mz1 + .04], [x, P.top + .5, mz1 + .04], .013); box(iron, x, P.top + .56, mz1 + .04, .07, .14, .07); }
+      rod(iron, [-w2 + setb, P.top + .34, mz1 + .04], [eastX - .1, P.top + .34, mz1 + .04], .014);
+      rod(iron, [-w2 + setb, P.top + .12, mz1 + .04], [eastX - .1, P.top + .12, mz1 + .04], .014);
+      for (let x = -w2 + setb + .2; x < eastX - .2; x += .6) lozenge(x + .15, P.top + .23, mz1 + .04, .1, .09);
+      // a skylight on the flat
+      box('#7d8f96', -1, P.top + .3, -Dp / 2, 2.4, .5, 3.2, 'glass'); box(copperDk, -1, P.top + .06, -Dp / 2, 2.6, .12, 3.4);
+    }
+    // chimney stacks rising through the roof by the west party wall
+    for (const z of [-2.4, -Dp + 2.4]) {
+      const x = -(w2 - 1.75), hgt = P.top + 2.3 - P.cornice;
+      slab('brick', brickDk, x, P.cornice + hgt / 2, z, 1.05, hgt, 1.6); box(limeLt, x, P.top + 2.35, z, 1.25, .16, 1.8); box(lime, x, P.top + 2.1, z, 1.15, .1, 1.7);
+      for (const dz of [-.45, 0, .45]) { cyl('#8a4a3a', x, P.top + 2.65, z + dz, .13, .5); if (hi) cyl('#6a3a30', x, P.top + 2.92, z + dz, .15, .06); }
+    }
+    // the end pavilion: a steep hipped roof over the east bay, crested, with a chimney on top
+    { const pw = 2.75, pd = 5.4, px = w2 - pw / 2, pz = mz0 - pd / 2, k = .36, ph = P.pav - P.cornice, tw = pw * k, td = pd * k;
+      frustum(copper, px, P.cornice + ph / 2, pz, pw, ph, pd, k);
+      box(copperLt, px, P.pav + .06, pz, tw + .1, .12, td + .1);
+      if (hi) {
+        const sl = Math.atan2((pw - tw) / 2, ph);
+        for (let i = 1; i < 6; i++) { const xx = px - pw / 2 + pw * i / 6, xt = px - tw / 2 + tw * i / 6; rod(copperLt, [xx, P.cornice + .02, mz0 + .03], [xt, P.pav - .02, pz + td / 2 + .03], .016); }
+        for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) {
+          const n = 6; for (let i = 0; i <= n; i++) { const f = i / n, cx = px + (ax + (bx - ax) * f) * tw / 2, cz = pz + (az + (bz - az) * f) * td / 2; rod(iron, [cx, P.pav + .1, cz], [cx, P.pav + .6, cz], .013); box(iron, cx, P.pav + .66, cz, .07, .14, .07); }
+        }
+        void sl;
+      }
+      slab('brick', brickDk, px, P.pav + .9, pz, .8, 1.8, 1.0); box(limeLt, px, P.pav + 1.85, pz, .98, .14, 1.18);
+      for (const dz of [-.25, .25]) cyl('#8a4a3a', px, P.pav + 2.15, pz + dz, .12, .46);
+      // finials on the corners of the pavilion curb
+      for (const sx of sides) for (const sz of sides) { cyl(bronzeDk, px + sx * tw / 2, P.pav + .45, pz + sz * td / 2, .03, .8, 'metal'); oval(bronze, px + sx * tw / 2, P.pav + .9, pz + sz * td / 2, .07, .1, .07, 'metal'); }
+    }
+    // dormers: arched lights in stone frames under copper bonnets, iron balconies on the cornice
+    function dormer(x) {
+      const dwd = 1.5, dhh = 2.7, ww = .9, wh = 1.75, wy0 = .5;
+      A.at(x, P.cornice, 0, 0, () => {
+        box(copperDk, 0, (dhh - .25) / 2, -.85, dwd, dhh - .25, 1.3);
+        box(limeLt, 0, wy0 / 2, -.04, ww + .1, wy0, .32); box(limeLt, 0, (wy0 + wh + dhh - .25) / 2, -.04, ww + .1, dhh - .25 - wy0 - wh, .32);
+        oval(copper, 0, dhh - .45, -.75, dwd / 2 + .06, .5, .8);
+        box(copper, 0, dhh - .45, -.75, dwd + .12, .06, 1.6);
+        for (const s of sides) box(limeLt, s * (dwd / 2 - .14), (dhh - .4) / 2, -.04, .28, dhh - .55, .32);
+        box(limeLt, 0, wy0 - .08, .08, dwd, .16, .18);
+        const n = 9; for (let i = 0; i < n; i++) { const a = PI * (i + .5) / n, r = ww / 2 + .14, key = i === 4; box(key ? limeLt : lime, Math.cos(a) * r, wy0 + wh - ww / 2 + Math.sin(a) * r, .08 + (key ? .03 : 0), key ? .22 : .2, key ? .4 : .26, .16, 'matte', 0, 0, a - half); }
+        box(limeLt, 0, wy0 + wh + .2, .1, dwd + .1, .1, .22);
+        pane(0, wy0, ww, wh, { arch: true, panes: 2, z: -.1, fz: -.06, fd: .2, fill: limeLt, tr: .62 });
+        // the iron balcony standing on the cornice
+        if (hi) {
+          const xa = -dwd / 2 - .05, xb = dwd / 2 + .05, z = .62;
+          rod(iron, [xa, .88, z], [xb, .88, z], .02); rod(iron, [xa, .1, z], [xb, .1, z], .016);
+          for (let i = 0; i <= 10; i++) { const xx = xa + (xb - xa) * i / 10; rod(iron, [xx, .02, z], [xx, .88, z], .01); }
+          for (let i = 0; i < 3; i++) lozenge(xa + (xb - xa) * (i + .5) / 3, .48, z, .12, .28);
+          for (const s of sides) rod(iron, [s < 0 ? xa : xb, .88, z], [s < 0 ? xa : xb, .88, .05], .016);
+        } else box(iron, 0, .45, .62, dwd + .1, .85, .03);
+      });
+    }
+    for (const x of wx) dormer(x);
+    // --- the Window of the Worlds: a round bronze dormer standing on the cornice, the Seal of the
+    // Vishanti in its lattice
+    const R0 = P.winR, wy = P.win[1];
+    A.at(0, wy, 0, 0, () => {
       const glassMat = once('vishantiGlass', () => std('#161c21', .06, .5, { emissive: '#ffa95a', emissiveIntensity: .15, envMapIntensity: 1.6 }));
       const disc = once('vishantiDisc', () => new T.CircleGeometry(1, 64));
-      A.atM(new T.Matrix4().makeScale(R0, R0, 1), () => {});
-      // glass disc (own mesh so its warm emission can follow the light of each scene)
       o.onWindow?.(disc, glassMat, R0);
-      // stone surround: radial voussoirs
-      const n = 24;
-      for (let i = 0; i < n; i++) { const a = i / n * PI * 2; box(i % 6 === 0 ? stoneLt : stone, Math.cos(a) * (R0 + .32), Math.sin(a) * (R0 + .32), .08, .5, .62, .3, 'matte', 0, 0, a + half); }
-      // iron rims
-      for (const [r, th] of [[R0, .1], [R0 * .82, .045], [R0 * .3, .05]]) for (let i = 0; i < 48; i++) { const a0 = i / 48 * PI * 2, a1 = (i + 1) / 48 * PI * 2; rod(iron, [Math.cos(a0) * r, Math.sin(a0) * r, .12], [Math.cos(a1) * r, Math.sin(a1) * r, .12], th); }
-      // the Seal of the Vishanti: four sweeping arcs, rotationally arranged
-      for (let k = 0; k < 4; k++) {
-        const base = k * half + .35, pts = [];
-        for (let i = 0; i <= 14; i++) { const s = i / 14, a = base + s * 2.25, r = R0 * (.98 - .78 * Math.sin(s * PI) * .9); pts.push([Math.cos(a) * r, Math.sin(a) * r, .13]); }
-        for (let i = 0; i < pts.length - 1; i++) rod(iron, pts[i], pts[i + 1], .065);
+      cyl(copperDk, 0, 0, -.45, R0 + .5, 1.7, 'matte', half, 0, 48);
+      const n = hi ? 64 : 28;
+      const ring = (r, z, th, col) => { for (let i = 0; i < n; i++) { const a0 = i / n * 2 * PI, a1 = (i + 1) / n * 2 * PI; rod(col, [Math.cos(a0) * r, Math.sin(a0) * r, z], [Math.cos(a1) * r, Math.sin(a1) * r, z], th, 'metal'); } };
+      for (let i = 0; i < n / 2; i++) { const a = (i + .5) / (n / 2) * 2 * PI, r = R0 + .34; box(bronzeDk, Math.cos(a) * r, Math.sin(a) * r, .48, 2 * PI * r / (n / 2) + .03, .62, .1, 'metal', 0, 0, a + half); }
+      ring(R0 + .04, .5, .07, bronzeDk); ring(R0 + .2, .62, .12, bronze); ring(R0 + .4, .69, .14, bronze); ring(R0 + .58, .6, .12, bronzeDk); ring(R0 + .67, .45, .08, bronze);
+      if (hi) {
+        for (let i = 0; i < 24; i++) { const a = i / 24 * PI * 2; rod(bronzeDk, [Math.cos(a) * .5, Math.sin(a) * .5, .47], [Math.cos(a) * R0, Math.sin(a) * R0, .47], .014, 'metal'); }
+        for (const r of [.5, 1.05, 1.6]) { const m = Math.round(r * 24); for (let i = 0; i < m; i++) { const a0 = i / m * 2 * PI, a1 = (i + 1) / m * 2 * PI; rod(bronzeDk, [Math.cos(a0) * r, Math.sin(a0) * r, .47], [Math.cos(a1) * r, Math.sin(a1) * r, .47], .016, 'metal'); } }
       }
-    });
-    // --- the main cornice: frieze, brackets and crown
-    box(stoneLt, 0, P.cornice - .35, .12, W + .1, .5, .24);
-    for (let x = -w2 + .4; x <= w2 - .3; x += .78) { box(stone, x, P.cornice - .2, .38, .16, .46, .5); box(stoneLt, x, P.cornice - .02, .55, .2, .1, .3); }
-    box(stoneLt, 0, P.cornice + .12, .42, W + .5, .24, .95); box(stone, 0, P.cornice + .3, .52, W + .6, .12, 1.05);
-    // centre pavilion: segmental stone pediment rising into the roof
-    A.at(0, P.cornice + .36, .3, 0, () => {
-      slab('brick', brickDark, 0, .8, -.2, ctrW, 1.6, .5);
-      box(stoneLt, 0, 1.66, -.15, ctrW + .3, .16, .7); box(stone, 0, 1.78, -.15, ctrW + .1, .08, .6);
-      box(stoneLt, 0, .8, .07, 2.2, 1.1, .1); box(stone, 0, .8, .13, 1.7, .7, .06);
-      oval(stoneLt, 0, .8, .17, .3, .3, .06);
-      for (const s of sides) { box(stoneLt, s * (ctrW / 2 - .1), .85, -.1, .4, 1.7, .6); cyl(stone, s * (ctrW / 2 - .1), 1.95, -.1, .16, .26); oval(stoneLt, s * (ctrW / 2 - .1), 2.25, -.1, .2, .3, .2); }
-    });
-    // --- slate mansard with dormers, iron cresting and chimneys at the party walls
-    const roofD = Dp - .6, mh = P.top - P.cornice - .4;
-    A.at(0, P.cornice + .36, -roofD / 2 + .1, 0, () => {
-      // front and back slopes (wedge sections) and flat top
-      wedgeBox(slate, 0, mh / 2, roofD / 2 - 1.2, W - .2, mh, 2.4, 'matte', 0, 0, 0);
-      box(slate, 0, mh / 2, 0, W - .2, mh, roofD - 4.8);
-      wedgeBox(slate, 0, mh / 2, -roofD / 2 + 1.2, W - .2, mh, 2.4, 'matte', 0, PI, 0);
-      // slate courses and standing seams on the front slope
-      const sl = Math.atan2(mh, 2.4);
-      for (let k = 1; k < 12; k++) { const f = k / 12; box('#20272a', 0, mh * f, roofD / 2 - 2.4 * f + .02, W - .25, .03, .05, 'matte', -sl + half); }
-      for (let x = -w2 + .4; x < w2 - .2; x += .45) rod('#2b3336', [x, .02, roofD / 2 + .01], [x, mh - .02, roofD / 2 - 2.39], .012);
-      box(iron, 0, mh + .04, 0, W - .1, .08, roofD - 4.7);
-      for (let x = -w2 + .3; x < w2 - .2; x += .32) { rod(iron, [x, mh, roofD / 2 - 2.4], [x, mh + .5, roofD / 2 - 2.4], .014); oval(iron, x, mh + .54, roofD / 2 - 2.4, .04, .08, .04); }
-      rod(iron, [-w2 + .2, mh + .36, roofD / 2 - 2.4], [w2 - .2, mh + .36, roofD / 2 - 2.4], .015);
-      // dormers over the outer bays
-      for (const x of bays) {
-        A.at(x, 0, roofD / 2 - .55, 0, () => {
-          slab('stone', stone, 0, 1.25, 0, 1.6, 2.5, .9);
-          box(glassC, 0, 1.25, .46, .9, 1.55, .03, 'glass'); box('#e6dfd2', 0, 1.25, .48, .06, 1.55, .04, 'paint'); box('#e6dfd2', 0, 1.25, .48, .9, .06, .04, 'paint');
-          if (lit > .7) box(glow, 0, 1.0, .44, .8, .7, .02, 'lit');
-          for (let i = 0; i < 9; i++) { const a = PI * (i + .5) / 9; box(stoneLt, Math.cos(a) * .85, 2.5 + Math.sin(a) * .5, .45, .3, .2, .1, 'matte', 0, 0, a - half); }
-          box(stoneLt, 0, 2.55, .2, 1.9, .12, 1.2);
-          box('#2f3a3e', 0, 2.75, -.2, 1.7, .3, 1.2);
-        });
+      // the Seal: two arcs bowing out left and right from top to bottom, two bowing up and down from
+      // side to side, crossing round a curved square; the figure turned a little off true
+      const rot = -.28, c = Math.cos(rot), sn = Math.sin(rot), a = .28 * R0, b = .55 * R0, yt = Math.sqrt(R0 * R0 - a * a), m = hi ? 20 : 10;
+      const bar = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1]; box(bronze, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, .58, Math.hypot(dx, dy) + .04, .16, .11, 'metal', 0, 0, Math.atan2(dy, dx)); };
+      for (const k of [0, 1]) for (const s of sides) {
+        const pts = [];
+        for (let i = 0; i <= m; i++) { const t = i / m, x = s * (a + (b - a) * Math.sin(PI * t)), y = yt * Math.cos(PI * t), X = k ? y : x, Y = k ? x : y; pts.push([X * c - Y * sn, X * sn + Y * c]); }
+        for (let i = 0; i < m; i++) bar(pts[i], pts[i + 1]);
       }
+      if (hi) oval(bronze, 0, R0 + .72, .5, .2, .26, .12, 'metal');
     });
-    for (const s of sides) {
-      // chimney stacks on both party walls
-      for (const z of [-2.5, -Dp + 2.2]) { slab('brick', brickDark, s * (w2 - .55), P.top - 1, z, 1.0, 4.4, 1.6); box(stoneLt, s * (w2 - .55), P.top + 1.25, z, 1.2, .14, 1.8); for (const dz of [-.4, .4]) cyl('#8a4a3a', s * (w2 - .55), P.top + 1.55, z + dz, .14, .5); }
-      // parapet ends where the mansard meets the party walls
-      slab('brick', brick, s * (w2 - .2), P.cornice + mh / 2 + .3, -roofD / 2, .4, mh + .2, roofD);
-      box(stoneLt, s * (w2 - .2), P.cornice + mh + .45, -roofD / 2, .5, .12, roofD + .1);
-    }
-    // lead downpipe and leader head on the east edge
-    rod('#2a2c2e', [w2 - .12, .3, .16], [w2 - .12, P.cornice - .5, .16], .055); box('#2a2c2e', w2 - .12, P.cornice - .45, .2, .32, .32, .24);
+    // lead downpipe and leader head at the east party wall
+    rod('#2a2c2e', [w2 - .12, .7, .16], [w2 - .12, P.f3top - .2, .16], .055); box('#2a2c2e', w2 - .12, P.f3top - .1, .2, .32, .32, .24);
   }
 
   // ---------------------------------------------------------------- the street wall
