@@ -1,56 +1,14 @@
-#!/usr/bin/env python3
-"""Coney Island district data from OpenStreetMap (ODbL) -> districts/coney-data.js
-
-  python3 tools/districts/coney_osm.py [--fetch] <cache dir>
-
---fetch downloads two Overpass extracts into the cache dir (ways.json, nodes.json); without it
-the files already there are used. Output: metres from the district origin (x east, z south),
-stored as whole decimetres. Only geometry, kinds and heights are kept: no names of businesses.
-"""
-import json, math, os, sys, urllib.parse, urllib.request
-
-LAT, LON = 40.5740, -73.9810          # district origin (Stillwell Avenue, mid-way to the boardwalk)
-KX, KZ = math.cos(math.radians(LAT)) * 111320, 110574
+"""Coney Island: what the district keeps from OpenStreetMap (see osm.py). Its own layers only: the survey lines
+that shape the ground, the buildings it owns, the rides, the ballpark, the elevated lines, the furniture."""
+AT = (40.5740, -73.9810)              # district origin (Stillwell Avenue, mid-way to the boardwalk)
 BBOX = '40.5690,-73.9905,40.5790,-73.9730'
-OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'districts', 'coney-data.js')
+NODE_BBOX = '40.5700,-73.9900,40.5775,-73.9735'
+GENERIC = False                       # written before the generic layers existed; it reads the survey itself
+TITLE = 'Coney Island'
 
 
-def fetch(cache):
-    q = {
-        'ways.json': f'[out:json][timeout:90];(way({BBOX});relation({BBOX}););out body geom;',
-        'nodes.json': '[out:json][timeout:90];node(40.5700,-73.9900,40.5775,-73.9735)[~"."~"."];out body;',
-    }
-    for name, query in q.items():
-        req = urllib.request.Request('https://overpass-api.de/api/interpreter', urllib.parse.urlencode({'data': query}).encode(), {'User-Agent': 'district-builder/1.0'})
-        with urllib.request.urlopen(req, timeout=180) as r, open(os.path.join(cache, name), 'wb') as f:
-            f.write(r.read())
-
-
-def xy(p):
-    return ((p['lon'] - LON) * KX, -(p['lat'] - LAT) * KZ)
-
-
-def flat(pts):
-    return [int(round(v * 10)) for p in pts for v in p]
-
-
-def interp(line, x):
-    """z of a west-to-east polyline at x."""
-    if x <= line[0][0]: return line[0][1]
-    for (a, A), (b, B) in zip(line, line[1:]):
-        if x <= b: return A + (B - A) * (x - a) / (b - a) if b > a else B
-    return line[-1][1]
-
-
-def main():
-    args = [a for a in sys.argv[1:] if a != '--fetch']
-    cache = args[0]
-    if '--fetch' in sys.argv: fetch(cache)
-    ways = [e for e in json.load(open(os.path.join(cache, 'ways.json')))['elements'] if e['type'] == 'way' and e.get('geometry')]
-    nodes = json.load(open(os.path.join(cache, 'nodes.json')))['elements']
-    for w in ways:
-        w['g'] = [xy(p) for p in w['geometry']]; w['t'] = w.get('tags', {})
-        w['c'] = (sum(p[0] for p in w['g']) / len(w['g']), sum(p[1] for p in w['g']) / len(w['g']))
+def shape(osm, out):
+    ways, nodes, xy, flat, interp = osm.ways, osm.nodes, osm.xy, osm.flat, osm.interp
     tag = lambda w, k: w['t'].get(k)
 
     # ---- lines that shape the ground
@@ -73,8 +31,8 @@ def main():
     foot_c = [(-66, -186), (30, -186), (34, -300), (16, -462), (-64, -462)]
     in_c = lambda x, z: -66 < x < 34 and -462 < z < -186
 
-    out = {'at': [LAT, LON], 'walk': flat(walk), 'coast': flat(coast), 'surf': flat([p for p in surf if -700 < p[0] < 450]),
-           'foot': [flat(foot_a), flat(foot_c)]}
+    out.update({'walk': flat(walk), 'coast': flat(coast), 'surf': flat([p for p in surf if -700 < p[0] < 450]),
+           'foot': [flat(foot_a), flat(foot_c)]})
     out['pier'] = flat(next(w for w in ways if tag(w, 'man_made') == 'pier' and len(w['g']) > 20)['g'][:-1])
     out['groynes'] = [flat(w['g']) for w in ways if tag(w, 'man_made') == 'groyne' and -1000 < w['c'][0] < 900]
 
@@ -144,13 +102,28 @@ def main():
     out['flags'] = pts(lambda t: t.get('man_made') == 'flagpole')
     out['showers'] = pts(lambda t: t.get('amenity') in ('shower', 'drinking_water'))
     out['splash'] = pts(lambda t: t.get('fountain') == 'splash_pad')
-
-    js = json.dumps(out, separators=(',', ':'))
-    with open(OUT, 'w') as f:
-        f.write('// 616 NYC | Coney Island district survey. Geometry from OpenStreetMap contributors (ODbL), extracted by\n'
-                '// tools/districts/coney_osm.py. Whole decimetres from the district origin, x east, z south.\n'
-                '(window.K.districtData = window.K.districtData || {}).coney = ' + js + ';\n')
-    print({k: (len(v) if hasattr(v, '__len__') else v) for k, v in out.items()}, len(js))
-
-
-main()
+    # ---- the city's own land where it runs out past the shoreline: the stone spits under the groynes, as the
+    # shared city draws them (data/land.json). The district heaps its rocks over exactly these shapes.
+    import json, math, os
+    land = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'land.json')))
+    LAT0, LON0 = 40.7128, -74.0060; k0 = math.cos(math.radians(LAT0)) * 111320
+    cx, cz = (osm.lon - LON0) * k0, -(osm.lat - LAT0) * osm.kz
+    cz_of = lambda x: interp(coast, x)
+    spits = []
+    for key in ('ny',):
+        for poly in land[key]:
+            f = poly[0]; xs, zs = f[0::2], f[1::2]
+            if max(xs) / 10 < cx - 1000 or min(xs) / 10 > cx + 900 or max(zs) / 10 < cz + 100 or min(zs) / 10 > cz + 600: continue
+            ring = [((x / 10 - cx) * osm.kx / k0, z / 10 - cz) for x, z in zip(xs, zs)]
+            n = len(ring); sea = [-1000 < p[0] < 900 and p[1] > cz_of(p[0]) + 20 for p in ring]
+            if all(sea) or not any(sea): continue
+            i0 = next(i for i in range(n) if not sea[i]); run = []
+            for j in range(1, n + 1):
+                i = (i0 + j) % n
+                if sea[i]: run.append(ring[i])
+                elif run:
+                    if len(run) >= 2 and not -250 < run[0][0] < -165: spits.append(      # (not the pier, which the city also draws as land)
+                        [ring[(i - len(run) - 1) % n]] + run + [ring[i]])
+                    run = []
+    out['spits'] = [flat(r) for r in spits]
+    return out

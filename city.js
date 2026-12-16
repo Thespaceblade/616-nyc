@@ -628,7 +628,7 @@ window.K.city = (() => {
       const dry = (x, z) => { const u = Math.floor((x - F.gx + SR) / 10), v = Math.floor((z - F.gz + SR) / 10); return u >= 0 && v >= 0 && u < N && v < N && mask[(v * N + u) * 4] > 127; };
       for (let i = 0; i < seg.length; i += 5) {
         const d = (seg[i] / 10 - F.gx) ** 2 + (seg[i + 1] / 10 - F.gz) ** 2;
-        if (d < SR * SR && dry((seg[i] + seg[i + 2] / 2) / 10, (seg[i + 1] + seg[i + 3] / 2) / 10)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
+        if (d < SR * SR && dry((seg[i] + seg[i + 2] / 2) / 10, (seg[i + 1] + seg[i + 3] / 2) / 10) && !window.K.districts?.paved((seg[i] + seg[i + 2] / 2) / 10, (seg[i + 1] + seg[i + 3] / 2) / 10)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
       }
       if (close.length) g.add(streets(new Float32Array(close), rect, look, true));
       if (pick.length) g.add(streets(new Float32Array(pick), rect, look, false));
