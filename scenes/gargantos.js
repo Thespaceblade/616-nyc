@@ -23,7 +23,7 @@
 
   H.P.sohoDay = {
     sky: { top: '#5f8fc4', mid: '#d6dee4', bot: '#a8adb0', sun: [-.35, .62, .7], sunCol: '#fff1d8', fog: '#c9d0d6', near: 260, far: 2600 },
-    li: { sky: '#dce6f0', ground: '#5a5146', hemi: 1.12, sunCol: '#fff0d6', sun: 2.5, dir: [-.35, .75, .55] }, lit: .08, exp: 1,
+    li: { sky: '#dce6f0', ground: '#5a5146', hemi: 1.12, sunCol: '#fff0d6', sun: 2.5, dir: [-.35, .75, .55] }, lit: .08, exp: 1, time: 'day', weather: 'clear',
   };
 
   // ------------------------------------------------------------------ workshop: instanced by geometry + finish
@@ -112,23 +112,170 @@
     });
   }
 
-  // ------------------------------------------------------------------ vehicles
-  function vehicles(A, list, mats) {
-    for (const v of list) A.at(v.x, v.y || 0, v.z, v.ry, () => {
-      const L = v.kind === 'suv' ? 4.9 : 4.8, Wd = 1.86, col = v.col;
-      if (v.kind === 'suv') {
-        A.box(mats.paint, col, 0, .85, 0, L, .95, Wd); A.box(mats.paint, col, -.3, 1.62, 0, L - 1.5, .7, Wd - .1);
-        A.box(mats.glass, '#141a20', -.3, 1.64, 0, L - 1.4, .55, Wd - .02);
-      } else {
-        A.box(mats.paint, col, 0, .68, 0, L, .62, Wd); A.box(mats.paint, col, -.25, 1.22, 0, 2.5, .52, Wd - .2);
-        A.box(mats.glass, '#141a20', -.25, 1.24, 0, 2.55, .44, Wd - .12); A.box(mats.paint, col, 1.65, .92, 0, 1.4, .16, Wd - .02, 0, 0, -.06);
-      }
-      if (v.taxi) { A.box(mats.lamp, '#fff0c0', -.2, 1.56, 0, .55, .18, .28); A.box(mats.paint, '#151515', 0, .74, 0, L - .8, .06, Wd + .015); }
-      if (v.crushed) A.box(mats.paint, col, -.25, 1.05, 0, 2.6, .2, Wd - .1, 0, 0, .12);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) A.cyl(mats.tyre, '#141414', sx * (L / 2 - .9), .34, sz * (Wd / 2 - .05), .34, .24, Math.PI / 2);
-      A.box(mats.lamp, '#fff4dc', L / 2 + .01, .78, .6, .04, .12, .3); A.box(mats.lamp, '#fff4dc', L / 2 + .01, .78, -.6, .04, .12, .3);
-      A.box(mats.red, '#c8241a', -L / 2 - .01, .82, .62, .04, .14, .28); A.box(mats.red, '#c8241a', -L / 2 - .01, .82, -.62, .04, .14, .28);
-    }, v.rx || 0, v.rz || 0);
+  // ------------------------------------------------------------------ cars: side profiles extruded, real glass, wheels in arches
+  const CAR = {
+    sedan: { L: 4.88, W: 1.84, wb: 1.42, wr: .34, yb: .3, top: [[2.44, .32], [2.48, .62], [2.3, .8], [1.05, .96], [.32, 1.43], [-.95, 1.45], [-1.76, 1.02], [-2.36, .98], [-2.46, .64], [-2.42, .32]], glass: [[.98, .99], [.34, 1.39], [-.93, 1.41], [-1.64, 1.02]] },
+    suv: { L: 4.92, W: 1.92, wb: 1.46, wr: .38, yb: .38, top: [[2.45, .42], [2.48, .84], [2.26, 1.04], [1.22, 1.13], [.55, 1.73], [-2.2, 1.77], [-2.43, 1.22], [-2.46, .42]], glass: [[1.15, 1.16], [.58, 1.69], [-2.14, 1.72], [-2.32, 1.2]] },
+    van: { L: 4.4, W: 1.7, wb: 1.36, wr: .33, yb: .33, top: [[2.2, .36], [2.23, .8], [1.92, 1.03], [1.16, 1.3], [.74, 1.87], [-2.13, 1.9], [-2.2, .36]], glass: [[1.12, 1.33], [.77, 1.81], [-2.04, 1.84], [-2.1, 1.31]] },
+  };
+  const carGeoC = {}, paintC = {};
+  const glassM = new T.MeshPhysicalMaterial({ color: '#121820', roughness: .05, metalness: .3, clearcoat: 1 });
+  const tyreM = std('#151515', .9), rimM = std('#b9bdc1', .3, .8), trimM = std('#1c1e20', .6, .2), headM = emis('#fff2d6', .5), tailM = emis('#d0201a', .6);
+  function carGeo(kind) {
+    if (carGeoC[kind]) return carGeoC[kind];
+    const c = CAR[kind], s = new T.Shape(), r = c.wr + .07;
+    s.moveTo(...c.top[0]); c.top.slice(1).forEach(p => s.lineTo(...p));
+    s.lineTo(-c.wb - r, c.yb); s.absarc(-c.wb, c.wr, r, Math.PI, 0, true); s.lineTo(c.wb - r, c.yb); s.absarc(c.wb, c.wr, r, Math.PI, 0, true); s.lineTo(...c.top[0]);
+    const d = c.W - .12, body = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelSegments: 3, curveSegments: 12 }); body.translate(0, 0, -d / 2);
+    const gs = new T.Shape(); gs.moveTo(...c.glass[0]); c.glass.slice(1).forEach(p => gs.lineTo(...p)); gs.lineTo(...c.glass[0]);
+    const side = new T.ShapeGeometry(gs);
+    const quad = (a, b, w) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([a[0], a[1], -w, b[0], b[1], -w, b[0], b[1], w, a[0], a[1], w], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return g; };
+    const ws = quad([c.glass[0][0] + .06, c.glass[0][1] - .02], [c.glass[1][0] + .05, c.glass[1][1] + .02], c.W / 2 - .1);
+    const rw = quad([c.glass[2][0] - .05, c.glass[2][1] + .02], [c.glass[3][0] - .06, c.glass[3][1] - .02], c.W / 2 - .1);
+    return (carGeoC[kind] = { body, side, ws, rw, tyre: new T.CylinderGeometry(c.wr, c.wr, .24, 22), rim: new T.CylinderGeometry(c.wr * .62, c.wr * .62, .25, 14) });
+  }
+  function car(kind, col, o = {}) {
+    const c = CAR[kind], G = carGeo(kind), g = new T.Group();
+    const paint = paintC[col] || (paintC[col] = new T.MeshPhysicalMaterial({ color: col, roughness: .35, metalness: .4, clearcoat: .8, clearcoatRoughness: .2 }));
+    const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0) => { const k = new T.Mesh(geo, m); k.position.set(x, y, z); k.rotation.set(rx, ry, 0); k.castShadow = true; k.receiveShadow = true; g.add(k); return k; };
+    add(G.body, paint);
+    for (const sz of [-1, 1]) { const w = add(G.side, glassM, 0, 0, sz * (c.W / 2 + .004)); if (sz < 0) w.rotation.y = Math.PI, w.scale.x = -1; }
+    add(G.ws, glassM); add(G.rw, glassM);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { add(G.tyre, tyreM, sx * c.wb, c.wr, sz * (c.W / 2 - .15), Math.PI / 2); add(G.rim, rimM, sx * c.wb, c.wr, sz * (c.W / 2 - .14), Math.PI / 2); }
+    const bx = (m, x, y, z, w, h, d) => { const k = add(new T.BoxGeometry(w, h, d), m, x, y, z); k.castShadow = false; return k; };
+    const fx = c.top[1][0], rx = c.top[c.top.length - 2][0];
+    for (const sz of [-1, 1]) { bx(headM, fx - .02, c.top[1][1] - .02, sz * (c.W / 2 - .26), .06, .1, .32); bx(tailM, rx + .02, c.top[c.top.length - 2][1] - .02, sz * (c.W / 2 - .2), .06, .12, .3); bx(paint, c.glass[0][0] - .12, c.glass[0][1] + .02, sz * (c.W / 2 + .07), .14, .09, .12); }
+    bx(trimM, fx + .02, c.yb + .12, 0, .08, .16, c.W - .1); bx(trimM, rx - .02, c.yb + .12, 0, .08, .16, c.W - .1);
+    bx(trimM, (c.glass[1][0] + c.glass[2][0]) / 2, (c.glass[0][1] + c.glass[1][1]) / 2, 0, .1, c.glass[1][1] - c.glass[0][1], c.W + .012);   // B pillar
+    if (o.taxi) {   // NYC yellow cab: roof light, black rocker band, a medallion number on the door
+      const top = Math.max(...c.top.map(p => p[1]));
+      bx(emis('#fff4d8', .9), (c.glass[1][0] + c.glass[2][0]) / 2, top + .16, 0, .8, .26, .2);
+      bx(trimM, 0, c.yb + .28, 0, c.L - 1.2, .08, c.W + .01);
+    }
+    if (o.crushed) { g.scale.y = .8; g.rotation.z = .05; }
+    return g;
+  }
+
+  // ------------------------------------------------------------------ people of this scene, built as their own figures
+  // Same proportions as the shared figures (hip .94 m, about 1.8 m tall); neutral, featureless faces.
+  const capC = {}, ballG = new T.SphereGeometry(1, 16, 12);
+  const torsoProfile = wide => [[.108, -.08], [.165, .01], [.15, .15], [wide, .43], [wide, .53], [.13, .6], [.065, .63]].map(([r, y]) => new T.Vector2(r, y));
+  function limb(parent, m, r, len, y) { const key = r + '/' + len, geo = capC[key] || (capC[key] = new T.CapsuleGeometry(r, Math.max(.01, len - 2 * r), 4, 10)); const k = new T.Mesh(geo, m); k.position.y = y; k.castShadow = true; parent.add(k); return k; }
+  function blob(parent, m, x, y, z, sx, sy, sz) { const k = new T.Mesh(ballG, m); k.position.set(x, y, z); k.scale.set(sx, sy, sz); k.castShadow = true; parent.add(k); return k; }
+  function bx(parent, m, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) { const k = new T.Mesh(new T.BoxGeometry(w, h, d), m); k.position.set(x, y, z); k.rotation.set(rx, ry, rz); k.castShadow = true; parent.add(k); return k; }
+  const PM = {};
+  function pmats() {
+    if (PM.tux) return PM;
+    PM.tux = std('#0f1013', .62); PM.satin = new T.MeshStandardMaterial({ color: '#191a1f', roughness: .18, metalness: .1 }); PM.shirt = std('#f3f1ec', .6);
+    PM.patent = new T.MeshStandardMaterial({ color: '#0b0b0c', roughness: .12, metalness: .2 });
+    PM.ivory = new T.MeshStandardMaterial({ color: '#f4efe5', roughness: .55, map: canvasTex(128, 128, g => { g.fillStyle = '#f4efe5'; g.fillRect(0, 0, 128, 128); const R = rng(8); g.strokeStyle = 'rgba(200,190,170,.5)'; for (let i = 0; i < 120; i++) { g.beginPath(); g.arc(R() * 128, R() * 128, 2 + R() * 5, 0, tau); g.stroke(); } }) });
+    PM.lace = new T.MeshStandardMaterial({ color: '#fbf8f2', roughness: .7, transparent: true, opacity: .42, side: T.DoubleSide, depthWrite: false });
+    PM.veil = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .8, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false });
+    PM.denim = std('#ffffff', .85, 0, { map: canvasTex(128, 128, g => { g.fillStyle = '#55779f'; g.fillRect(0, 0, 128, 128); const R = rng(5); for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,20,40'},${R() * .14})`; g.fillRect(R() * 128, R() * 128, 1, 3); } g.strokeStyle = '#c99a4a'; g.setLineDash([3, 3]); g.lineWidth = 1.4; for (const x of [40, 88]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); } }) });
+    PM.denimLt = std('#8aa6c6', .85); PM.jeans = std('#262c3a', .85);
+    PM.stripe = std('#ffffff', .8, 0, { map: canvasTex(32, 64, g => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#f3efe8' : '#c0332b'; g.fillRect(0, i * 4, 32, 4); } }) });
+    PM.white = std('#f2f0ea', .5); PM.red = std('#c62a22', .5); PM.sole = std('#e9e5dc', .7);
+    return PM;
+  }
+  // pose: 'stand' | 'watch' | 'hold' | 'fall' | 'run' | 'crouch'
+  function person(S, parent, x, y, z, o) {
+    const M = pmats(), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = o.ry || 0; parent.add(g);
+    const woman = o.outfit !== 'tux', skin = std(o.skin || '#d9a07c', .6), hairM = std(o.hair || '#2a1f1a', .7);
+    const pose = o.pose || 'stand', hip = pose === 'crouch' ? .42 : pose === 'run' ? .9 : .94;
+    const pelvis = new T.Group(); pelvis.position.y = hip; g.add(pelvis);
+    const trunk = new T.Group(); pelvis.add(trunk);
+    const top = { tux: M.tux, gown: M.ivory, chavez: M.stripe }[o.outfit];
+    const legM = { tux: M.tux, gown: skin, chavez: M.jeans }[o.outfit];
+    const torso = new T.Mesh(new T.LatheGeometry(torsoProfile(woman ? .2 : .228), 24), top); torso.scale.z = .7; torso.castShadow = true; trunk.add(torso);
+    blob(pelvis, legM, 0, .01, 0, .17, .12, .125);
+    // legs
+    const hips = [], knees = [];
+    for (const s of [-1, 1]) {
+      const hj = new T.Group(); hj.position.set(s * .094, 0, 0); pelvis.add(hj); hips.push(hj);
+      limb(hj, legM, .07, .44, -.22);
+      const kn = new T.Group(); kn.position.y = -.44; hj.add(kn); knees.push(kn);
+      limb(kn, legM, .053, .42, -.21);
+      const foot = o.outfit === 'tux' ? M.patent : o.outfit === 'chavez' ? M.white : M.ivory;
+      bx(kn, foot, 0, -.445, .05, .095, .07, .25);
+      if (o.outfit === 'chavez') { bx(kn, M.red, s * .049, -.43, .05, .006, .06, .2); bx(kn, M.sole, 0, -.475, .05, .1, .025, .26); bx(kn, M.white, 0, -.38, .0, .1, .09, .12); }
+      if (o.outfit === 'tux') { bx(hj, M.satin, s * .07, -.22, 0, .006, .4, .02); bx(kn, M.satin, s * .054, -.2, 0, .006, .38, .02); }
+    }
+    // arms
+    const sh = [], el = [];
+    const armM = { tux: M.tux, gown: skin, chavez: M.denim }[o.outfit];
+    for (const s of [-1, 1]) {
+      const sj = new T.Group(); sj.position.set(s * (woman ? .19 : .215), .52, 0); trunk.add(sj); sh.push(sj);
+      blob(sj, armM, 0, 0, 0, .06, .06, .06);
+      limb(sj, armM, .043, .28, -.15);
+      const ej = new T.Group(); ej.position.y = -.3; sj.add(ej); el.push(ej);
+      limb(ej, armM, .037, .25, -.13);
+      blob(ej, skin, 0, -.29, .01, .042, .055, .03);
+      if (o.outfit === 'tux') { const cuff = new T.Mesh(new T.CylinderGeometry(.04, .04, .03, 10), M.shirt); cuff.position.y = -.245; ej.add(cuff); }
+      if (o.outfit === 'chavez') { const cuff = new T.Mesh(new T.CylinderGeometry(.045, .045, .05, 10), M.denimLt); cuff.position.y = -.22; ej.add(cuff); }
+      if (o.outfit === 'gown') { limb(sj, M.lace, .05, .29, -.15); limb(ej, M.lace, .043, .26, -.13); }
+    }
+    // head
+    const neck = new T.Mesh(new T.CylinderGeometry(.045, .05, .1, 10), skin); neck.position.y = .66; trunk.add(neck);
+    const head = new T.Group(); head.position.y = .79; trunk.add(head);
+    blob(head, skin, 0, 0, 0, .092, .114, .1);
+    if (o.outfit === 'tux') {   // swept-back dark hair, grey at the temples, a trimmed goatee
+      blob(head, hairM, 0, .045, -.012, .096, .085, .1); for (const s of [-1, 1]) blob(head, std('#9a9690', .7), s * .085, .01, -.01, .022, .04, .05);
+      blob(head, hairM, 0, -.085, .078, .03, .03, .022);
+    } else if (o.outfit === 'gown') {  // a low chignon under the veil
+      blob(head, hairM, 0, .04, -.015, .097, .088, .1); blob(head, hairM, 0, -.02, -.11, .055, .05, .05);
+    } else {  // dark curls up in a high bun
+      blob(head, hairM, 0, .045, -.012, .1, .09, .105); blob(head, hairM, 0, .12, -.05, .06, .055, .06); for (const s of [-1, 1]) blob(head, hairM, s * .07, -.08, -.04, .025, .07, .025);
+    }
+    // outfit details on the trunk
+    const frontZ = y0 => { const p = torsoProfile(woman ? .2 : .228); let r = .15; for (let i = 0; i < p.length - 1; i++) if (y0 >= p[i].y && y0 <= p[i + 1].y) r = lerp(p[i].x, p[i + 1].x, (y0 - p[i].y) / (p[i + 1].y - p[i].y)); return r * .7; };
+    if (o.outfit === 'tux') {
+      const v = new T.Shape(); v.moveTo(-.065, .6); v.lineTo(.065, .6); v.lineTo(0, .33); v.lineTo(-.065, .6);
+      const shirt = new T.Mesh(new T.ShapeGeometry(v), M.shirt); shirt.position.z = frontZ(.47) + .006; trunk.add(shirt);
+      for (const s of [-1, 1]) { const l = new T.Shape(); l.moveTo(s * .065, .6); l.lineTo(s * .11, .58); l.lineTo(s * .085, .46); l.lineTo(s * .012, .33); l.lineTo(s * .065, .6); const lap = new T.Mesh(new T.ShapeGeometry(l), M.satin); lap.position.z = frontZ(.47) + .01; if (s < 0) lap.material = M.satin; trunk.add(lap); }
+      for (const s of [-1, 1]) { const b = new T.Mesh(new T.ConeGeometry(.02, .045, 6), M.satin); b.rotation.z = s * Math.PI / 2; b.position.set(s * .022, .585, frontZ(.58) + .02); trunk.add(b); }
+      blob(trunk, M.tux, 0, .31, frontZ(.31) + .004, .012, .012, .006); bx(trunk, M.shirt, -.12, .5, frontZ(.5) + .006, .04, .018, .006);
+      const skirt = new T.Mesh(new T.LatheGeometry([[.168, .02], [.178, -.1], [.185, -.2]].map(([r, yy]) => new T.Vector2(r, yy)), 24, .35, tau - .7), M.tux); skirt.scale.z = .72; skirt.castShadow = true; trunk.add(skirt);
+    }
+    if (o.outfit === 'gown') {
+      // A-line skirt from the waist with a short train, lace over the shoulders, the veil, the bouquet
+      const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new T.Vector2(.16 + Math.pow(u, 1.5) * .42, .02 - u * (hip + .02))); }
+      const sg = new T.LatheGeometry(pts, 36), sp = sg.attributes.position;
+      for (let i = 0; i < sp.count; i++) { const yy = sp.getY(i), zz = sp.getZ(i), u = sat(-yy / hip); if (zz < 0) sp.setZ(i, zz - u * u * .45); }
+      sg.computeVertexNormals(); const skirt = new T.Mesh(sg, M.ivory); skirt.castShadow = true; pelvis.add(skirt);
+      const lace = new T.Mesh(new T.LatheGeometry(torsoProfile(.205).slice(3), 24), M.lace); lace.scale.z = .74; trunk.add(lace);
+      const veil = new T.Mesh(new T.ConeGeometry(.3, 1.0, 24, 1, true, Math.PI * .6, Math.PI * .8), M.veil); veil.position.set(0, -.42, -.06); veil.rotation.x = -.12; head.add(veil);
+      const bq = new T.Group(); bq.position.set(0, .22, frontZ(.3) + .17); trunk.add(bq);
+      const R = rng(12); for (let i = 0; i < 14; i++) blob(bq, std(['#ffffff', '#f3d9de', '#f7efe6'][i % 3], .6), (R() - .5) * .14, (R() - .3) * .1, (R() - .5) * .1, .035, .035, .035);
+      for (let i = 0; i < 5; i++) blob(bq, std('#5f7a46', .7), (R() - .5) * .18, -.04, (R() - .5) * .12, .03, .015, .05);
+    }
+    if (o.outfit === 'chavez') {
+      // open denim jacket over the striped tee: collar, pocket flaps, pins; the star patch on the back
+      const jk = new T.Mesh(new T.LatheGeometry(torsoProfile(.214).map(v => new T.Vector2(v.x * 1.07, v.y)), 24, .42, tau - .84), M.denim); jk.scale.z = .74; jk.castShadow = true; trunk.add(jk);
+      const hem = new T.Mesh(new T.LatheGeometry([new T.Vector2(.172, .02), new T.Vector2(.172, -.04)], 24, .42, tau - .84), M.denimLt); hem.scale.z = .74; trunk.add(hem);
+      const col = new T.Mesh(new T.TorusGeometry(.085, .025, 6, 16, Math.PI * 1.4), M.denim); col.rotation.set(Math.PI / 2, 0, Math.PI * .8); col.position.y = .62; trunk.add(col);
+      for (const s of [-1, 1]) bx(trunk, M.denimLt, s * .1, .45, frontZ(.45) + .022, .07, .045, .008);
+      [['#e8c13a', .11, .37], ['#d23a5a', .09, .3], ['#3a8ad2', -.1, .38], ['#f2f2f2', -.12, .31], ['#5fbf6a', .12, .25]].forEach(([c, px, py]) => { const p = new T.Mesh(new T.CylinderGeometry(.013, .013, .006, 10), std(c, .4, .3)); p.rotation.x = Math.PI / 2; p.position.set(px, py, frontZ(py) + .03); trunk.add(p); });
+      const patch = new T.Group(); patch.position.set(0, .42, -frontZ(.42) * 1.07 - .018); patch.rotation.y = Math.PI; trunk.add(patch);
+      const disc = new T.Mesh(new T.CircleGeometry(.085, 24), std('#1f3f86', .7)); patch.add(disc);
+      const ring = new T.Mesh(new T.RingGeometry(.072, .085, 24), std('#c8302b', .7)); ring.position.z = .001; patch.add(ring);
+      const st = new T.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .026 : .062; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      const star = new T.Mesh(new T.ShapeGeometry(st), std('#f4f1ea', .6)); star.position.z = .002; patch.add(star);
+    }
+    // pose
+    const set = (a, b, c, d) => { [0, 1].forEach(i => { hips[i].rotation.x = a[i]; knees[i].rotation.x = b[i]; sh[i].rotation.x = c[i]; el[i].rotation.x = d[i]; }); };
+    if (pose === 'watch' || pose === 'stand') { set([0, 0], [0, 0], [.08, -.05], [-.25, -.15]); sh[0].rotation.z = -.08; sh[1].rotation.z = .08; }
+    if (pose === 'hold') { set([0, 0], [0, 0], [-.45, -.45], [-1.15, -1.15]); sh[0].rotation.z = .25; sh[1].rotation.z = -.25; }
+    if (pose === 'fall') { set([-.7, .15], [1.1, .4], [-.4, -.2], [-.5, -.6]); sh[0].rotation.z = -1.9; sh[1].rotation.z = 1.9; trunk.rotation.x = .15; }
+    if (pose === 'crouch') { set([-1.6, -1.25], [2.2, 1.9], [-.9, -.7], [-1.1, -1.3]); trunk.rotation.x = .45; head.rotation.x = -.4; }
+    if (pose === 'run') {
+      trunk.rotation.x = .28; head.rotation.x = -.25;
+      const ph = o.phase || 0;
+      S.up(t => { const w = Math.sin(t * 8 + ph), l = Math.max(0, Math.cos(t * 8 + ph)), r = Math.max(0, -Math.cos(t * 8 + ph));
+        hips[0].rotation.x = -.75 * w; hips[1].rotation.x = .75 * w; knees[0].rotation.x = .25 + 1.2 * r; knees[1].rotation.x = .25 + 1.2 * l;
+        sh[0].rotation.x = .8 * w; sh[1].rotation.x = -.8 * w; el[0].rotation.x = el[1].rotation.x = -1.3; pelvis.position.y = hip + .04 * Math.abs(Math.cos(t * 8 + ph)); });
+    }
+    g.traverse(k => { if (k.isMesh) k.receiveShadow = true; });
+    return g;
   }
 
   // The bus: an MTA 40 ft low-floor bus in today's white, blue-band livery, built as two lengthwise halves so
@@ -196,23 +343,6 @@
     f?.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.color) return; const k = '#' + o.material.color.getHexString(); if (swap[k]) o.material = swap[k]; });
     return f;
   }
-  // Strange's wedding tuxedo: black dinner suit, white shirt front.
-  const tuxM = std('#101114', .5, 0), shirtM = std('#f1efe9', .6, 0);
-  function tuxedo(f) { repaint(f, { '#323541': tuxM, '#161922': tuxM }); if (f) { const s = new T.Mesh(new T.BoxGeometry(.13, .22, .02), shirtM); s.position.set(0, 1.38, .15); f.add(s); const bt = new T.Mesh(new T.BoxGeometry(.1, .035, .025), tuxM); bt.position.set(0, 1.49, .165); f.add(bt); } return f; }
-  // America Chavez: denim jacket with a star on the back, striped tee, dark jeans, red-and-white trainers.
-  let denimM;
-  function america(S, parent, x, y, z, o) {
-    const f = fig(S, parent, 'civilian', x, y, z, { outfit: 'mj', ...o });
-    if (!f) return f;
-    denimM = denimM || std('#ffffff', .85, 0, { map: canvasTex(128, 128, g => { g.fillStyle = '#4f6f9c'; g.fillRect(0, 0, 128, 128); const R = rng(5); for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,20,40'},${R() * .12})`; g.fillRect(R() * 128, R() * 128, 1, 3); } }) });
-    repaint(f, { '#282b39': denimM, '#161922': std('#20232b', .8) });
-    const star = new T.Mesh(new T.CircleGeometry(.075, 5), std('#f4f1ea', .7)); star.position.set(0, 1.33, -.135); star.rotation.y = Math.PI; f.add(star);
-    const red = new T.Mesh(new T.CircleGeometry(.04, 5), std('#c8302b', .7)); red.position.set(0, 1.33, -.137); red.rotation.y = Math.PI; f.add(red);
-    const tee = new T.Mesh(new T.BoxGeometry(.11, .2, .02), std('#ffffff', .8, 0, { map: canvasTex(16, 32, g => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f2efe8' : '#b8342c'; g.fillRect(0, i * 4, 16, 4); } }) })); tee.position.set(0, 1.3, .14); f.add(tee);
-    for (const s of [-1, 1]) { const sh = new T.Mesh(new T.BoxGeometry(.1, .07, .26), std('#e9e4dc', .6)); sh.position.set(s * .1, .04, .03); f.add(sh); const st = new T.Mesh(new T.BoxGeometry(.105, .02, .2), std('#c3261f', .6)); st.position.set(s * .1, .07, .03); f.add(st); }
-    return f;
-  }
-
   // ------------------------------------------------------------------ Gargantos
   // The film's creature (Luma Pictures, after Shuma-Gorath): a single huge green eye in a head of mottled
   // olive hide with a pale underside, nostrils and extra membranes round the eye, a toothed mouth below it,
@@ -282,55 +412,91 @@
     return { mesh, update, frames };
   }
 
+  // 3D value noise for the hide
+  const hash3 = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+  function vnoise(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+    let r = 0;
+    for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) for (let dz = 0; dz < 2; dz++) r += hash3(xi + dx, yi + dy, zi + dz) * (dx ? u : 1 - u) * (dy ? v : 1 - v) * (dz ? w : 1 - w);
+    return r;
+  }
+  const fbm = (x, y, z) => vnoise(x, y, z) * .55 + vnoise(x * 2.1, y * 2.1, z * 2.1) * .28 + vnoise(x * 4.3, y * 4.3, z * 4.3) * .17;
+  const EYE_C = [0, .4, 1.7], EYE_R = 3.0;
+
   function buildGargantos(S, parent) {
     const { map, bump } = skinTex();
-    const skin = new T.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, map, bumpMap: bump, bumpScale: .9, roughness: .46, metalness: 0, clearcoat: .55, clearcoatRoughness: .32, transparent: true });
-    map.repeat.set(2, 1);
+    const skin = new T.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, map, bumpMap: bump, bumpScale: 1.4, roughness: .5, metalness: 0, clearcoat: .5, clearcoatRoughness: .35, transparent: true });
+    map.repeat.set(3, 2);
     const body = new T.Group(); body.name = 'Gargantos'; parent.add(body);
-    // head: a lumpy ellipsoid, the crown swelling up and back
-    const hg = new T.SphereGeometry(1, 72, 54), hp = hg.attributes.position, hc = [];
+    const top = C('#56653a'), under = C('#cbbd92'), dark = C('#2f3a22');
+    // the head is a cowl behind and round the eye: lumpy, ridged, warty
+    const hg = new T.SphereGeometry(1, 110, 80), hp = hg.attributes.position, hc = [];
     for (let i = 0; i < hp.count; i++) {
-      let x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
-      const n = 1 + .05 * Math.sin(7 * x + 3 * y) * Math.sin(6 * z + 2 * y) + .03 * Math.sin(13 * x + 1) * Math.sin(11 * y + z) + .02 * Math.sin(23 * y + 9 * z);
-      x *= n; y *= n; z *= n;
-      if (y > 0 && z < .3) { const k = y * (.3 - z); y += .45 * k; z -= .35 * k; }
-      if (z > .55 && y > .2 && y < .62) z += .05;                  // brow over the eye
-      hp.setXYZ(i, x * 4.1, y * 3.8, z * 3.9);
-      const belly = ss(-.15, -.75, y), dark = ss(.2, .9, y) * .35;
-      const c = C('#5b6a3a').lerp(C('#c9bf95'), belly).multiplyScalar(1 - dark); hc.push(c.r, c.g, c.b);
+      const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
+      let r = 1 + (fbm(x * 2.6 + 3, y * 2.6, z * 2.6) - .5) * .26 + Math.pow(vnoise(x * 9, y * 9, z * 9), 3) * .1;
+      const ridge = Math.exp(-Math.pow(x / .16, 2)) * ss(-.2, .5, y) * ss(.6, -.4, z) * .1;      // a ridge down the crown
+      r += ridge;
+      let px = x * 3.9 * r, py = y * 4.0 * r, pz = z * 3.5 * r;
+      if (y > .1 && z < .2) { const k = (y - .1) * (.2 - z); py += 1.1 * k; pz -= .9 * k; }         // crown swells up and back
+      hp.setXYZ(i, px, py + .9, pz - 1.4);
+      const n = fbm(x * 5, y * 5 + 7, z * 5);
+      const c = top.clone().lerp(under, ss(-.05, -.7, y)).lerp(dark, ss(.55, .75, n) * .6).multiplyScalar(.85 + n * .3); hc.push(c.r, c.g, c.b);
     }
     hg.setAttribute('color', new T.Float32BufferAttribute(hc, 3)); hg.computeVertexNormals();
     const head = new T.Mesh(hg, skin); head.castShadow = head.receiveShadow = true; body.add(head);
-    // the eye: about 4.6 m across, wet, green iris; lids and membranes round it
-    const eyeG = new T.Group(); eyeG.position.set(0, .3, 2.6); body.add(eyeG);
-    const eyeM = new T.MeshPhysicalMaterial({ map: eyeTex(), roughness: .12, clearcoat: 1, clearcoatRoughness: .05, transparent: true });
-    const eye = new T.Mesh(new T.SphereGeometry(2.3, 48, 32), eyeM); eye.castShadow = true; eyeG.add(eye);
-    const lidM = skin;
-    const lidU = new T.Mesh(new T.SphereGeometry(2.42, 40, 14, 0, tau, 0, Math.PI / 2), lidM), lidL = new T.Mesh(new T.SphereGeometry(2.42, 40, 14, 0, tau, Math.PI / 2, Math.PI / 2), lidM);
-    [lidU, lidL].forEach(l => { const c = []; for (let i = 0; i < l.geometry.attributes.position.count; i++) c.push(.38, .44, .26); l.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 3)); l.castShadow = true; });
+    // warts and lumps over the hide
+    { const n = 700, wg = new T.SphereGeometry(1, 8, 6), wm = new T.InstancedMesh(wg, skin, n), M4 = new T.Matrix4(), q = new T.Quaternion(), R = rng(31), col = [];
+      for (let i = 0; i < n; i++) {
+        const k = (R() * hp.count) | 0, v = V(hp.getX(k), hp.getY(k), hp.getZ(k)), nr = V(hg.attributes.normal.getX(k), hg.attributes.normal.getY(k), hg.attributes.normal.getZ(k));
+        if (v.z > 1.2 && Math.hypot(v.x - EYE_C[0], v.y - EYE_C[1]) < EYE_R + .3) { i--; continue; }
+        const s = .08 + Math.pow(R(), 2.5) * .45; q.setFromUnitVectors(V(0, 1, 0), nr);
+        M4.compose(v.addScaledVector(nr, s * .2), q, V(s, s * .55, s)); wm.setMatrixAt(i, M4);
+        wm.setColorAt(i, (v.y < -.5 ? under : top).clone().multiplyScalar(.75 + R() * .35));
+      }
+      wm.castShadow = true; body.add(wm); }
+    // the eye: about 6 m across, the face of the thing
+    const eyeG = new T.Group(); eyeG.position.set(...EYE_C); body.add(eyeG);
+    const eyeM = new T.MeshPhysicalMaterial({ map: eyeTex(), roughness: .1, clearcoat: 1, clearcoatRoughness: .04, transparent: true });
+    const eye = new T.Mesh(new T.SphereGeometry(EYE_R, 64, 40), eyeM); eye.castShadow = true; eyeG.add(eye);
+    const lidU = new T.Mesh(new T.SphereGeometry(EYE_R + .14, 48, 16, 0, tau, 0, Math.PI / 2), skin), lidL = new T.Mesh(new T.SphereGeometry(EYE_R + .14, 48, 16, 0, tau, Math.PI / 2, Math.PI / 2), skin);
+    [lidU, lidL].forEach(l => { const p = l.geometry.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const f = 1 + (vnoise(p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2) - .5) * .06; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, p.getZ(i) * f); c.push(.4, .45, .28); } l.geometry.computeVertexNormals(); l.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 3)); l.castShadow = true; });
     const lids = new T.Group(); lids.position.copy(eyeG.position); lids.add(lidU, lidL); body.add(lids);
-    const memM = new T.MeshPhysicalMaterial({ color: '#8f6a55', roughness: .3, clearcoat: .8, transparent: true });
-    const mem = new T.Mesh(new T.TorusGeometry(2.36, .2, 10, 48), memM); mem.position.set(0, .3, 3.05); mem.scale.set(1, .96, .6); body.add(mem);
-    // nostrils and a ridge of folds between eye and mouth
-    for (const s of [-1, 1]) { const n = new T.Mesh(new T.SphereGeometry(.28, 12, 8), std('#1a1a12', .5)); n.scale.set(.5, 1, .35); n.position.set(s * 2.25, -1.25, 3.0); n.rotation.z = s * .5; body.add(n); }
-    // the mouth: a wide toothed slot under the eye
-    const mouth = new T.Group(); mouth.position.set(0, -2.55, 2.85); mouth.rotation.x = .45; body.add(mouth);
-    const gullet = new T.Mesh(new T.SphereGeometry(1, 24, 12), std('#3a0e10', .5)); gullet.scale.set(1.6, .55, .8); mouth.add(gullet);
-    const toothM = std('#e6dcc0', .35), jawU = new T.Group(), jawL = new T.Group(); mouth.add(jawU, jawL);
-    for (let i = 0; i < 15; i++) { const a = (i / 14 - .5) * 2.6, x = Math.sin(a) * 1.7, z = Math.cos(a) * .85 - .1; const tu = new T.Mesh(new T.ConeGeometry(.1, .42, 6), toothM); tu.position.set(x, .12, z); tu.rotation.x = Math.PI; jawU.add(tu); const tl = new T.Mesh(new T.ConeGeometry(.09, .36, 6), toothM); tl.position.set(x * .95, -.12, z * .95); jawL.add(tl); }
-    const lipU = new T.Mesh(new T.TorusGeometry(1.0, .22, 8, 30, Math.PI), skin), lipL = lipU.clone();
-    [lipU, lipL].forEach(l => { const c = []; for (let i = 0; i < l.geometry.attributes.position.count; i++) c.push(.62, .55, .4); l.geometry = l.geometry.clone(); l.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 3)); l.rotation.x = -Math.PI / 2; l.scale.set(1.75, .95, 1); });
-    lipU.position.y = .18; lipL.position.y = -.18; lipL.rotation.z = Math.PI; lipL.rotation.x = Math.PI / 2; jawU.add(lipU); jawL.add(lipL);
-    // eight arms
-    const arms = [];
-    for (let i = 0; i < 8; i++) {
-      const t = liveTube(64, 16, skin, '#56653a', '#d3c6a0', 7);
-      body.parent.add(t.mesh); arms.push(t);
+    // the socket rim: thick folded flesh round the eye, and a wet pink inner membrane
+    const rimG = new T.TorusGeometry(EYE_R + .1, .62, 18, 96), rp = rimG.attributes.position, rc = [];
+    for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), a = Math.atan2(y, x), f = 1 + (fbm(x * .8, y * .8, z * 2) - .5) * .5 + Math.sin(a * 14) * .04; const R0 = EYE_R + .1, cx = Math.cos(a) * R0, cy = Math.sin(a) * R0; rp.setXYZ(i, cx + (x - cx) * f, cy + (y - cy) * f, z * f); const c = top.clone().lerp(dark, .3); rc.push(c.r, c.g, c.b); }
+    rimG.computeVertexNormals(); rimG.setAttribute('color', new T.Float32BufferAttribute(rc, 3));
+    const rim = new T.Mesh(rimG, skin); rim.position.set(EYE_C[0], EYE_C[1], EYE_C[2] + .9); rim.scale.set(1, 1, .7); rim.castShadow = true; body.add(rim);
+    const memM = new T.MeshPhysicalMaterial({ color: '#9a6a5a', roughness: .25, clearcoat: .9, transparent: true });
+    const mem = new T.Mesh(new T.TorusGeometry(EYE_R - .05, .16, 10, 72), memM); mem.position.set(EYE_C[0], EYE_C[1], EYE_C[2] + 1.55); mem.scale.set(1, 1, .5); body.add(mem);
+    // nostril slits under the eye
+    for (const s of [-1, 1]) { const n = new T.Mesh(new T.SphereGeometry(.3, 12, 8), std('#161610', .5)); n.scale.set(.45, 1, .3); n.position.set(s * .9, -2.15, 2.95); n.rotation.z = s * .6; body.add(n); }
+    // the beak: hooked horny jaws in a ring of fleshy lips, teeth inside
+    const mouth = new T.Group(); mouth.position.set(0, -3.0, 2.1); mouth.rotation.x = .55; body.add(mouth);
+    const lipG = new T.TorusGeometry(1.15, .45, 14, 48), lp = lipG.attributes.position, lc = [];
+    for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i), a = Math.atan2(y, x), f = 1 + Math.sin(a * 11) * .12; lp.setXYZ(i, x * f, y * f, lp.getZ(i)); const c = under.clone().lerp(C('#9a6552'), .4); lc.push(c.r, c.g, c.b); }
+    lipG.computeVertexNormals(); lipG.setAttribute('color', new T.Float32BufferAttribute(lc, 3));
+    const lips = new T.Mesh(lipG, skin); lips.rotation.x = Math.PI / 2; lips.scale.set(1.15, 1, .8); mouth.add(lips);
+    const gullet = new T.Mesh(new T.CircleGeometry(1.05, 32), std('#2a0a0c', .6)); gullet.rotation.x = Math.PI / 2; gullet.position.y = .15; mouth.add(gullet);
+    const beakM = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .25, clearcoat: .9, transparent: true });
+    function jaw(len, rad, hook) {
+      const gg = new T.ConeGeometry(rad, len, 24, 12, false, 0, Math.PI * 1.15), p = gg.attributes.position, c = [];
+      for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const u = (len / 2 - y) / len; z += u * u * hook; x *= 1.25; p.setXYZ(i, x, y, z); const k = ss(.2, 1, u); const cc = C('#b98a3e').lerp(C('#1b1610'), k); c.push(cc.r, cc.g, cc.b); }
+      gg.translate(0, -len / 2, 0); gg.computeVertexNormals(); gg.setAttribute('color', new T.Float32BufferAttribute(c, 3)); return gg;
     }
-    const suckM = new T.MeshStandardMaterial({ color: '#d9c9a6', roughness: .5 });
+    const jawU = new T.Group(), jawL = new T.Group(); mouth.add(jawU, jawL);
+    const up1 = new T.Mesh(jaw(1.7, .78, .75), beakM); up1.rotation.set(Math.PI, 0, 0); up1.position.set(0, .2, -.15); jawU.add(up1);
+    const lo1 = new T.Mesh(jaw(1.25, .62, -.5), beakM); lo1.rotation.set(0, Math.PI, 0); lo1.position.set(0, -.05, .1); jawL.add(lo1);
+    up1.castShadow = lo1.castShadow = true;
+    const toothM = std('#e8dfc6', .35);
+    for (let i = 0; i < 22; i++) { const a = i / 22 * tau, t1 = new T.Mesh(new T.ConeGeometry(.08, .38, 6), toothM); t1.position.set(Math.cos(a) * .95, .12, Math.sin(a) * .95); t1.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9); mouth.add(t1); }
+    // eight arms round the mouth on the underside
+    const arms = [];
+    for (let i = 0; i < 8; i++) { const t = liveTube(64, 16, skin, '#56653a', '#d3c6a0', 7); body.parent.add(t.mesh); arms.push(t); }
+    const suckM = new T.MeshStandardMaterial({ color: '#d9c9a6', roughness: .5, transparent: true });
     const suckG = new T.CylinderGeometry(1, .8, 1, 12, 1, true); suckG.translate(0, .5, 0);
     const suckers = new T.InstancedMesh(suckG, suckM, 8 * 60); suckers.castShadow = true; suckers.frustumCulled = false; body.parent.add(suckers);
-    const hookM = std('#2a2418', .4), hooks = new T.InstancedMesh(new T.ConeGeometry(.3, 1, 5), hookM, 8 * 60); hooks.frustumCulled = false; body.parent.add(hooks);
+    const hookM = new T.MeshStandardMaterial({ color: '#2a2418', roughness: .4, transparent: true }), hooks = new T.InstancedMesh(new T.ConeGeometry(.3, 1, 5), hookM, 8 * 60); hooks.frustumCulled = false; body.parent.add(hooks);
     const mats = new Set([suckM, hookM]); body.traverse(o => { if (o.isMesh) { o.material.transparent = true; mats.add(o.material); } });
     return { body, head, eyeG, eye, lids, lidU, lidL, mouth, jawU, jawL, arms, suckers, hooks, mats: [...mats], skin };
   }
@@ -347,7 +513,7 @@
     // the loft buildings (before 1912) within the view take the cast-iron front
     const heroK = new Set(), key = (x, z) => x.toFixed(2) + ',' + z.toFixed(2);
     D.b.forEach(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); x /= r.length; z /= r.length; if (hero(x, z, 0, b[1])) heroK.add(key(x, z)); });
-    const B = H.base(S, D, 'sohoDay', { shadow: 220, at: [0, 0, 0], lit: .08, split: (x, z) => heroK.has(key(x, z)) });
+    const B = H.base(S, D, 'sohoDay', { time: 'day', weather: 'clear', shadow: 220, at: [0, 0, 0], lit: .08, split: (x, z) => heroK.has(key(x, z)) });
     const iron = castIron();
     // only the old loft buildings take the cast-iron front
     B.parts[0].group.traverse(o => { if (o.isMesh && o.name === 'Building walls') { o.material = iron; o.castShadow = o.receiveShadow = true; } });
@@ -414,18 +580,16 @@
     S.label('The wedding reception', ...W(-9.5, TER.y + 4.5, 12));
 
     // ---------------- traffic: stopped, wrecked, parked
-    const vmats = { paint, glass, tyre, lamp: lampM, red: redM };
-    const parked = [[-26, CS - 1.1, 0, '#2d3a4f'], [-20.5, CS - 1.1, 0, '#c9c6bf'], [-2, CS - 1.1, 0, '#1b1c1f'], [3.5, CS - 1.1, 0, '#7d1f1f'], [33, CS - 1.1, 0, '#44515a']];
-    vehicles(A, [
-      ...parked.map(([x, z, ry, col]) => ({ x, z, ry, col })),
-      { x: 6.5, z: 2.0, ry: .25, col: '#f2b51d', taxi: 1, crushed: 1 },                 // a cab the arms came down on
-      { x: 22, y: 1.55, z: -1.6, ry: .6, col: '#e9e7e2', kind: 'suv', rz: Math.PI },   // upside down
-      { x: 29, z: 1.5, ry: -.12, col: '#f2b51d', taxi: 1 },
-      { x: -44, z: 1.2, ry: 0, col: '#f2b51d', taxi: 1 }, { x: -50, z: -1.3, ry: .03, col: '#3a3f46' },
-    ], vmats);
+    const parked = [[-26, 'sedan', '#2d3a4f'], [-20.5, 'suv', '#c9c6bf'], [-2, 'sedan', '#1b1c1f'], [3.5, 'sedan', '#7d1f1f'], [33, 'suv', '#44515a']];
+    const place = (k, x, y, z, ry, rx = 0, rz = 0) => { k.position.set(x, y, z); k.rotation.set(rx, ry, rz); root.add(k); return k; };
+    parked.forEach(([x, kind, col]) => place(car(kind, col), x, 0, CS - 1.1, 0));
+    place(car('van', '#f2b51d', { taxi: 1, crushed: 1 }), 6.5, 0, 2.0, .25);           // a cab the arms came down on
+    place(car('suv', '#e9e7e2'), 22, CAR.suv.top[5][1] + .02, -1.6, .6, 0, Math.PI);  // upside down
+    place(car('sedan', '#f2b51d', { taxi: 1 }), 29, 0, 1.5, -.12);
+    place(car('van', '#f2b51d', { taxi: 1 }), -44, 0, 1.2, 0); place(car('sedan', '#3a3f46'), -50, 0, -1.3, .03);
     // the car the invisible thing throws at the start
     const thrownCar = new T.Group(); root.add(thrownCar);
-    { const tA = workshop(thrownCar); vehicles(tA, [{ x: 0, z: 0, ry: 0, col: '#8b8f94' }], vmats); tA.finish(); thrownCar.children.forEach(o => { o.position.y -= .75; }); }
+    { const k = car('sedan', '#8b8f94'); k.position.y = -.75; thrownCar.add(k); }
 
     // ---------------- the bus (two halves)
     const busL = busHalf(-1), busR = busHalf(1); root.add(busL, busR);
@@ -440,23 +604,22 @@
     const G = buildGargantos(S, root);
     S.label('Gargantos', ...W(14, 20, .5));
     const BC = V(14, 9.5, .6);
+    const pool = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshPhysicalMaterial({ color: '#4a5a1c', roughness: .1, clearcoat: 1, transparent: true, opacity: .85 })); pool.rotation.x = -Math.PI / 2; pool.position.set(16, .19, .8); pool.scale.set(.01, .01, 1); root.add(pool);
     // arm bases on the underside ring, in body space (forward = +z)
     const ARM = [25, -25, 70, -70, 130, -130, 180, 100].map(d => d * Math.PI / 180);
 
     // ---------------- cast
     const shown = (f, v) => { if (f) f.visible = v; };
-    const tuxStand = tuxedo(fig(S, root, 'civilian', -9.3, TER.y + .06, TER.z0 + .8, { outfit: 'tailored', ry: Math.PI, pose: 'watch' }));
-    const tuxJump = tuxedo(fig(S, root, 'civilian', 0, 0, 0, { outfit: 'tailored', pose: 'fall' }));
+    const tuxStand = person(S, root, -9.3, TER.y + .06, TER.z0 + .8, { outfit: 'tux', ry: Math.PI, pose: 'watch', skin: '#e0b494', hair: '#3a2c24' });
+    const tuxJump = person(S, root, 0, 0, 0, { outfit: 'tux', pose: 'fall', skin: '#e0b494', hair: '#3a2c24' });
     const strFly = fig(S, root, 'strange', 0, 0, 0, { pose: 'fly' });
     const STR = V(-11, 0, .6);
     const strCast = fig(S, root, 'strange', STR.x, 0, STR.z, { pose: 'cast', ry: Math.PI / 2 });
     const wong = fig(S, root, 'wong', -15.5, 0, -2.2, { pose: 'cast', ry: Math.PI / 2 + .15 });
-    const amRun = america(S, root, 0, 0, 1.8, { pose: 'run', ry: -Math.PI / 2 });
-    const amHide = america(S, root, -14.6, 0, 1.9, { pose: 'crouch', ry: Math.PI / 2 - .3 });
+    const amRun = person(S, root, 0, 0, 1.8, { outfit: 'chavez', pose: 'run', ry: -Math.PI / 2, skin: '#b07a55', hair: '#1c1512' });
+    const amHide = person(S, root, -14.6, 0, 1.9, { outfit: 'chavez', pose: 'crouch', ry: Math.PI / 2 - .3, skin: '#b07a55', hair: '#1c1512' });
     // Christine and the wedding guests at the parapet
-    const bride = fig(S, root, 'civilian', -8.1, TER.y + .06, TER.z0 + .85, { outfit: 'mj', ry: Math.PI, pose: 'watch' });
-    repaint(bride, { '#282b39': std('#f6f3ee', .7), '#161922': std('#f6f3ee', .7) });
-    if (bride) { const dress = new T.Mesh(new T.ConeGeometry(.42, 1.0, 16, 1, true), std('#f6f3ee', .7)); dress.position.y = .5; bride.add(dress); }
+    person(S, root, -8.1, TER.y + .06, TER.z0 + .85, { outfit: 'gown', ry: Math.PI, pose: 'hold', skin: '#ecc4a6', hair: '#9b7448' });
     const guests = [];
     for (let i = 0; i < 11; i++) {
       const gx = lerp(TER.x0 + .5, TER.x1 - .5, (i % 6) / 5) + (R() - .5) * .3, gz = TER.z0 + .8 + Math.floor(i / 6) * 1.3 + R() * .4;
@@ -488,8 +651,9 @@
     const portal = new T.Group(); root.add(portal); portal.position.set(-19.5, 1.25, -2.2); portal.rotation.y = Math.PI / 2;
     { const n = 420, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = i / n * tau, r = 1.25 + (Math.random() - .5) * .1; p.set([Math.cos(a) * r, Math.sin(a) * r, 0], i * 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); portal.add(new T.Points(g, new T.PointsMaterial({ color: '#ffb040', size: .09, map: K.dotTex || null, transparent: true, blending: T.AdditiveBlending, depthWrite: false }))); portal.add(K.glow({ add: o => portal.add(o) }, '#ff9a30', 4, 0, 0, 0, .5)); }
     // spell whips: glowing tubes, rewritten every frame
-    const whipM = new T.MeshBasicMaterial({ color: '#ff8a1c', transparent: true, opacity: .95, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-    const whips = [0, 1, 2].map(() => { const w = liveTube(28, 6, whipM, '#ffa53a', '#ffa53a'); w.mesh.castShadow = false; root.add(w.mesh); return w; });
+    const whipM = new T.MeshBasicMaterial({ color: '#ffc46a', transparent: true, opacity: .95, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const glowM = new T.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: .32, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const whips = [0, 1, 2].map(() => { const w = liveTube(28, 8, whipM, '#ffffff', '#ffffff'), h = liveTube(28, 8, glowM, '#ffffff', '#ffffff'); w.mesh.castShadow = h.mesh.castShadow = false; root.add(w.mesh, h.mesh); w.halo = h; return w; });
     // ichor when the pole goes in; dust and grit where arms hit the street
     const burstN = 600, burstG = new T.BufferGeometry(), burstP = new Float32Array(burstN * 3), burstV = [];
     for (let i = 0; i < burstN; i++) burstV.push(V(Math.random() - .5, Math.random() * .8, Math.random() - .5).normalize().multiplyScalar(2 + Math.random() * 7));
@@ -515,11 +679,11 @@
     const handOf = (x, z, ry, dy = 1.35) => V(x + Math.sin(ry) * .5, dy, z + Math.cos(ry) * .5);
     const bodyToLocal = v => v.clone().applyMatrix4(G.body.matrix);
     const poleImpact = () => { // pole pose stuck in the eye, from the body's current transform
-      const d = V(.18, .32, 1).normalize(), tip = V(0, .3, 2.6).addScaledVector(d, 1.2);
+      const d = V(.18, .32, 1).normalize(), tip = V(...EYE_C).addScaledVector(d, EYE_R - 1.2);
       const m = new T.Matrix4().compose(tip, new T.Quaternion().setFromUnitVectors(up, d), V(1, 1, 1));
       return G.body.matrix.clone().multiply(m);
     };
-    const poleAim = () => { const p = V(-5, 6.6, -1.2), eyeL = bodyToLocal(V(0, .3, 2.6)); return new T.Matrix4().compose(p, new T.Quaternion().setFromUnitVectors(up, p.clone().sub(eyeL).normalize()), V(1, 1, 1)); };
+    const poleAim = () => { const p = V(-5, 6.6, -1.2), eyeL = bodyToLocal(V(...EYE_C)); return new T.Matrix4().compose(p, new T.Quaternion().setFromUnitVectors(up, p.clone().sub(eyeL).normalize()), V(1, 1, 1)); };
     const setFrom = (o, m) => { m.decompose(o.position, o.quaternion, o.scale); };
 
     S.up(t0 => {
@@ -532,9 +696,9 @@
       // --- body motion: bob and lunge, convulse when the pole goes in, collapse
       const dead = ss(31.4, 34.6, t), shake = t > 30.4 && t < 31.6 ? Math.sin(t * 60) * .25 * (31.6 - t) : 0;
       const bob = Math.sin(t * 1.1) * .35 * (1 - dead), lunge = Math.exp(-Math.pow((t - 8.8) / .7, 2)) * 1.6;
-      G.body.position.set(BC.x - lunge + shake, lerp(BC.y + bob, 3.9, dead), BC.z + Math.sin(t * .7) * .3 * (1 - dead));
+      G.body.position.set(BC.x - lunge + shake + dead * 2, lerp(BC.y + bob, 3.6, dead), BC.z + Math.sin(t * .7) * .3 * (1 - dead));
       G.body.rotation.set(0, -Math.PI / 2 + Math.sin(t * .5) * .12 * (1 - dead), 0); G.body.rotation.x = 0;
-      G.body.rotateX(lerp(-.05 + Math.sin(t * .9) * .04, .55, dead)); G.body.rotateZ(lerp(0, .18, dead) + shake * .1);
+      G.body.rotateX(lerp(-.05 + Math.sin(t * .9) * .04, -1.05, dead)); G.body.rotateZ(lerp(0, .22, dead) + shake * .1);
       G.body.updateMatrix();
       // --- eye: tracks Strange (or America before he lands), blinks; fixed once stabbed
       const tgtL = t < 5 ? V(lerp(8, -14, sat(t / 5.5)), 1.4, 1.8) : V(STR.x, 1.6, STR.z);
@@ -543,7 +707,7 @@
       G.lidU.rotation.x = lerp(-.78, 0, shut); G.lidL.rotation.x = lerp(.85, 0, shut);
       // --- mouth
       const roar = Math.max(ss(6.4, 7, t) * (1 - ss(8, 8.8, t)), ss(10.4, 10.9, t) * (1 - ss(11.6, 12.4, t)), ss(23.2, 23.6, t) * (1 - ss(24.2, 25, t)), ss(30.4, 30.7, t) * (1 - ss(31.4, 33, t)));
-      G.jawL.position.y = -.1 - roar * .9; G.jawU.position.y = .05 + roar * .25; G.mouth.scale.set(1 + roar * .15, 1 + roar * .9, 1);
+      G.jawU.rotation.x = -roar * .45; G.jawL.rotation.x = roar * .6; G.mouth.scale.set(1 + roar * .12, 1, 1 + roar * .12);
       // --- the bus: held, thrown, sawn in half, the halves crashing either side
       const hb = busHeld();
       let bp, byaw = 0, broll = 0, bpitch = 0, split = 0;
@@ -566,10 +730,10 @@
         thrownCar.position.set(lerp(p0.x, p1.x, u), lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * 6.5 * (t < 2.6 ? 1 : 0), lerp(p0.z, p1.z, u));
         thrownCar.rotation.set(u * 2.4 * (t < 2.6 ? 1 : 0) + (t >= 2.6 ? Math.PI : 0), .4, u * 1.1 * (t < 2.6 ? 1 : 0)); if (t >= 2.6) thrownCar.position.y = 1.5; }
       // --- arms
-      const bodyBottom = bodyToLocal(V(0, -3.2, 0));
+      const bodyBottom = bodyToLocal(V(0, -3.5, .4));
       for (let i = 0; i < 8; i++) {
         const a = ARM[i], ph = i * 1.7;
-        const base = bodyToLocal(V(Math.sin(a) * 2.5, -2.9, Math.cos(a) * 2.5));
+        const base = bodyToLocal(V(Math.sin(a) * 2.2, -3.2 + Math.cos(a) * .3, .4 + Math.cos(a) * 1.9));
         const out = base.clone().sub(bodyBottom).setY(0).normalize();
         let tip, arch = 3.2;
         switch (i) {
@@ -588,7 +752,7 @@
         }
         if (t > 8.6 && t < 9.4 && (i === 1 || i === 5)) { const k = ss(8.6, 9.4, t); tip = tip.clone().lerp(V(lerp(10, 2, k), lerp(9, .3, k), (i === 1 ? -2 : -4)), k); }
         // limp when dead
-        if (dead > 0) { const lim = base.clone().addScaledVector(out, 12 + (i % 3) * 3); lim.y = .3; lim.z = Math.max(NF + .8, Math.min(SF - .8, lim.z)); tip = tip.clone().lerp(lim, dead); arch = lerp(arch, .8, dead); }
+        if (dead > 0) { const lim = base.clone().addScaledVector(out, 13 + (i % 3) * 3); const zc = Math.max(NF + .5, Math.min(SF - .5, lim.z)); lim.y = .35 + Math.min(4, Math.abs(lim.z - zc) * .8); lim.z = zc; tip = tip.clone().lerp(lim, dead); arch = lerp(arch, .8, dead); }
         const p1 = base.clone().addScaledVector(out, 3).add(V(0, -1.2, 0));
         const mid = p1.clone().lerp(tip, .55); mid.y += arch;
         const pre = tip.clone().lerp(mid, .3);
@@ -638,9 +802,9 @@
       // --- whips: Strange and Wong bind two arms (16-23); Strange's cuts arm 7 at 23.2
       const strHand = handOf(STR.x, STR.z, Math.PI / 2), wongHand = handOf(-15.5, -2.2, Math.PI / 2 + .15);
       const whipTo = (w, a, b, on, sag, ph) => {
-        w.mesh.visible = on; if (!on) return;
+        w.mesh.visible = w.halo.mesh.visible = on; if (!on) return;
         const pts = []; for (let k = 0; k < 28; k++) { const u = k / 27; const p = a.clone().lerp(b, u); p.y += Math.sin(u * Math.PI) * sag + Math.sin(u * 14 - t * 9 + ph) * .12 * Math.sin(u * Math.PI); pts.push(p); }
-        w.update(pts, () => .075, V(0, 1, 0));
+        w.update(pts, () => .12, V(0, 1, 0)); w.halo.update(pts, () => .34, V(0, 1, 0));
       };
       const f0 = G.arms[0].frames[40].p, f2 = G.arms[3].frames[34].p, f7 = G.arms[7].frames[33].p;
       whipTo(whips[0], strHand, f0, t > 16.2 && t < 23, 1.2, 0);
@@ -659,7 +823,8 @@
       } else { setFrom(pole, poleImpact()); pole.scale.set(1, 1, 1); lift.visible = false; }
       // --- ichor
       const bt = t - 30.4; burst.visible = bt > 0 && bt < 1.6;
-      if (burst.visible) { const eyeL = bodyToLocal(V(0, .6, 4.6)); for (let i = 0; i < burstN; i++) { const v = burstV[i]; burstP[i * 3] = eyeL.x + v.x * bt - 2.2 * bt; burstP[i * 3 + 1] = eyeL.y + v.y * bt - 4.9 * bt * bt; burstP[i * 3 + 2] = eyeL.z + v.z * bt; } burstG.attributes.position.needsUpdate = true; burst.material.opacity = .9 * (1 - bt / 1.6); }
+      if (burst.visible) { const eyeL = bodyToLocal(V(EYE_C[0], EYE_C[1] + .3, EYE_C[2] + EYE_R)); for (let i = 0; i < burstN; i++) { const v = burstV[i]; burstP[i * 3] = eyeL.x + v.x * bt - 2.2 * bt; burstP[i * 3 + 1] = eyeL.y + v.y * bt - 4.9 * bt * bt; burstP[i * 3 + 2] = eyeL.z + v.z * bt; } burstG.attributes.position.needsUpdate = true; burst.material.opacity = .9 * (1 - bt / 1.6); }
+      { const k = ss(32.5, 38, t) * (1 - ss(46, 47.8, t)); pool.visible = k > .01; pool.scale.set(.1 + k * 6.5, .1 + k * 4.2, 1); }
       dust.material.opacity = .1 + .14 * vis + .2 * ss(32, 34.5, t) * (1 - ss(38, 44, t));
       // --- runners flee west, away from it
       for (const r of runners) if (r.f) { const x = r.x0 - ((t * r.v + r.ph * r.v) % 52); r.f.position.x = x; r.f.visible = x > -46; }
@@ -680,8 +845,10 @@
       impale: [[1, 10.6, 5.2], [11.6, 9.8, .6], 40],
       impale2: [[6.2, 10.4, 4.2], [11.6, 9.6, .6], 36],
       fall: [[-15, 5.5, -5.6], [12, 4, .5], 48],
-      aerial: [[-6, 64, 9], [8, 0, .5], 42],
+      aerial: [[-4, 44, 7], [15, 1.5, .6], 46],
       terrace2: [[-8.6, 9.9, 1.4], [-9.4, 8.6, 14], 50],
+      // close views for review (vc=)
+      americaC: [[-12.2, 1.3, 3.6], [-14.6, .7, 1.9], 40], brideC: [[-8.4, 9.2, 5.6], [-8.6, 8.7, 9.2], 40], runC: [[-7, 1.5, 4.5], [-10, 1, 1.8], 45], jumpC: [[-6, 6.5, 1], [-10, 5.5, 5], 50], headC: [[-6, 4, 3], [12, 8, .5], 45],
     };
     const PATH = [[0, 'open'], [2.4, 'open'], [3.4, 'terrace'], [4.4, 'leap'], [6.2, 'reveal'], [8.4, 'bus'], [11.4, 'bus'], [13, 'garg'], [15.2, 'wong'], [17.5, 'chains'], [21.8, 'chains'], [23, 'sever'], [25.5, 'sever'], [27.4, 'lamp'], [29.4, 'lamp'], [30.4, 'impale'], [32, 'impale2'], [34.2, 'fall'], [38, 'aerial'], [41.5, 'aerial'], [44.5, 'terrace2'], [46.4, 'terrace2'], [LOOP, 'open']];
     const toWv = a => V(...W(a[0], a[1], a[2]));

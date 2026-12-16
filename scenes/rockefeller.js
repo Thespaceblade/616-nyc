@@ -30,7 +30,7 @@
     // Christmas Eve, snowing: overcast city night, warm glow low in the sky, no stars.
     H.P.rockSnow = {
       sky: { top: '#0a0d16', mid: '#2a2b36', bot: '#14151b', stars: 0, sun: [.25, .45, -.85], sunCol: '#2a2a33', fog: '#262833', near: 160, far: 1500 },
-      li: { sky: '#5a6688', ground: '#2b2624', hemi: .5, sunCol: '#b9c6ff', sun: .42, dir: [.25, .7, -.6] }, lit: 1.9, exp: 1.18,
+      li: { sky: '#5a6688', ground: '#2b2624', hemi: .5, sunCol: '#b9c6ff', sun: .42, dir: [.25, .7, -.6] }, lit: 1.9, exp: 1.15, time: 'night', weather: 'snow',
     };
   }
 
@@ -326,7 +326,7 @@
     // Rockefeller Center's own buildings (1931-40, Indiana limestone) get their own facade.
     const hero = new Set();
     D.b.forEach(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); x /= r.length; z /= r.length; if (b[1] >= 1931 && b[1] <= 1940 && Math.hypot(x - pc[0], z - pc[1]) < 260) hero.add(x.toFixed(2) + ',' + z.toFixed(2)); });
-    const B = H.base(S, D, 'rockSnow', { shadow: 260, at: [pc[0], 0, pc[1]], lit: 1.9, split: (x, z) => hero.has(x.toFixed(2) + ',' + z.toFixed(2)), filter: (x, z, h) => { const lx = x * Math.cos(GRID) - z * Math.sin(GRID), lz = x * Math.sin(GRID) + z * Math.cos(GRID); return !(h < 9 && lx > 7 && lx < 41 && lz > -36 && lz < 31); } });
+    const B = H.base(S, D, 'rockSnow', { time: 'night', weather: 'snow', shadow: 260, at: [pc[0], 0, pc[1]], lit: 1.9, split: (x, z) => hero.has(x.toFixed(2) + ',' + z.toFixed(2)), filter: (x, z, h) => { const lx = x * Math.cos(GRID) - z * Math.sin(GRID), lz = x * Math.sin(GRID) + z * Math.cos(GRID); return !(h < 9 && lx > 7 && lx < 41 && lz > -36 && lz < 31); } });
     const lime = limestone();
     B.parts[0].group.traverse(o => { if (o.isMesh && o.name === 'Building walls') { o.material = lime; o.castShadow = o.receiveShadow = true; } });
     // drop the generic sills and copings the shared city adds; the limestone has its own
@@ -400,7 +400,7 @@
 
     // ---------------- the rink
     const ice = new T.Mesh(new T.PlaneGeometry(RINK.x1 - RINK.x0, RINK.z1 - RINK.z0), new T.MeshPhysicalMaterial({
-      color: '#b9c8d6', roughness: .16, metalness: 0, clearcoat: 1, clearcoatRoughness: .05,
+      color: '#8797a8', roughness: .62, metalness: 0, clearcoat: .12, clearcoatRoughness: .6,
       map: canvasTex(512, 512, g => { const R2 = rng(9); g.fillStyle = '#eef3f8'; g.fillRect(0, 0, 512, 512); g.globalAlpha = .25; for (let i = 0; i < 700; i++) { g.strokeStyle = R2() < .5 ? '#b8c6d4' : '#ffffff'; g.lineWidth = .5 + R2() * 1.5; g.beginPath(); const x = R2() * 512, y = R2() * 512, a = R2() * tau, r = 30 + R2() * 160; g.arc(x, y, r, a, a + .4 + R2()); g.stroke(); } g.globalAlpha = 1; })
     }));
     ice.rotation.x = -Math.PI / 2; ice.position.set((RINK.x0 + RINK.x1) / 2, -PD + .06, (RINK.z0 + RINK.z1) / 2); ice.receiveShadow = true; root.add(ice);
@@ -547,12 +547,13 @@
 
     // ---------------- Kate (two places in the loop), Clint on the ice, the Tracksuits and the trick arrows
     const cast = new T.Group(); root.add(cast);
+    const AIM = .33, aimAt = (x, z, tx, tz) => Math.atan2(tx - x, tz - z) + AIM;
     const kateTop = fig(S, cast, 'katebishop', 7.5, .2, -20.5, { ry: -.35 + Math.PI, pose: 'shoot-bow', phase: 1 });
-    if (kateTop) kateTop.rotation.y = Math.atan2(TREE[0] + 1.6 - 7.5, TREE[1] - -20.5);
+    if (kateTop) kateTop.rotation.y = aimAt(7.5, -20.5, TREE[0], TREE[1]);
     const iy = -PD + .06;
     const heroes = new T.Group(); cast.add(heroes);
-    const clintIce = fig(S, heroes, 'hawkeye-2021', 25.6, iy, -1.6, { ry: -2.3, pose: 'shoot-bow', phase: .3 });
-    const kateIce = fig(S, heroes, 'katebishop', 24.6, iy, -.4, { ry: .9, pose: 'shoot-bow', phase: 1.4 });
+    const clintIce = fig(S, heroes, 'hawkeye-2021', 25.6, iy, -1.6, { ry: aimAt(25.6, -1.6, 20, -6), pose: 'shoot-bow', phase: .3 });
+    const kateIce = fig(S, heroes, 'katebishop', 24.6, iy, -.4, { ry: aimAt(24.6, -.4, 30.5, 3.5), pose: 'shoot-bow', phase: 1.4 });
     // the Tracksuit Mafia on the ice and round the rink
     const thugs = [];
     const T_ = (x, z, ry, pose, o = {}) => { const f = tracksuit(S, cast, x, o.y ?? iy, z, { ry, pose, phase: R() * 5 }); if (f) thugs.push(f); return f; };
@@ -592,10 +593,10 @@
     for (let i = 0; i < 9; i++) { const x = 18 + R() * 14, z = -16 + R() * 28; A.rod(matte, '#2b2b2e', [x, iy, z], [x + (R() - .5) * .3, iy + .7, z + (R() - .5) * .3], .007); A.box(lit, i % 2 ? '#a15cc8' : '#ffffff', x, iy + .68, z, .02, .09, .05); }
 
     // ---------------- light: blue rink washes, warm plaza, the tree and Prometheus
-    const blue = [[24.6, 9, -27], [24.6, 9, 22]].map(([x, y, z]) => { const s = new T.SpotLight('#8fb6ff', 2.4, 70, .9, .6, 1.2); s.position.set(x, y, z); s.target.position.set(24.6, iy, AX); root.add(s, s.target); return s; });
+    const blue = [[24.6, 9, -27], [24.6, 9, 22]].map(([x, y, z]) => { const s = new T.SpotLight('#8fb6ff', 1.0, 70, .9, .8, 1.2); s.position.set(x, y, z); s.target.position.set(24.6, iy, AX); root.add(s, s.target); return s; });
     void blue;
     const pspot = new T.SpotLight('#ffd590', 4, 30, .5, .5, 1.2); pspot.position.set(30, 4, AX); pspot.target.position.set(PROM[0], -1, PROM[1]); root.add(pspot, pspot.target);
-    const plazaFill = new T.PointLight('#ffc993', 1.2, 60, 1.4); plazaFill.position.set(25, 6, AX); root.add(plazaFill);
+    const plazaFill = new T.PointLight('#ffc993', .8, 60, 1.4);   // the plaza lamps plazaFill.position.set(25, 6, AX); root.add(plazaFill);
     const chan = new T.PointLight('#fff0d0', 1.4, 70, 1.5); chan.position.set(75, 5, AX); root.add(chan);
     K.glow({ add: o => root.add(o) }, '#ffcf8a', 30, TREE[0], 12, TREE[1], .16);
 
@@ -662,7 +663,7 @@
 
     // ---------------- Kingpin at the toy store door, held by Kate's net arrow
     { const l = new T.PointLight('#ffd7a0', 1.6, 22, 1.4); l.position.set(fao.x, 3.2, fao.z + 4); root.add(l); }
-    const kateFao = fig(S, cast, 'katebishop', fao.x + 1.6, .2, fao.z + 5.6, { ry: Math.PI + .25, pose: 'shoot-bow', phase: .8 });
+    const kateFao = fig(S, cast, 'katebishop', fao.x + 1.6, .2, fao.z + 5.6, { ry: aimAt(fao.x + 1.6, fao.z + 5.6, fao.x - .4, fao.z + 1.1), pose: 'shoot-bow', phase: .8 });
     const fisk = fig(S, cast, 'kingpin', fao.x - .4, .2, fao.z + 1.1, { ry: .15, pose: 'fight' });
     if (fisk) {
       // the Hawaiian shirt under the white suit
