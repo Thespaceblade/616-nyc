@@ -3,6 +3,7 @@
 //                              clouds: 0..1 | { cover, kind: 'cumulus' | 'overcast' | 'storm', cirrus, base, thick, scale, wind, speed },
 //                              weather: 'none' | 'rain' | 'snow' | 'ash', fog: { color, near, far, haze, height, bank, tint } | false });
 //   h.update(dt, camera, target)   h.dispose()   h.env(renderer)   K.sky.envMap(renderer, preset)
+//   K.sky.fromLook(name, lookPreset) -> the preset for a look.js time/weather preset, or null where a scene draws its own sky
 // Load after three.js, look.js (if present) and lib.js.
 (() => {
   const T = THREE, q = new URLSearchParams(location.search), C = v => new T.Color(v);
@@ -20,12 +21,12 @@
       ambTop: '#d5dbe6', ambBot: '#9aa3b4', night: 0, stars: 0, silver: .7,
       clouds: { cover: .5, kind: 'cumulus', cirrus: .3 },
       fog: { color: '#c3ccd3', near: 500, far: 3600, haze: .00018, height: 160, tint: [1.1, 1.05, .96] } },
-    golden: { sun: [-.8, .2, .4], turb: 5.5, ray: 2.3, mie: .006, g: .82, gain: .7, sc: '#ffc27a', li: 3.1, disc: 30,
-      ambTop: '#b3a4b4', ambBot: '#6a6278', night: 0, stars: 0, silver: 1.5,
+    golden: { sun: [-.8, .2, .4], turb: 5.5, ray: 2.3, mie: .006, g: .82, gain: .7, sc: '#ffc27a', li: 2.1, disc: 30,
+      ambTop: '#93899c', ambBot: '#5d566c', night: 0, stars: 0, silver: 1.5,
       clouds: { cover: .4, kind: 'cumulus', cirrus: .55 },
       fog: { color: '#d8b48e', near: 350, far: 2600, haze: .0003, height: 140, tint: [1.3, 1.1, .82] } },
-    dusk: { sun: [-.85, .05, .3], turb: 7, ray: 3, mie: .005, g: .8, gain: .72, sc: '#ff9c60', li: 2.4, disc: 22,
-      ambTop: '#8a84aa', ambBot: '#4b4966', night: .22, stars: .35, silver: 1.6,
+    dusk: { sun: [-.85, .05, .3], turb: 7, ray: 3, mie: .005, g: .8, gain: .72, sc: '#ff9c60', li: 1.8, disc: 22,
+      ambTop: '#7a759c', ambBot: '#45435f', night: .22, stars: .35, silver: 1.6,
       nTop: '#0a1026', nMid: '#000000', glow: '#000000',
       clouds: { cover: .36, kind: 'cumulus', cirrus: .6 },
       fog: { color: '#b98a7c', near: 400, far: 3000, haze: .0003, height: 140, tint: [1.35, 1.06, .82] } },
@@ -58,20 +59,38 @@
     delete o.sun;
     return o;
   }
-  // The gradient options lib.js K.sky(S, o) takes, as a preset here: the scene keeps its sun, haze colour and mood.
-  function fromLegacy(o, extra = {}) {
-    const top = C(o.top), mid = C(o.mid), lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  // ---------- driven by the shared look. look.js names a time and weather for each scene and holds its sun,
+  // colours, haze and exposure; the sky takes all of them from there so sky, haze and light always agree.
+  // null = the scene draws its own sky (the Incursion's two Earths, the Void's darkness).
+  const LOOKS = {
+    dawn: { time: 'dusk' }, morning: { time: 'day' }, midday: { time: 'day' }, map: { time: 'day' },
+    overcast: { time: 'overcast' }, golden: { time: 'golden' }, dusk: { time: 'dusk' },
+    night: { time: 'night' }, violet: { time: 'night' },
+    wetNight: { time: 'night', clouds: { kind: 'overcast' }, weather: 'rain', stars: 0, moon: 0 },
+    snow: { time: 'night', clouds: { kind: 'overcast' }, weather: 'snow', stars: 0, moon: 0 },
+    smoke: { time: 'day', clouds: { cover: .34, cirrus: .5 }, weather: 'ash', turb: 9, mie: .004, art: .6 },
+    quantum: { time: 'day', art: .8 },
+    void: null, incursion: null, incursionOwn: null,
+  };
+  const ART = { day: .35, golden: .55, dusk: .6, overcast: .7, night: 0 };
+  // name: a look.js preset name (or null to judge by the colours); p: that preset, { sky: { top, mid, sun, sunCol, fog, near, far, stars }, li: { dir, sunCol } }
+  function fromLook(name, p = {}, extra = {}) {
+    if (name in LOOKS && !LOOKS[name]) return null;
+    const o = p.sky || {}, li = p.li || {}, base = LOOKS[name] || {};
+    const top = C(o.top || '#000'), mid = C(o.mid || '#000'), lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
     const hsl = {}; mid.getHSL(hsl);
-    const sunY = o.sun ? new T.Vector3(...o.sun).normalize().y : 1;
-    const time = o.stars || lum(mid) < .05 ? 'night' : !o.sun || hsl.s < .12 ? 'overcast'
-      : sunY < .11 ? 'dusk' : sunY < .3 || (hsl.h < .14 && hsl.s > .45) ? 'golden' : 'day';
-    const p = { time, top: o.top, mid: o.mid, art: time === 'day' ? .25 : time === 'night' ? 0 : .45,
-      fog: { color: o.fog || o.mid, near: o.near || 400, far: o.far || 2600 }, ...extra };
-    if (o.sun) p.sunDir = o.sun;
-    if (o.sunCol && time !== 'night') p.sc = o.sunCol;
-    if (time === 'night') { p.nTop = o.top; p.nMid = o.mid; if (!o.stars) p.stars = 0; }
-    return p;
+    const dir = li.dir || o.sun, sunY = dir ? new T.Vector3(...dir).normalize().y : 1;
+    const time = base.time || (o.stars || lum(mid) < .05 ? 'night' : !o.sun || hsl.s < .12 ? 'overcast'
+      : sunY < .11 ? 'dusk' : sunY < .34 || (hsl.h < .14 && hsl.s > .45) ? 'golden' : 'day');
+    const out = { ...base, time, fog: { color: o.fog || o.mid, near: o.near || 400, far: o.far || 2600 }, ...extra };
+    if (o.top && o.mid) { if (time === 'night') { out.nTop = o.top; out.nMid = o.mid; } else { out.top = o.top; out.mid = o.mid; out.art = base.art ?? ART[time]; } }
+    if (dir) out.sunDir = dir;
+    if (time !== 'night' && (li.sunCol || o.sunCol)) out.sc = li.sunCol || o.sunCol;
+    if (time === 'night' && !o.stars && out.stars == null) out.stars = 0;
+    return out;
   }
+  // The options lib.js K.sky(S, o) takes, as a preset here.
+  const fromLegacy = (o, extra) => fromLook(null, { sky: o }, extra);
 
   // ---------- shared noise: one small random texture, read with smooth interpolation as value noise
   let noiseTex = null;
@@ -331,7 +350,7 @@
             // how much cloud lies between here and the light
             float ls = 0.;
             for ( int j = 1; j <= 5; j ++ ) { float s = float( j ) * float( j ) * 22.; ls += map( q + ln * s * cB.x, f + ln.y * s / cA.w, j < 3 ? 1 : 0 ) * float( j ); }
-            float sun = exp( - .1 * ls ) * ( 1. - exp( - 4. * dn - .3 ) ) * 1.25, thin = exp( - .7 * ls ) * ( 1. - dn * .5 );
+            float sun = exp( - .2 * ls ) * ( 1. - exp( - 4. * dn - .3 ) ) * 1.25, thin = exp( - .7 * ls ) * ( 1. - dn * .5 );
             float a = 1. - exp( - dn * cA.y * dt / 140. );
             acc.rgb += tr * a * vec3( sun * mix( .7, 1., f ), f, thin ); tr *= 1. - a;
             if ( tr < .01 ) break;
@@ -412,9 +431,9 @@
   const particleMat = (o) => new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, ...o });
 
   function rain(o, W) {
-    const n = Math.round((FULL ? 14000 : 4500) * (W.amount ?? 1));
+    const n = Math.round((FULL ? 26000 : 7000) * (W.amount ?? 1));
     const m = particleMat({
-      uniforms: { time: U(0), range: U(90), vel: U(new T.Vector3(W.wind?.[0] ?? 2.2, -(W.fall ?? 21), W.wind?.[1] ?? .8)), col: U(C(W.color || (o.night > .5 ? '#93a4c4' : '#dfe6ee'))), alpha: U(W.alpha ?? (o.night > .5 ? .34 : .3)) },
+      uniforms: { time: U(0), range: U(90), vel: U(new T.Vector3(W.wind?.[0] ?? 2.2, -(W.fall ?? 21), W.wind?.[1] ?? .8)), col: U(C(W.color || (o.night > .5 ? '#93a4c4' : '#dfe6ee'))), alpha: U(W.alpha ?? (o.night > .5 ? .5 : .42)) },
       vertexShader: LOGV + WRAP + `
         attribute vec4 seed; uniform vec3 vel; varying vec2 vUv; varying float vA;
         void main() {
@@ -423,7 +442,7 @@
           vec3 ax = normalize( vel ), tc = cameraPosition - p; float dist = length( tc );
           vec3 side = normalize( cross( ax, tc ) );
           // never thinner than a pixel or so: far streaks dim instead of shimmering
-          float w = .011 * k * ( .7 + .6 * seed.w ), wMin = dist * .00075, len = ( .55 + .7 * seed.w ) * k * 1.5;
+          float w = .017 * k * ( .7 + .6 * seed.w ), wMin = dist * .0007, len = ( .6 + .8 * seed.w ) * k * 2.;
           vec3 wp = p + ax * ( position.y - .5 ) * len + side * position.x * max( w, wMin );
           vUv = position.xy; vA = edge( p ) * min( 1., w / wMin ) * smoothstep( .6 * k, 3. * k, dist );
           vec4 mvPosition = viewMatrix * vec4( wp, 1. );
@@ -481,14 +500,14 @@
 
   // snow and ash: soft round flakes as points
   function flakes(o, W, ash) {
-    const n = Math.round((FULL ? (ash ? 7000 : 11000) : (ash ? 2200 : 3600)) * (W.amount ?? 1));
+    const n = Math.round((FULL ? (ash ? 9000 : 20000) : (ash ? 2600 : 6000)) * (W.amount ?? 1));
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(rnd(n, 3), 3));
     g.setAttribute('seed', new T.Float32BufferAttribute(rnd(n, 4), 4));
     g.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
     const night = o.night > .5;
     const m = particleMat({
-      uniforms: { time: U(0), range: U(70), px: U(500), size: U(W.size ?? (ash ? .075 : .06)),
+      uniforms: { time: U(0), range: U(70), px: U(500), size: U(W.size ?? (ash ? .1 : .085)),
         vel: U(new T.Vector3(W.wind?.[0] ?? (ash ? 1.6 : .7), -(W.fall ?? (ash ? .25 : 1.5)), W.wind?.[1] ?? (ash ? .7 : .3))),
         col: U(C(W.color || (ash ? '#4a4540' : night ? '#c9d4ea' : '#f4f7fb'))), alpha: U(W.alpha ?? (ash ? .8 : .88)), ember: U(ash ? W.embers ?? .07 : 0) },
       vertexShader: LOGV + WRAP + `
@@ -668,7 +687,7 @@
     return tex;
   }
 
-  const api = { apply, envMap, resolve, fromLegacy, times: TIME, kinds: KIND, tier };
+  const api = { apply, envMap, resolve, fromLook, fromLegacy, looks: LOOKS, times: TIME, kinds: KIND, tier };
   if (!window.K) window.K = {};
   if (typeof K.sky === 'function') Object.assign(K.sky, api); else K.sky = api;
 })();
