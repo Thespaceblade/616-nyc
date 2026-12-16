@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 
 # downloaded source data for tools/ (rebuilt locally)
-.cache/
+.cache
 
 # local-only: agent notes, review loop and dev pages
 CODEX_NOTES*.md
