@@ -895,7 +895,25 @@ window.K = (() => {
     const base=baseColor[st] || (baseColor[st]=C(STY[st].base));
     out.rgb=[base.r*out.tone[0],base.g*out.tone[1],base.b*out.tone[2]];
     out.roof=[out.tint.r,out.tint.g,out.tint.b];
+    const F=window.K.facades;
+    if(F){
+      // The far boxes take the same type and colour the building wears up close.
+      const type=F.classify({h, year:y>0 ? y : yr && yr<1960 ? yr : 0, seed:pid});
+      out.type=type; out.st=FACADE_ST[type]; out.cw=type==='curtain'||type==='glass' ? 1 : 0; out.rgb=F.color(type,pid);
+    }
     return out;
+  }
+  // facades.js, when loaded, decides what a building is made of: its type, wall colour, bay and
+  // storey. The old style name is kept for everything else that asks for one (roofs, street trim).
+  const FACADE_ST={prewar:'brick',brownstone:'brown',castiron:'white',deco:'deco',curtain:'dark',glass:'glass',whitebrick:'white'};
+  const FACADE_OF={glass:'glass',blue:'glass',dark:'curtain',stone:'prewar',deco:'deco',brick:'prewar',red:'prewar',brown:'brownstone',white:'whitebrick'};
+  function facadeLook(D, seed, h, y, yr, ring, cx, cz, style) {
+    const F=window.K.facades; if(!F) return null;
+    const built=y>0 ? y : yr && yr<1960 ? yr : 0;
+    const borough=D?.c ? F.borough(D.c[0]-cz/110574, D.c[1]+cx/(Math.cos(D.c[0]*Math.PI/180)*111320)) : undefined;
+    const type=style ? FACADE_OF[style] || 'prewar' : F.classify({h, year:built, area:Math.abs(area(ring)), borough, seed});
+    const rgb=F.color(type,seed), spec=F.spec(type);
+    return {type, st:FACADE_ST[type], rgb, spec};
   }
   const baseColor={};
   function realCity(S, D, o = {}) {
@@ -921,17 +939,21 @@ window.K = (() => {
       // A shared-city building has one identity (pid) in every scene and at every distance,
       // so its material, colour and roof agree wherever it is seen from.
       const pid = D.pid?.[idx], look = pid!=null && !o.style ? lotLook(pid, h, y, yr) : null;
-      const st = look ? look.st : o.style ? o.style(h, y, R) : pickStyle(h, y || (yr<1960 ? yr : 0), R);
+      const st0 = look ? look.st : o.style ? o.style(h, y, R) : pickStyle(h, y || (yr<1960 ? yr : 0), R);
+      const fac = o.plain ? null : facadeLook(D, pid ?? (Math.imul(b[2][0],73856093) ^ Math.imul(b[2][1],19349663)), h, y, yr, out, cx, cz, o.style && st0);
+      const st = fac ? fac.st : st0;
       const m = D.m?.[idx], measured = m && !o.noLod, dist = Math.hypot(cx,cz);
       const near = dist < 275 && !o.far ? 1 : 0;
       const rand = look ? rng(pid ^ 0x2545f491) : rng(Math.imul(b[2][0],73856093) ^ Math.imul(b[2][1],19349663) ^ (o.seed || 1));
-      const variant = o.far ? 0 : Math.floor(rand()*3), key=st+variant+near;
-      if (!walls.has(key)) walls.set(key,{batch:new Batch(),rgb:[],profile:[],st,variant,near});
+      const variant = o.far ? 0 : Math.floor(rand()*3), key=fac ? fac.type+near : st+variant+near;
+      if (!walls.has(key)) walls.set(key,{batch:new Batch(),rgb:[],profile:[],st,variant,near,type:fac?.type});
       const {batch,rgb,profile}=walls.get(key), roof=roofs[near], start=batch.p.length, roofStart=roof.p.length;
-      const floor = (STY[st].cw ? 3.85 : y && y<1946 ? 3.3 : 3.12) + rand()*.34;
-      const skin = {variant, pitch:[3.65,2.62,4.12][variant]*(.91+.18*rand()),
+      const jf = rand()*.34, jp = .91+.18*rand();
+      const floor = fac ? fac.spec.floor*(.95+.3*jf) : (STY[st].cw ? 3.85 : y && y<1946 ? 3.3 : 3.12) + jf;
+      const skin = {variant, pitch:fac ? fac.spec.bay*jp : [3.65,2.62,4.12][variant]*jp,
         floor:h>2.6 ? h/Math.max(1,Math.round(h/floor)) : floor,
         u:rand()*4|0, v:rand()*6|0, faces:near && window.K.detail ? [] : null};
+      if (fac) skin.v = 0;  // storeys count from the street: ground floor, typical floors, crown
       const phase=rand()*192;
       skin.profile=(top,count)=>{
         for(let i=0;i<count;i++)profile.push(skin.floor,h/skin.floor,phase,top/skin.floor);
@@ -950,7 +972,8 @@ window.K = (() => {
       const tone=STY[st].cw ? [[.73,.98,.93],[1.33,1,.64],[1,.94,.98],[.77,.86,1.1],[1.38,1.03,.83]]
         : [[1,.93,.8],[1,.97,.99],[.87,.95,1.07],[.93,.84,.79],[1.06,.96,.86]];
       const [red,green,blue]=tone[Math.floor(rand()*tone.length)];
-      if (look) for(let i=start;i<batch.p.length;i+=3) rgb.push(look.tone[0],look.tone[1],look.tone[2]);
+      if (fac) for(let i=start;i<batch.p.length;i+=3) rgb.push(fac.rgb[0],fac.rgb[1],fac.rgb[2]);
+      else if (look) for(let i=start;i<batch.p.length;i+=3) rgb.push(look.tone[0],look.tone[1],look.tone[2]);
       else for(let i=start;i<batch.p.length;i+=3) rgb.push(red*k*(1+warmth),green*k,blue*k*(1-warmth));
       const tint=o.roofCol!=null ? C(o.roofCol) : look ? look.tint : roofTint(st,yr??2025,y,rng(b[2][0]*1013+b[2][1]));
       const colors=roofColors[near];
@@ -958,15 +981,18 @@ window.K = (() => {
       const lot={ x: cx, z: cz, h, y, ring: out, st, lod: !!m };
       lots.push(lot);
       // Avoid placing procedural equipment on top of scanned roof structures.
-      if (skin.faces) trim.push({ lot, skin, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
+      // The painted windows carry their own sills and lintels: street trim keeps cornices, piers and shops.
+      const wallHex = fac && '#' + new T.Color().fromArray(fac.rgb).getHexString();
+      const trimLook = fac && skin.faces ? { s: { ...STY[st], base: wallHex, ...(STY[st].piers ? { frame: wallHex } : null) }, panes: [] } : null;
+      if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
     });
     const g = new T.Group();
     g.name=o.far ? 'City ring' : 'Neighbourhood';
-    for (const {batch,rgb,profile,st,variant,near} of walls.values()) {
+    for (const {batch,rgb,profile,st,variant,near,type} of walls.values()) {
       if (!batch.i.length) continue;
-      const k=st+variant;
+      const k=type ? 'facade-'+type : st+variant;
       if (!materials.has(k)) {
-        const mat=districtMaterial(st,variant,o.lit??1);
+        const mat=type ? window.K.facades.material(type,0,{batched:true,uvScale:[4,6],lit:o.lit??1}) : districtMaterial(st,variant,o.lit??1);
         materials.set(k,edgeMist(mat,D));
       }
       const mesh=batch.mesh(materials.get(k),!!near);
