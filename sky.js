@@ -42,9 +42,10 @@
   };
   const KIND = {
     // soft: edge feather   erode: depth of the billows   shape: how fast a heap narrows with height (noise units)
+    // cover above 1 leaves no gaps; ragged: how far the underside of a deck hangs and lifts, as a share of its depth
     cumulus: { base: 1400, thick: 1100, scale: 1700, soft: .04, erode: .15, shape: .3, dark: 0, opacity: 1 },
-    overcast: { base: 700, thick: 500, scale: 2600, soft: .3, erode: .05, shape: 0, dark: .12, opacity: 1.2 },
-    storm: { base: 520, thick: 900, scale: 2300, soft: .2, erode: .09, shape: .05, dark: .6, opacity: 1.5 },
+    overcast: { base: 700, thick: 600, scale: 2600, soft: .3, erode: .05, shape: 0, dark: .16, opacity: 1.2, cover: 1.1, ragged: .5 },
+    storm: { base: 520, thick: 900, scale: 2300, soft: .2, erode: .09, shape: .03, dark: .6, opacity: 1.5, cover: 1.14, ragged: .62 },
   };
 
   function resolve(p = {}) {
@@ -52,7 +53,7 @@
     const c = p.clouds == null ? {} : typeof p.clouds === 'number' ? { cover: p.clouds } : p.clouds === false ? { cover: 0 } : p.clouds;
     const kind = KIND[c.kind] ? c.kind : t.clouds.kind;
     const clouds = { ...KIND[kind], ...t.clouds, wind: [1, .35], speed: 9, ...c, kind };
-    if (kind !== t.clouds.kind && c.cover == null) clouds.cover = kind === 'cumulus' ? .42 : 1;
+    if (c.cover == null) clouds.cover = KIND[kind].cover || (t.clouds.kind === 'cumulus' ? t.clouds.cover : .42);
     const fog = p.fog === false ? false : { ...t.fog, ...(p.fog || {}) };
     const o = { ...t, ...p, time, clouds, fog, weather: p.weather || 'none' };
     o.sunDir = new T.Vector3(...(p.sunDir || t.sun)).normalize();
@@ -316,7 +317,7 @@
   // toward the light, a = cover; r, g, b premultiplied. The dome reads one texel, so a phone pays what a desktop does.
   const CLOUD = `
     uniform sampler2D nz;
-    uniform vec3 ld; uniform vec4 cA, cB, cC; uniform float camY;
+    uniform vec3 ld; uniform vec4 cA, cB, cC; uniform float camY, ragged;
     varying vec2 vUv;
     const mat2 R2 = mat2( 1.6, 1.2, -1.2, 1.6 );
     float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return texture2D( nz, ( i + f + .5 ) / 256. ).r; }
@@ -329,10 +330,14 @@
       float b = .5 * n3( q ) + .25 * n3( q * 2.03 + 7.1 ) + .125 * n3( q * 4.1 + 3.7 );
       b = b / .875 + .22 * ( n2( q.xz * .19 + 40. ) - .5 );
       float d = b - mix( .8, .2, cA.x ) - cB.w * hf * hf;
-      d *= smoothstep( 0., .09, hf ) * smoothstep( 1., .8, hf );
-      if ( d <= - cB.z ) return 0.;
+      // a deck's underside hangs in places and lifts in others, so it reads as light and dark patches from below
+      float lowf = hf - ragged * n2( q.xz * 1.7 + 3. ) * ( .55 + .45 * n2( q.xz * 4.3 + 8. ) );
+      float prof = smoothstep( 0., .09, lowf ) * smoothstep( 1., .8, hf ), deck = max( cA.x - 1., 0. ) * 2.5 * cB.y * prof;
+      d *= prof;
+      if ( d <= - cB.z && deck <= 0. ) return 0.;
       if ( fine > 0 ) { vec3 r = q * 5.3; d -= cB.z * ( .6 * abs( 2. * n3( r ) - 1. ) + .3 * abs( 2. * n3( r * 2.1 + 5. ) - 1. ) + .15 * abs( 2. * n3( r * 4.3 + 9. ) - 1. ) ) * ( 1.2 - .5 * hf ); }
-      return clamp( d / cB.y, 0., 1. );
+      // a deck (cover above 1) never thins to a hole
+      return clamp( max( d, deck ) / cB.y, 0., 1. );
     }
     void main() {
       float az = vUv.x * 6.2831853, el = vUv.y * vUv.y * 1.5707963;   // more rows near the horizon, where the camera looks
@@ -374,13 +379,13 @@
   // Returns the shared bake for these clouds; call step() until it reports done (a strip per frame keeps slow GPUs smooth).
   function bakeClouds(renderer, o, camY) {
     const cl = o.clouds, u = skyUniforms(o), night = o.time === 'night';
-    const key = JSON.stringify([cl.cover, cl.opacity, cl.base, cl.thick, cl.scale, cl.soft, cl.erode, cl.shape, cl.cirrus, u.ld.value.toArray().map(x => +x.toFixed(2)), Math.round(camY / 150), night]);
+    const key = JSON.stringify([cl.cover, cl.opacity, cl.base, cl.thick, cl.scale, cl.soft, cl.erode, cl.shape, cl.cirrus, cl.ragged || 0, u.ld.value.toArray().map(x => +x.toFixed(2)), Math.round(camY / 150), night]);
     let b = bakes.get(key);
     if (b) { b.refs++; return b; }
     const w = Math.min(FULL ? 4096 : 2048, renderer.capabilities.maxTextureSize), h = w / 4;
     const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, wrapS: T.RepeatWrapping, wrapT: T.ClampToEdgeWrapping });
     rt.scissorTest = true;
-    const m = new T.ShaderMaterial({ uniforms: { nz: u.nz, ld: u.ld, cA: u.cA, cB: u.cB, cC: u.cC, camY: U(camY) }, defines: { STEPS: FULL ? 64 : 40 },
+    const m = new T.ShaderMaterial({ uniforms: { nz: u.nz, ld: u.ld, cA: u.cA, cB: u.cB, cC: u.cC, camY: U(camY), ragged: U(cl.ragged || 0) }, defines: { STEPS: FULL ? 64 : 40 },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: CLOUD, depthTest: false, depthWrite: false, toneMapped: false });
     if (!bakeScene) { bakeScene = new T.Scene(); bakeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); bakeMesh = new T.Mesh(new T.PlaneGeometry(2, 2)); bakeMesh.frustumCulled = false; bakeScene.add(bakeMesh); }
     b = { rt, refs: 1, key, strip: 0, done: false,
