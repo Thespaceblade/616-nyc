@@ -318,7 +318,7 @@ window.K = (() => {
       if (inRig && x.parent && x.parent !== scene && candidate(x)) {
         const g = x.geometry, m = x.material;
         const key = m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow + '|' + x.renderOrder + '|' + x.layers.mask + '|' + sigOf(g);
-        let L = groups.get(key); if (!L) groups.set(key, L = []); L.push(x);
+        let L = groups.get(key); if (!L) groups.set(key, L = []); L.push(x);   // one per material: split by block, the figures cost more draws than culling saved
       }
       for (const c of x.children) walk(c, inRig);
     };
@@ -341,7 +341,8 @@ window.K = (() => {
         const bi = bones.length, flip = x.matrixWorld.determinant() < 0; bones.push(x);
         for (let k = 0; k < n; k++) { si[(v0 + k) * 4] = bi; sw[(v0 + k) * 4] = 1; }
         for (const nm of names) if (nm !== 'position' && nm !== 'normal') { const a = g.attributes[nm]; arrs[nm].set(a.array.subarray(0, n * a.itemSize), v0 * a.itemSize); }
-        const mem = { o: x, v0, n, ch: [], bi, neg: flip, bm: ID16, mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        const mem = { o: x, v0, n, ch: [], bi, neg: flip, c: g.boundingSphere.center, r: g.boundingSphere.radius, bm: ID16, mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
         bake(arrs, mem);
         if (g.index) { const s = g.index.array; for (let k = 0; k < s.length; k += 3) { index[i0 + k] = s[k] + v0; index[i0 + k + 1] = s[flip ? k + 2 : k + 1] + v0; index[i0 + k + 2] = s[flip ? k + 1 : k + 2] + v0; } i0 += s.length; }
         else { for (let k = 0; k < n; k += 3) { index[i0 + k] = v0 + k; index[i0 + k + 1] = v0 + (flip ? k + 2 : k + 1); index[i0 + k + 2] = v0 + (flip ? k + 1 : k + 2); } i0 += n; }
@@ -353,7 +354,7 @@ window.K = (() => {
       const mesh = b.mesh = new T.SkinnedMesh(geo, x0.material);
       mesh.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), ID4);
       mesh.name = 'Batch (figures)'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
-      mesh.frustumCulled = false; mesh.userData.batch = true; mesh.userData.noContact = true;
+      mesh.frustumCulled = false; mesh.userData.batch = true;   // culled once the watcher keeps its bounds (bounds()) mesh.userData.noContact = true;
       if (x0.customDepthMaterial) mesh.customDepthMaterial = x0.customDepthMaterial;
       if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
       b.bad = new Uint8Array(0);
@@ -462,6 +463,24 @@ window.K = (() => {
     for (let j = a + 3, e = (mem.v0 + mem.n) * 3; j < e; j += 3) { p[j] = x; p[j + 1] = y; p[j + 2] = z; }
     b.lo = Math.min(b.lo, mem.v0); b.hi = Math.max(b.hi, mem.v0 + mem.n);
   }
+  // A figure batch's bounds, from where its parts are this frame: the camera and the sun's shadow pass skip
+  // the figures of a block that is out of their view, as they skipped each part before.
+  const bv3 = new T.Vector3();
+  function bounds(b) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const m of b.members) {
+      if (m.gone || !m.vis) continue;
+      const w = m.o.matrixWorld, r = m.r * w.getMaxScaleOnAxis();
+      bv3.copy(m.c).applyMatrix4(w);
+      if (bv3.x - r < x0) x0 = bv3.x - r; if (bv3.x + r > x1) x1 = bv3.x + r;
+      if (bv3.y - r < y0) y0 = bv3.y - r; if (bv3.y + r > y1) y1 = bv3.y + r;
+      if (bv3.z - r < z0) z0 = bv3.z - r; if (bv3.z + r > z1) z1 = bv3.z + r;
+    }
+    const s = b.mesh.geometry.boundingSphere;
+    if (x0 > x1) { s.center.set(0, -1e9, 0); s.radius = 0; }   // nothing shown
+    else { s.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); s.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2; }
+    b.mesh.frustumCulled = true;
+  }
   function watch(S) {
     const B = S._bt, scene = S.scene;
     if (B.roots.length) {
@@ -491,6 +510,7 @@ window.K = (() => {
           if (vis) { bake(b.arrs, m); b.lo = Math.min(b.lo, m.v0); b.hi = Math.max(b.hi, m.v0 + m.n); } else fold(b, m);
         }
       }
+      if (rig) bounds(b);
       if (b.hi >= 0) {
         const g = b.mesh.geometry;
         for (const n of ['position', 'normal']) { const a = g.attributes[n]; if (!a) continue; a.updateRange.offset = b.lo * 3; a.updateRange.count = (b.hi - b.lo) * 3; a.needsUpdate = true; }
