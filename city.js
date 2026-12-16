@@ -421,9 +421,10 @@ window.K.city = (() => {
       Promise.all(sn.map(k => tile(`data/t/s/${k}.bin`, count))),
     ]);
     const D = emptyD(F, near);
-    for (const u8 of dt) readDetail(u8, D, F, near * near, rule, year);
+    // K.breathe (engine.js) lets a frame through between tiles when something is on screen.
+    for (const u8 of dt) { readDetail(u8, D, F, near * near, rule, year); await K.breathe?.(); }
     D.nearCount = D.b.length;
-    for (const u8 of st) readSky(u8, D, F, near * near, sky * sky, rule, year);
+    for (const u8 of st) { readSky(u8, D, F, near * near, sky * sky, rule, year); await K.breathe?.(); }
     // Trees beyond the street-detail range are never planted.
     const tr = []; for (let i = 0; i < D.tr.length; i += 4) if (Math.hypot(D.tr[i], D.tr[i + 1]) < 7000) tr.push(D.tr[i], D.tr[i + 1], D.tr[i + 2], D.tr[i + 3]);
     D.tr = tr;

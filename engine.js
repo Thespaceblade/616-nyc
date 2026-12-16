@@ -72,8 +72,8 @@
     return id.endsWith('.bin') ? buf.buffer : JSON.parse(new TextDecoder().decode(buf));
   }
 
-  function finish(v, S) {
-    v.pins = S.pins;
+  // What a built scene needs before its first frame; safe to repeat (objects streamed in later are caught).
+  function dress(S) {
     // Custom event effects must write the same depth as built-in materials.
     S.scene.traverse(obj => {
       const m = obj.material;
@@ -93,6 +93,12 @@
       sk.material.dispose();
     }
     S.scene.environment = environments.get(S.skyKey).texture;
+  }
+  function finish(v, S) {
+    v.pins = S.pins;
+    // Shown before its out-of-sight first frame finished (prime, below): put back what that had hidden.
+    if (S.warm) { for (const o of S.warm.list.concat(S.warm.glass)) { o.visible = true; o.frustumCulled = o._fc; } S.warm = null; }
+    dress(S);
     const cfg = S.cam;
     v.cam = new T.PerspectiveCamera(cfg.fov, 1, S.near || 1, S.far || 9000);
     v.cam.position.set(...cfg.p);
@@ -145,6 +151,18 @@
       console.error(e); if (v.load) v.load.textContent = 'This view could not load.'; v.state = 'error';
     }
   }
+  // Long work lets a frame through every few milliseconds while a view is drawing.
+  const live = () => views.some(v => v.trip || v.state === 'ready');
+  let breath = 0;
+  K.breathe = async () => {
+    if (performance.now() - breath < 7 || !live()) return;
+    await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+    breath = performance.now();
+  };
+  const calm = () => new Promise(r => {
+    const t0 = performance.now();
+    (function wait() { if (!views.some(v => v.trip && v.trip.leg && v.trip.speed > .15) || performance.now() - t0 > 5000) r(); else setTimeout(wait, 30); })();
+  });
   async function buildScene(key) {
     const def = SC[key];
     if (!def) throw new Error('No scene ' + key);
@@ -152,8 +170,10 @@
     const D = await K.city.scene(def, key, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
     progress(key, `Building ${fmt(D.b.length)} real buildings`);
     await new Promise(r => setTimeout(r, 20));
+    // A builder runs in one piece (about half a second). Hold it until any flight on screen is hovering.
+    await calm();
     const S = K.ctx({ seed: key.length * 31, cam: null });
-    S.at = D.c;
+    S.at = D.c; const t0 = performance.now();
     try {
       def.build(S, D);
     } catch (error) {
@@ -164,6 +184,7 @@
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
     }
+    S.ms = { build: performance.now() - t0 };
     // The far ground closes the horizon before the scene shows; the rest of the city is built
     // tile by tile once the scene is on screen (two frames from now).
     if (S.cityFirst) await Promise.race([S.cityFirst, new Promise(r => setTimeout(r, 500))]);
@@ -235,21 +256,52 @@
     window.LOOK?.finish?.(S, S.key);
     if (S.key === 'today') { clock(S, old, 0); if (tr.to === 'today') clock(S, null, 2.5); else tr.clock = true; }
   }
-  // A scene's first frame is its slowest (programs, buffers, the shadow map). Draw it once out of sight as soon as
-  // it is built, next to the pause its building already made, so the handover itself does not stall.
-  function prime(S) {
-    const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
-    eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
-    renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1);
-    paint(S, cam, aim, { left: 0, top: 0, width: 64, height: 64 });
+  // A scene's first frame is its slowest by far: every program compiled, every buffer and texture sent, seconds
+  // in all. Do that work out of sight a few objects at a time, a few milliseconds a frame, while the camera
+  // is still flying; the scene is handed the picture only once it can be drawn without a stall.
+  function prime(S, ms) {
+    let w = S.warm; const t0 = performance.now();
+    if (!w) {
+      dress(S);
+      // One step of the scene's own motion first: it may light lamps or show effects that the programs depend on.
+      try { for (const f of S.ups) f(S.t, 0); } catch (e) { console.warn(e); }
+      // One object of each material first, one to a pass: a pass then holds at most one new program, the slow part.
+      const seen = new Set(), first = [], rest = [], glass = [];
+      S.scene.traverse(o => {
+        if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.visible) return;
+        const key = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '');
+        // Glass that transmits has the scene behind it drawn a second way (other programs): keep it in every pass.
+        if ([].concat(o.material).some(m => m && m.transmission > 0)) { o._fc = o.frustumCulled; o.frustumCulled = false; glass.push(o); return; }
+        if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
+      });
+      const list = first.concat(rest);
+      for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
+      const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
+      eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
+      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass };
+    }
+    renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
+    while (w.i < w.list.length && performance.now() - t0 < ms) {
+      const a = w.i, b = a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();
+      for (let i = a; i < b; i++) w.list[i].visible = true;
+      renderer.render(S.scene, w.cam);   // with look.js: the same passes and target its render() uses, or the programs differ
+      for (let i = a; i < b; i++) w.list[i].visible = false;
+      const dt = performance.now() - t; w.i = b; w.n = dt < 3 ? Math.min(512, w.n * 2) : dt > 9 ? Math.max(1, w.n >> 1) : w.n;
+    }
+    w.ms += performance.now() - t0;
+    if (w.i < w.list.length) return;
+    for (const o of w.list.concat(w.glass)) { o.visible = true; o.frustumCulled = o._fc; delete o._fc; }
+    if (S.ms) { S.ms.prime = w.ms; S.ms.programs = renderer.info.programs.length; S.ms.objects = w.list.length; S.ms.materials = w.solo; }
+    S.warm = null; S.drawn = true;
   }
-  const set = key => { const S = built.get(key); if (S && !S.drawn) prime(S); return S; };
+  // More of it a frame while the camera hovers than while it flies.
+  const set = (key, ms = 9) => { const S = built.get(key); if (S && !S.drawn) prime(S, ms); return S && S.drawn ? S : undefined; };
   function nextLeg(v) {
-    const tr = v.trip, cur = tr.S, to = tr.to, here = tr.pose, Sto = set(to);
+    const tr = v.trip, cur = tr.S, to = tr.to, here = tr.pose, Sto = set(to, 36);
     if (cur.key === to) return leg(here, to !== 'today' ? shot(cur.cam, cur) : shot(tr.pin ? pinShot(EV_LL[tr.pin]) : cur.cam, cur), to === 'today' ? 2.2 : 2, true);
     if (cur.key !== 'today') {
       if (!tr.up) { tr.up = true; return leg(here, hover(cur), 1.3); }
-      const S = tr.direct ? Sto : set('today'); if (!S) return null;
+      const S = tr.direct ? Sto : set('today', 36); if (!S) return null;
       swap(v, S); return nextLeg(v);
     }
     if (!tr.over) { tr.over = true; const g = ground(to); return leg(here, Sto ? hover(Sto) : { q: new T.Vector3(...g), d: 1100, el: .7, az: here.az, fov: 40 }, 1.4); }
@@ -289,13 +341,16 @@
     renderer.setScissor(r.left, sy, r.width, Math.max(0, st));
     shift(v, r, dt);
     const see = S => {
+      const t0 = performance.now();
       if (S.frame !== frame) { S.frame = frame; S.t += dt; for (const f of S.ups) f(S.t, dt); }
+      const t1 = performance.now();
       let cam = tr.cams.get(S); if (!cam) tr.cams.set(S, cam = new T.PerspectiveCamera(40, 1, S.near || 1, S.far || 9000));
       eye(tr.pose, cam.position).sub(S.org); cam.lookAt(aim.copy(tr.pose.q).sub(S.org)); cam.fov = tr.pose.fov;
       if (S.flys) mapFog(S, tr.pose.d, Math.sin(tr.pose.el));
       // The pins belong to the overview: up close they are red columns across the picture.
       if (S.pins) S.pins.visible = tr.to === 'today' && tr.pose.d > 3000;
       lens(v, r, cam); paint(S, cam, aim, r);
+      if (S.ms && S.ms.draw1 == null) { S.ms.ups1 = t1 - t0; S.ms.draw1 = performance.now() - t1; S.ms.programs1 = renderer.info.programs.length;  }
     };
     const f = tr.fade, dpr = renderer.getPixelRatio();
     // The picture can only be kept when the whole stage is on the canvas.
@@ -477,6 +532,7 @@
         keep.push(i);
       }
       if (keep.length) tiles.push({ c, keep });
+      await K.breathe();
     }
     const pal = ['#a9725c', '#b59984', '#bdb7aa', '#8da1af'].map(h => new T.Color(h));
     const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, 0);
@@ -500,6 +556,7 @@
         bounds.expandByPoint(point.set(x+r, h, z+r));
       });
       cells.push({ im, bounds }); S.add(im);
+      await K.breathe();
     }
     const frustum = new T.Frustum(), viewDir = new T.Vector3();
     S.cull = camera => {
