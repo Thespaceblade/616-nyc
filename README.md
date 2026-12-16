@@ -40,6 +40,8 @@ then open http://localhost:8616/.
   Pages are committed unstamped (`node tools/stamp.mjs --clean` restores that form).
 - **Budget.** `node tools/perf/run.mjs [keys…]` opens each scene in headless Chrome and checks triangles,
   draw calls and seconds-to-scene against `tools/perf/budget.json` (CI runs it on every pull request with
-  software GL). After an intended change, `--update` (and `--update --ci` for the CI seconds) rewrites it.
+  software GL; frame rate is never checked). Budgets are kept per machine type: `local` (a Mac's GPU) and `ci`.
+  Until a `ci` budget is seeded (`node tools/perf/run.mjs --ci --update` on Linux), CI checks triangles and
+  calls against the Mac's. After an intended change, `--update [keys…]` rewrites the scenes it ran.
 
 Data sources: NYC Open Data (building footprints, the NYC DCP 3D building model, planimetric roadbed and sidewalks, street trees). Not affiliated with Marvel or Disney.
