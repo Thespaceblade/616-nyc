@@ -83,6 +83,9 @@ window.SC = (() => {
   // twin lot if the model needs the width), face it onto the nearest real roadbed, and scale it to fit.
   const SANCTUM_LL = [40.72915, -74.00008];
   function fitSanctum(D) {
+    // The one Sanctum stands on its real lots through the MCU sites registry (mcu-sites.js): report
+    // where, and leave the lots and the model to it.
+    if (window.MCU) { const f = MCU.sanctum.frame(D), o = f.out(0); return { x: f.mid[0], z: f.mid[1], ry: f.ry, sx: 1, sy: 1, sz: 1, front: o, ids: new Set(), keep: () => true, H: 19.6, registry: true }; }
     const s0 = ll(D, SANCTUM_LL[0], SANCTUM_LL[1]);
     const L = D.b.map((b, i) => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return { i, r, x: x / r.length, z: z / r.length, h: b[0] / 10, y: b[1] }; });
     let l0 = L.find(l => pip(s0[0], s0[1], l.r)) || L.reduce((a, l) => Math.hypot(l.x - s0[0], l.z - s0[1]) < Math.hypot(a.x - s0[0], a.z - s0[1]) ? l : a);
@@ -103,7 +106,7 @@ window.SC = (() => {
     const ids = new Set(set.map(l => l.i)), keys = new Set(set.map(l => l.x.toFixed(2) + ',' + l.z.toFixed(2)));
     return { x, z, ry: a, sx: Math.min(1.4, Math.max(.7, W / 15)), sz: Math.min(1.6, Math.max(.7, Dp / 20)), sy: Math.min(1.3, Math.max(.85, H / 17)), front: [x + n[0] * Dp / 2, z + n[1] * Dp / 2], ids, keep: (cx, cz) => !keys.has(cx.toFixed(2) + ',' + cz.toFixed(2)), H };
   }
-  function placeSanctum(S, F, lit) { const g = L.sanctum(S, F.x, F.z, F.ry, lit); if (g) g.scale.set(F.sx, F.sy, F.sz); return g; }
+  function placeSanctum(S, F, lit) { if (F.registry) return null; const g = L.sanctum(S, F.x, F.z, F.ry, lit); if (g) g.scale.set(F.sx, F.sy, F.sz); return g; }
   // Default character placements. staging.js (window.STAGE[sceneKey]) can take over a scene's cast:
   // the defaults are then recorded in S.castDefaults / S.rides instead of being built here.
   const staged = S => !!(window.STAGE && STAGE[S.key]);
@@ -382,7 +385,7 @@ window.SC = (() => {
   // =============================================================== Staten Island Ferry
   function ferry(S, D) {
     const lib = ll(D, 40.68925, -74.04450);
-    const B = base(S, D, 'night', { shadow: 300, cut: [[lib[0], lib[1], 110]] }); L.liberty(S, lib[0], lib[1], 1, { ry: -.9 });
+    const B = base(S, D, 'night', { shadow: 300, cut: [[lib[0], lib[1], 320]] }); L.liberty(S, lib[0], lib[1], 1, { ry: -.9 });
     const wtc = ll(D, 40.71274, -74.01338), wl = B.ix.near(wtc[0], wtc[1]);
     if (wl) { const sp = cyl(1.2, 2.5, 124, std('#cfd6dc', .3, .9), 8); sp.position.set(wl.x, wl.h + 62, wl.z); S.add(sp); glow(S, '#fff', 20, wl.x, wl.h + 124, wl.z, .9); }
     const g = new T.Group(); g.rotation.y = -.75; S.add(g);
@@ -538,7 +541,7 @@ window.SC = (() => {
 
   // =============================================================== Statue of Liberty, 2024
   function liberty(S, D, copper) {
-    const B = base(S, D, 'night', { shadow: 220, cut: [[0, 0, 110]] });
+    const B = base(S, D, 'night', { shadow: 220, cut: [[0, 0, 320]] });
     const ry = -2.4;
     const st = L.liberty(S, 0, 0, 1, { ry, copper });
     const wtc = ll(D, 40.71274, -74.01338), wl = B.ix.near(wtc[0], wtc[1]);
