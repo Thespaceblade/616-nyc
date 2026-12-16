@@ -1141,7 +1141,7 @@ window.K = (() => {
       for (let j=0; j<count; j++) {
         const a=x, b=z;
         x+=read(); z+=read();
-        if (!j || (x===a && z===b)) continue;
+        if (!j || (x===a && z===b) || window.K.districts?.paved((a+x)/20,(b+z)/20)) continue;   // districts.js: ground a district paves
         const walk = width>0 && width<=32;
         const key = 2*(Math.floor(a/8000)*16 + Math.floor(b/8000)) + Number(walk);
         if (!tiles.has(key)) tiles.set(key, {segments:[], bounds:new T.Box3(), walk});
