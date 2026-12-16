@@ -184,7 +184,7 @@ window.LOOK = (() => {
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
     battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
-    village: [10.4, 'clear'],                                          // sanctum.md (Infinity War): morning/midday, clear and sunny
+    village: [11, 'overcast'],                                         // owner's film frame (Infinity War arrival): grey overcast, dust
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
     ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
