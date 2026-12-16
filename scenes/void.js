@@ -117,13 +117,13 @@
     // Clear afternoon: the film's finale is in daylight, and the dark belongs to the Void alone.
     H.P.voidDay = H.P.voidDay || { sky: { top: '#52779d', mid: '#cfd6d8', bot: '#8d9596', sun: [-.45, .55, .5], sunCol: '#fff0d6', fog: '#bcc5c9', near: 420, far: 3200 }, li: { sky: '#d6e0ea', ground: '#4a453d', hemi: 1.1, sunCol: '#fff0d8', sun: 2.5, dir: [-.45, .7, .5] }, lit: .12, exp: 1 };
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = H.base(S, D, 'voidDay', { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = H.base(S, D, 'voidDay', { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
     const ix = B.ix;
     const tower = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: null, variant: 'watchtower', lit: B.lit + .6 });
     // The tower keeps its edge and some window light inside the dark, so it still reads as the Watchtower.
     if (tower) { const own = new Map(); tower.traverse(o => { if (!o.isMesh) return; const m0 = o.material; if (!m0 || !m0.isMeshStandardMaterial) return; let m = own.get(m0); if (!m) { m = m0.clone(); m.userData.voidRim = true; own.set(m0, m); } o.material = m; }); }
-    const gc = L.grandCentral(S, gct[0], gct[1]); if (gc) gc.rotation.y = GRID;
-    const ch = L.chrysler(S, chr[0], chr[1], B.lit + .3); if (ch) ch.rotation.y = GRID;
+    // Grand Central, the viaduct and the Chrysler Building are the city's own (districts/gct.js); the stopped traffic and the crowd are this scene's
+    K.districts.use(S, D, 'gct', { without: ['traffic', 'crowd'] });
     const P2 = (e, u) => mg(met, e, u), W3 = (e, y, u) => { const q = P2(e, u); return new T.Vector3(q[0], y, q[1]); };
     const faceTo = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
@@ -328,7 +328,7 @@
     // Bucky Barnes: dark leather jacket and trousers, the black-and-gold metal left arm thrown up over a woman.
     const buck = fig('civilian', -86, 61, south + .35, { pose: 'fight', outfit: 'casual' });
     if (buck) {
-      restyle(buck, { 'e4e0d8': '#1d1c1e', '161922': '#22242a', 'af8049': '#3a2a20', '15171c': '#141416' }, '#dba27e');
+      restyle(buck, { 'e4e0d8': '#1d1c1e', '161922': '#22242a', '3d5577': '#22242a', 'af8049': '#3a2a20', '15171c': '#141416' }, '#dba27e');
       const r = buck.rig, metal = std('#16171a', .28, .85), goldM = std('#c99a4a', .3, .9);
       const armMesh = [r.arms[1].fore, r.hands[1]];
       armMesh.forEach(gp => gp.traverse(o => { if (o.isMesh) o.material = metal; }));
@@ -347,7 +347,7 @@
     // Red Guardian (Alexei): red suit with the white star, black belt, beard; holding a fallen slab off a man.
     const alexei = fig('civilian', -100, 56.5, north + .25, { pose: 'fight', outfit: 'casual', scale: 1.05 });
     if (alexei) {
-      restyle(alexei, { 'e4e0d8': '#9c1d24', '161922': '#8a1a21', 'af8049': '#4a3527', '15171c': '#151517' }, '#d9a07d');
+      restyle(alexei, { 'e4e0d8': '#9c1d24', '161922': '#8a1a21', '3d5577': '#8a1a21', 'af8049': '#4a3527', '15171c': '#151517' }, '#d9a07d');
       const r = alexei.rig; r.body.scale.x *= 1.22; r.body.scale.z *= 1.18;
       const white = std('#e2ded4', .5, .1);
       star(r.trunk, white, 0, .42, .17, .115);
@@ -370,7 +370,7 @@
     // John Walker (U.S. Agent): black suit with red and white stripes and a white star, his own shield held overhead.
     const walker = fig('civilian', -93, 58.5, south - .2, { pose: 'crouch', outfit: 'casual', scale: 1.02 });
     if (walker) {
-      restyle(walker, { 'e4e0d8': '#1a1d25', '161922': '#1a1d25', 'af8049': '#8c6c43', '15171c': '#111214' }, '#e0ab88');
+      restyle(walker, { 'e4e0d8': '#1a1d25', '161922': '#1a1d25', '3d5577': '#1a1d25', 'af8049': '#8c6c43', '15171c': '#111214' }, '#e0ab88');
       const r = walker.rig, white = std('#ecebe6', .5), redM = std('#b31e2b', .5);
       star(r.trunk, white, 0, .45, .168, .065);
       for (let i = -3; i <= 3; i++) part(r.trunk, BOX, i % 2 ? white : redM, [i * .03, .25, .131 + .012 * (1 - Math.abs(i) / 3)], [.026, .22, .015]);

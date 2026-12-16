@@ -51,12 +51,15 @@ window.SANCTUM = (() => {
     // The hand-built street wall: every lot fronting Bleecker from MacDougal to past Thompson.
     const street = lots.filter(l => l.u0 > -75 && l.u1 < 225 && l.h > 3 && (Math.abs(l.v0 - frontN) < 1.4 || Math.abs(l.v1 - frontS) < 1.6) && (l.v1 - l.v0) < 60 && (l.u1 - l.u0) < 45);
     const own = new Set(street.concat(sanctum).map(l => l.x.toFixed(2) + ',' + l.z.toFixed(2)));
+    const ownS = new Set(sanctum.map(l => l.x.toFixed(2) + ',' + l.z.toFixed(2)));
     const ry = Math.atan2(-n[0], -n[1]);
     const S0 = xz((su0 + su1) / 2, frontN);
     return D._bleecker = {
       A, t, n, uv, xz, lots, sanctum, street, frontN, frontS, curbN, curbS, su0, su1, W: su1 - su0, ry,
       x: S0[0], z: S0[1], streets: STREETS, onRoad,
       keep: (x, z) => !own.has(x.toFixed(2) + ',' + z.toFixed(2)),
+      // with the street wall the city's own (districts/greenwich.js), a scene clears only the Sanctum's two lots
+      keepStreet: (x, z) => !ownS.has(x.toFixed(2) + ',' + z.toFixed(2)),
       // a point in the Sanctum's own frame (x along the front, y up, z out into the street)
       at: (lx, ly, lz) => { const [x, z] = xz((su0 + su1) / 2 + lx, frontN - lz); return [x, ly, z]; },
       // a point on the street frame (u along Bleecker from the first reference point, v across)

@@ -114,14 +114,15 @@ window.SC = (() => {
   function rideAlong(S, obj, kind, o = {}) { if (staged(S)) { (S.rides = S.rides || []).push({ obj, kind, o }); return null; } if (!window.CH || !obj) return null; const S0 = { add: g => obj.add(g), up: f => S.up(f), label: () => {} }; let f; try { f = CH.figure(S0, CH.kinds.includes(kind) ? kind : kind.split('-')[0], 0, 0, o); } catch (e) { return null; } obj.children.forEach(c => { if (c !== f && c.isMesh) c.visible = false; }); return f; }
   function midtownCore(S, D, o) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, o.pre, { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = base(S, D, o.pre, { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
     const tw = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: o.sign, logo: o.logo, variant: o.variant || (o.logo ? 'avengers' : 'stark2012'), lit: B.lit + .6 });
-    const g = L.grandCentral(S, gct[0], gct[1]); g.rotation.y = GRID;
-    const c = L.chrysler(S, chr[0], chr[1], B.lit + .3); c.rotation.y = GRID;
-    return { B, gct, met, chr, tw };
+    // Grand Central, the viaduct round it, the Chrysler Building and the streets between are the city's own
+    // (districts/gct.js). The scenes here bring their own wrecks and crowds.
+    const mid = K.districts.use(S, D, 'gct', { without: o.without || ['traffic', 'crowd'] });
+    return { B, gct, met, chr, tw, mid };
   }
   function battle(S, D, heist) {
-    const { B, gct, met, chr } = midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
+    const { B, gct, met, chr, mid } = midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
     // As in the film: the Tesseract beam fires straight up from the roof into a flat portal directly overhead.
     const top = 268, pc = [met[0], 560, met[1]];
     L.portal(S, pc[0], pc[1], pc[2], 150, { rx: Math.PI / 2 });
@@ -133,8 +134,9 @@ window.SC = (() => {
     glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
     // Leviathans, skiff swarm and foot soldiers: chitauri.js
     // Real scale: the Avengers stand on the viaduct deck in front of Grand Central, 1.8 m tall among 2 m soldiers.
-    const hero = mg(gct, 0, -50), deckY = 9.45;
-    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
+    // They stand where the bridge from Pershing Square lands on the roadway in front of the terminal (the district's anchor).
+    const hp = mid.at('hero'), hero = [hp[0], hp[2]], deckY = mid.anchors.deckY;
+    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, gc: mid.anchors.terminal, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
     const fires = [mg(gct, -70, 95), mg(gct, 90, 140), mg(gct, -140, -60), mg(chr, -40, 30), mg(gct, 30, 230), mg(met, 120, 120)];
@@ -142,9 +144,7 @@ window.SC = (() => {
     haze(S, fires.map(([x, z]) => [x, 40, z]), heist ? '#a9c8c6' : '#b7a891', 160, .28);
     S.label('Stark Tower', met[0], 300, met[1]);
     S.label('Chitauri portal', pc[0], pc[1] + 40, pc[2]);
-    S.label('Grand Central Terminal', gct[0], 66, gct[1]);
-    S.label('Chrysler Building', chr[0], 270, chr[1]);
-    const va = mg(gct, 0, -64); S.label('Park Avenue Viaduct', va[0], 14, va[1]);
+    for (const [name, x, y, z] of mid.anchors.labels) S.label(name, ...mid.at([x, y, z]));
     if (!heist) { S.labelObj('Leviathan', lev, 18); }
     else {
       const lob = mg(met, 0, -30); glow(S, '#5fc8ff', 22, lob[0], 5, lob[1], 1); const pl = new T.PointLight('#5fc8ff', 4, 80); pl.position.set(lob[0], 6, lob[1]); S.add(pl);
@@ -380,6 +380,9 @@ window.SC = (() => {
     S.label('The Window of Worlds', s0[0] + Math.sin(ry) * 11, 13.2, s0[1] + Math.cos(ry) * 11);
     const fd = today ? 70 : 150, cp = [s0[0] + Math.sin(ry + .5) * fd, s0[1] + Math.cos(ry + .5) * fd];
     S.cam = cam([cp[0], today ? 16 : 34, cp[1]], [s0[0], today ? 10 : 60, s0[1]], today ? 44 : 54);
+    // Today the street wall is the Greenwich Village district's, which the camera lift does not know: stand on Bleecker itself,
+    // by the far kerb and up the street, looking back at the door.
+    if (today && F.registry && K.districts && K.districts.get('greenwich')) { const o = 11.5, a = 40; S.cam = cam([s0[0] + Math.sin(ry) * (o + 7) + Math.cos(ry) * a, 6.5, s0[1] + Math.cos(ry) * (o + 7) - Math.sin(ry) * a], [s0[0], 10, s0[1]], 48); S.camPlanned = true; }
   }
 
   // =============================================================== Staten Island Ferry
@@ -756,22 +759,6 @@ window.SC = (() => {
     S.cam = cam([fr[0] + Math.sin(ry + .8) * 60, 22, fr[1] + Math.cos(ry + .8) * 60], [home.x, 10, home.z], 46);
   }
 
-  // =============================================================== Thor at the Sanctum
-  function thor(S, D) {
-    const F = fitSanctum(D), s0 = [F.x, F.z], ry = F.ry;
-    const B = base(S, D, 'day', { filter: (x, z) => F.keep(x, z) });
-    placeSanctum(S, F, .7);
-    const pc = [s0[0] + Math.sin(ry) * 20 + Math.cos(ry) * 6, s0[1] + Math.cos(ry) * 20 - Math.sin(ry) * 6];
-    const n = 220, pp = new Float32Array(n * 3), pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pp, 3));
-    S.add(new T.Points(pg, new T.PointsMaterial({ map: K.dotTex, color: '#ffb347', size: .5, transparent: true, blending: T.AdditiveBlending, depthWrite: false })));
-    S.up(t => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * 3, r = 2.4 + Math.sin(i * 13 + t * 9) * .12; pp.set([pc[0] + Math.cos(a) * r * Math.cos(ry), 2.6 + Math.sin(a) * r, pc[1] - Math.cos(a) * r * Math.sin(ry)], i * 3); } pg.attributes.position.needsUpdate = true; });
-    glow(S, '#ffb347', 12, pc[0], 2.6, pc[1], .6);
-    S.label('177A Bleecker Street', s0[0], 26, s0[1]);
-    { const fx = s0[0] + Math.sin(ry) * 12, fz = s0[1] + Math.cos(ry) * 12; cast(S, [['thor-street', fx - Math.cos(ry) * 1.5, 0, fz + Math.sin(ry) * 1.5, { scale: 1.8, ry: ry + Math.PI }], ['loki-suit', fx + Math.cos(ry) * 1.5, 0, fz - Math.sin(ry) * 1.5, { scale: 1.8, ry: ry + Math.PI }], ['strange', s0[0] + Math.sin(ry) * 7, 2, s0[1] + Math.cos(ry) * 7, { scale: 1.8, ry }]]); }
-    S.label("Strange's portal to Norway", pc[0], 7, pc[1]);
-    S.cam = cam([s0[0] + Math.sin(ry + .6) * 60, 16, s0[1] + Math.cos(ry + .6) * 60], [s0[0], 9, s0[1]], 46);
-  }
-
   // =============================================================== Alexander Hamilton Bridge
   function bridge(S, D) {
     const B = base(S, D, 'day');
@@ -850,14 +837,13 @@ window.SC = (() => {
     damage: { data: 'battle', build: damage },
     ultron: { data: 'battle', build: ultron },
     queens: { data: 'queens', build: queens },
-    thor: { data: 'sanctum', build: thor },
     bridge: { data: 'bridge', build: bridge },
     josie: { data: 'kitchen', build: josie },
     P,
   };
   // Helpers for scene builders that live in their own files (e.g. rebirth43.js).
   Object.defineProperty(REG, '_h', { value: { fitSanctum, placeSanctum, SANCTUM_LL, base, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
-  const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, thor: 2017, bridge: 2024, josie: 2025};
+  const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, bridge: 2024, josie: 2025};
   // Scene files (rebirth43.js, liberty2024.js, scenes/*.js) replace a builder with `SC.key.build = fn`.
   // The accessor keeps the shared steps (year, staging, camera check) around whatever builder is set.
   const RAW = {}; Object.defineProperty(REG, '_raw', { value: RAW, enumerable: false });

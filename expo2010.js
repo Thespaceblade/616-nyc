@@ -485,6 +485,7 @@
   }
 
   // ------------------------------------------------------------------ the scene
+  const FMD_UNI = (d => d ? [d.unisphere[0] / 10, d.unisphere[1] / 10] : [0, 0])((K.districtData || {}).flushing);
   // One 72-second loop of the attack, every motion a pure function of the loop clock T (so ?beat=<s> pins it):
   //   0-9    Iron Man streaks over the Expo with Air Force drones and the hijacked War Machine on his tail
   //   9-14   an Army drone corners a boy in a toy Iron Man mask; Iron Man drops in behind him and blasts it
@@ -495,10 +496,15 @@
   //   58-66  the drones' chest lights blink red and they self-destruct across the Expo; Iron Man lifts out
   const PER = 72;
   SC.expo.build = function (S, D) {
-    const u = K.ll(D, 40.74615, -73.84483), ux = u[0], uz = u[1];
+    // The site is the city's own: Flushing Meadows as surveyed (districts/flushing.js). The Expo stands round its Unisphere.
+    const FMD = K.districts.get('flushing'), u = K.ll(D, ...(FMD ? FMD.toLL(FMD_UNI[0], FMD_UNI[1]) : [40.7464, -73.8451])), ux = u[0], uz = u[1];
     const near = (x, z, r) => (x - ux) ** 2 + (z - uz) ** 2 < r * r;
     // ILM rebuilt the fairground digitally: drop the real park buildings inside the Expo and anything built after 2010.
+    // street trees more than a mile off are lost in the night: leave them out
+    if (D.tr) { const tr = []; for (let i = 0; i < D.tr.length; i += 4) if (near(D.tr[i], D.tr[i + 1], 1600)) tr.push(D.tr[i], D.tr[i + 1], D.tr[i + 2], D.tr[i + 3]); D.tr = tr; }
     base(S, D, 'night', { land: { park: '#1b2719' }, shadow: 260, at: [ux, 0, uz + 30], filter: (x, z, h, y) => !near(x, z, 330) && !(y > 2010) });
+    // The scene brings its own Unisphere (lit for the show), fountains, crowd and lamps; ILM's fairground covers the museum's ground.
+    const FM = K.districts.use(S, D, 'flushing', { without: ['crowd', 'unisphere', 'fountain', 'museum', 'train'], clear: [[ux, uz, 300]] }), GY = FM.ctx.groundY;
     const R = rng(2010);
     const pinQ = new URLSearchParams(location.search).get('beat'), PIN = pinQ == null || pinQ === '' ? null : +pinQ;
     const clock = t => PIN != null ? PIN : ((t % PER) + PER) % PER;
@@ -526,7 +532,7 @@
     // key places
     const AV = [...Array(8)].map((_, k) => .07 + k * PI / 4);
     const HALL = at(78, 100), MAIN = at(215, 40), DOME = at(4, -106), HALL_FACE = at(-70, 20);
-    const NYS = [22, 255], GR = 300;
+    const NYS = (p => [p[0], p[2]])(FM.at(FM.anchors.tent.c)), GR = 300;
     const toU = V(ux - DOME[0], 0, uz - DOME[1]).normalize(), side = V(-toU.z, 0, toU.x);
     const GC = V(DOME[0] + toU.x * 8, 0, DOME[1] + toU.z * 8);                    // the court where they make their stand
     const POND = [DOME[0] - toU.x * 13, DOME[1] - toU.z * 13];
@@ -536,19 +542,6 @@
     // ---------------------------------------------------------------- grounds
     {
       const N = 2048, px = (x, z) => [((x - ux) / GR + 1) / 2 * N, ((z - uz) / GR + 1) / 2 * N], sc = N / (2 * GR);
-      const map = cv(N, N, g => {
-        g.fillStyle = '#17211a'; g.fillRect(0, 0, N, N);
-        const Rn = rng(5); for (let i = 0; i < 9000; i++) { g.fillStyle = Rn() < .5 ? 'rgba(0,0,0,.08)' : 'rgba(80,110,70,.06)'; g.fillRect(Rn() * N, Rn() * N, 6, 6); }
-        g.save(); g.translate(N / 2, N / 2); g.scale(sc, sc);
-        const ring = (r, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
-        for (const a of AV) { g.save(); g.rotate(-a + PI / 2); g.fillStyle = '#64615b'; g.fillRect(40, -9, 270, 18); g.fillStyle = '#7a766e'; g.fillRect(40, -9, 270, 1.2); g.fillRect(40, 7.8, 270, 1.2); for (let d = 50; d < 300; d += 3) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(d, -9, .12, 18); } g.restore(); }
-        ring(150, 14, '#625f5a'); ring(238, 12, '#5e5b56');
-        g.fillStyle = '#5f5c57'; g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.fill();
-        for (let r = 50; r < 92; r += 3.5) ring(r, .5, r % 7 < 1 ? 'rgba(30,28,24,.35)' : 'rgba(150,145,135,.25)');
-        for (let i = 0; i < 288; i++) { const a = i / 288 * TAU; g.strokeStyle = 'rgba(30,28,24,.22)'; g.lineWidth = .12; g.beginPath(); g.moveTo(Math.cos(a) * 48, Math.sin(a) * 48); g.lineTo(Math.cos(a) * 92, Math.sin(a) * 92); g.stroke(); }
-        for (const [p, r] of [[HALL, 52], [MAIN, 70], [NYS, 80]]) { g.fillStyle = '#6f6b65'; g.beginPath(); g.arc(p[0] - ux, p[1] - uz, r, 0, TAU); g.fill(); }
-        g.restore();
-      });
       const em = cv(1024, 1024, g => {
         g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.scale(.5, .5);
         const pool = (x, z, r, col) => { const [a, b] = px(x, z), q = g.createRadialGradient(a, b, 0, a, b, r * sc); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(a - r * sc, b - r * sc, 2 * r * sc, 2 * r * sc); };
@@ -558,8 +551,9 @@
         for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * TAU; pool(ux + Math.sin(a) * 64, uz + Math.cos(a) * 64, 14, 'rgba(230,235,255,.25)'); }
         pool(HALL[0], HALL[1], 55, 'rgba(70,110,230,.3)'); pool(MAIN[0], MAIN[1], 75, 'rgba(170,200,255,.22)'); pool(NYS[0], NYS[1], 70, 'rgba(110,140,255,.2)');
       });
-      const ground = new T.Mesh(new T.CircleGeometry(GR, 128), new T.MeshStandardMaterial({ map: tex(map), emissiveMap: tex(em), emissive: '#ffffff', emissiveIntensity: .24, roughness: .7 }));
-      ground.rotation.x = -PI / 2; ground.position.set(ux, .08, uz); ground.receiveShadow = true; S.add(ground);
+      // the Expo's light on the real ground: pools under the masts and pavilions, laid over the park's own paving and lawns
+      const ground = new T.Mesh(new T.CircleGeometry(GR, 64), new T.MeshBasicMaterial({ map: tex(em), transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      ground.rotation.x = -PI / 2; ground.position.set(ux, GY + .12, uz); ground.renderOrder = 1; S.add(ground);
       // close-up paving on the plaza: 1 x 2 m granite slabs in running bond
       const pv = tex(cv(256, 256, g => {
         const Rn = rng(12); g.fillStyle = '#2a2826'; g.fillRect(0, 0, 256, 256);
@@ -567,15 +561,12 @@
       }), true);
       pv.wrapS = pv.wrapT = T.RepeatWrapping; pv.repeat.set(93 * 2 / 4, 93 * 2 / 4);
       const plz = new T.Mesh(new T.RingGeometry(47.8, 93, 160, 1), new T.MeshStandardMaterial({ map: pv, roughness: .82, transparent: true, opacity: .62, depthWrite: false }));
-      plz.rotation.x = -PI / 2; plz.position.set(ux, .1, uz); plz.receiveShadow = true; plz.renderOrder = 1; S.add(plz);
+      plz.rotation.x = -PI / 2; plz.position.set(ux, GY + .09, uz); plz.receiveShadow = true; plz.renderOrder = 1; S.add(plz);
     }
 
     // ---------------------------------------------------------------- Unisphere, pool, fountains
     const US = unisphere(S, ux, uz);
     {
-      const water = new T.Mesh(new T.RingGeometry(9, 47, 96, 1), new T.MeshStandardMaterial({ color: '#06121c', roughness: .05, metalness: .35, envMapIntensity: 1.6 }));
-      water.rotation.x = -PI / 2; water.position.set(ux, .25, uz); water.receiveShadow = true; S.add(water);
-      kit.add(new T.TorusGeometry(47.4, .7, 6, 120), conc, M(ux, .35, uz, PI / 2), '#a8a397');
       kit.add(new T.TorusGeometry(46, .12, 4, 120), neon, M(ux, .3, uz, PI / 2), '#6fbcff');
       for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, x = ux + Math.cos(a) * 14, z = uz + Math.sin(a) * 14; kit.cyl(neon, x, .32, z, .45, .1, '#d6ecff', { seg: 8 }); glowAt(x, 1, z, 5, '#cfe6ff', .4); }
       for (let i = 0; i < 2; i++) {
@@ -754,25 +745,14 @@
       for (let i = 0; i < 150; i++) { const zone = i % 3, lx = zone === 1 ? (R() - .5) * 3.4 : (R() - .5) * (w - 10), lz = zone === 0 ? 4.6 + R() * 2.8 : zone === 1 ? 8 + R() * 12 : 23 + R() * 24; const q = fx(lx, 0, lz), out = fx(lx * .7, 0, d / 2 + 40); people.push({ x: q[0], z: q[2], a: Math.atan2(out[0] - q[0], out[2] - q[2]) + (R() - .5) * .5, sp: 3 + R() * 2, L: zone === 2 ? 14 + R() * 20 : 10 + R() * 8, ph: R() * 40 }); }
     }
 
-    // ---------------------------------------------------------------- New York State Pavilion (real, 1964; in the Expo renderings): tent, three towers, Theaterama
+    // ---------------------------------------------------------------- New York State Pavilion: the real one is the district's (tent, towers, Theaterama);
+    // the Expo relit it and gave the tent its coloured roof back
     {
-      let ring = null;
-      for (const b of D.b) { const r = K.toPts(b[2]); let cx = 0, cz = 0; r.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= r.length; cz /= r.length; if (Math.hypot(cx - 42, cz - 285) < 25 && b[0] > 200) { ring = r; break; } }
-      let cx = 42, cz = 285, A = 53, Bb = 38, ang = 0;
-      if (ring) {
-        cx = 0; cz = 0; ring.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= ring.length; cz /= ring.length;
-        let sxx = 0, szz = 0, sxz = 0; ring.forEach(([x, z]) => { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); });
-        ang = .5 * Math.atan2(2 * sxz, sxx - szz);
-        let mx = 0, mz = 0; ring.forEach(([x, z]) => { const a = (x - cx) * Math.cos(ang) + (z - cz) * Math.sin(ang), b = -(x - cx) * Math.sin(ang) + (z - cz) * Math.cos(ang); mx = Math.max(mx, Math.abs(a)); mz = Math.max(mz, Math.abs(b)); });
-        A = mx; Bb = mz;
-      }
-      NYS[0] = cx; NYS[1] = cz;
-      kit.push(cx, 0, cz, -ang);
+      const tn = FM.anchors.tent, c3 = FM.at(tn.c), ax = FM.at([tn.c[0] + Math.cos(tn.ang) * 10, 0, tn.c[2] + Math.sin(tn.ang) * 10]);
+      const cx = c3[0], cz = c3[2], ang = Math.atan2(ax[2] - cz, ax[0] - cx), A = tn.a, Bb = tn.b;
       const roofC = ['#d8342c', '#2e62c9', '#f0c431', '#2c9b5a', '#e8742a', '#ffffff'];
-      for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, x = Math.cos(a) * A, z = Math.sin(a) * Bb; kit.cyl(conc, x, 15, z, 1.5, 30, '#d9d4c8', { seg: 14 }); kit.cyl(neon, x * 1.025, 15, z * 1.025, .25, 26, '#5a86ff', { seg: 6 }); }
-      kit.add(new T.TorusGeometry(1, .02, 6, 96), metal, M(0, 29.5, 0, PI / 2, 0, 0, A, Bb, 40), '#e6c24a');
-      kit.add(new T.TorusGeometry(1, .015, 6, 96), metal, M(0, 28.2, 0, PI / 2, 0, 0, A * .9, Bb * .9, 40), '#e6c24a');
-      for (let k = 0; k < 48; k++) { const a = (k + .5) / 48 * TAU; kit.box(white, Math.cos(a) * A * .86, 3.2, Math.sin(a) * Bb * .86, 2 * PI * (A + Bb) / 2 * .86 / 48, 6.4, .4, k % 2 ? '#c8262a' : '#f2efe8', -a + PI / 2); }
+      kit.push(cx, 0, cz, -ang);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, x = Math.cos(a) * A, z = Math.sin(a) * Bb; kit.cyl(neon, x * 1.03, 15, z * 1.03, .25, 26, '#5a86ff', { seg: 6 }); }
       kit.pop();
       {
         const segs = 32, rings = 5, pos = [], col = [];
@@ -786,29 +766,15 @@
         roof.position.set(cx, 0, cz); roof.rotation.y = -ang; roof.renderOrder = 2; S.add(roof);
         glowAt(cx, 24, cz, 50, '#ff9a6a', .15);
       }
-      const tb = [cx - Math.cos(ang) * (A + 18) - 6, cz - 34];
-      kit.cyl(conc, tb[0], .8, tb[1], 17, 1.6, '#bdb8ad', { seg: 40 });
-      [[-8, 0, 69, 2], [5, -9, 46, 1], [6, 9, 18, 1]].forEach(([dx, dz, hh, decks]) => {
-        const x = tb[0] + dx, z = tb[1] + dz, rr = hh > 60 ? 10 : hh > 40 ? 9 : 8;
-        for (const s of sides) kit.cyl(conc, x + s * .95, hh / 2, z, 1, hh, '#d6d1c5', { seg: 10 });
-        for (let k = 6; k < hh - 4; k += 5) kit.box(conc, x, k, z, 2.8, .5, 1.2, '#c9c4b8');
-        kit.box(metal, x, hh / 2, z - 1.4, .4, hh, .4, '#8d9399');
-        kit.cyl(neon, x, hh / 2, z + 1.05, .12, hh - 4, '#4b7bff', { seg: 6 });
-        for (let dk = 0; dk < decks; dk++) {
-          const y = hh - 4 - dk * 4.5;
-          kit.cyl(conc, x, y, z, rr, 2.4, '#e2ddd2', { seg: 36, top: .82 });
-          kit.cyl(glass, x, y + 2.2, z, rr * .9, 2, '#9cc8ff', { seg: 36 });
-          kit.add(new T.TorusGeometry(rr * .98, .14, 4, 48), neon, M(x, y - 1.2, z, PI / 2), '#5b8cff');
-        }
-        kit.cyl(conc, x, hh + .6, z, rr * 1.06, .8, '#efebe2', { seg: 36 });
-        for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; kit.box(conc, x + Math.cos(a) * rr * .5, hh + 1.1, z + Math.sin(a) * rr * .5, rr, .45, .6, '#d9d4c8', -a); }
+      for (const tw of FM.anchors.towers) {
+        const p = FM.at(tw.p), x = p[0], z = p[2], hh = tw.h, rr = tw.r;
+        kit.cyl(neon, x, hh / 2, z + 1.95, .12, hh - 4, '#4b7bff', { seg: 6 });
+        for (let dk = 0; dk < (hh > 60 ? 2 : 1); dk++) kit.add(new T.TorusGeometry(rr * .98, .14, 4, 48), neon, M(x, hh - 5.3 - dk * 4.6, z, PI / 2), '#5b8cff');
         kit.ball(neon, x, hh + 1.8, z, .5, .5, .5, '#6f9bff'); glowAt(x, hh + 1.8, z, 8, '#5d8bff', .8);
         glowAt(x, hh - 4, z, rr * 2.6, '#4f7dff', .18);
-      });
-      const th = [cx - 18, cz - 74];
-      kit.cyl(conc, th[0], 8.8, th[1], 22, 17.6, '#cbc6ba', { seg: 40 });
-      for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; kit.box(conc, th[0] + Math.cos(a) * 22.6, 8.8, th[1] + Math.sin(a) * 22.6, 1.4, 17.6, .8, '#ddd8cc', -a + PI / 2); }
-      kit.cyl(neon, th[0], 17.7, th[1], 22.2, .3, '#ffb35c', { seg: 40 });
+      }
+      const th = FM.at(FM.anchors.theater);
+      kit.cyl(neon, th[0], 16.7, th[2], 23, .3, '#ffb35c', { seg: 40 });
       S.label('New York State Pavilion', cx, 42, cz);
     }
 
@@ -1291,11 +1257,15 @@
       for (const p of people) { if (p.k >= 0) cap[p.k]++; else for (let f2 = 0; f2 < NF; f2++) cap[p.v * NF + f2]++; }
       const mk = (geo, n, l) => { const m = new T.InstancedMesh(geo, mat0, Math.max(1, n)); m.count = 0; m.frustumCulled = false; m.castShadow = l === 0; m.receiveShadow = true; m.setColorAt(0, WHITE); S.add(m); return m; };
       for (let v = 0; v < NV; v++) for (let f2 = 0; f2 < NF; f2++) {
-        const [sh, lg, hr, sx, sz] = OUTFITS[v], g = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual' }, f2 / NF * TAU / 7, { e4e0d8: sh, '161922': lg, '704834': hr });
-        LOD.forEach(([c], l) => { banksC[l][v * NF + f2] = mk(thin(g, c), cap[v * NF + f2], l); });
-        g.dispose();
+        const [sh, lg, hr, sx, sz] = OUTFITS[v], map = { e4e0d8: sh, '161922': lg, '3d5577': lg, '704834': hr }, ph = f2 / NF * TAU / 7;
+        // Near level from the full figure, far levels from its light build.
+        const g = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 0 }, ph, map), gl = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 1 }, ph, map);
+        LOD.forEach(([c], l) => { banksC[l][v * NF + f2] = mk(thin(l ? gl : g, c), cap[v * NF + f2], l); });
+        g.dispose(); gl.dispose();
       }
-      STILL.forEach((pose, s) => { const g = bakeFig('civilian', 7 + s * 13, 5 + s * 3, { pose, outfit: 'casual' }, .4, { e4e0d8: ['#a8323a', '#e0dcd2', '#2b3f5c'][s], '161922': ['#24314c', '#1c1d21', '#6b6150'][s] }); LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(g, c), cap[NV * NF + s], l); }); g.dispose(); });
+      STILL.forEach((pose, s) => { const lg = ['#24314c', '#1c1d21', '#6b6150'][s], map = { e4e0d8: ['#a8323a', '#e0dcd2', '#2b3f5c'][s], '161922': lg, '3d5577': lg }, at = [7 + s * 13, 5 + s * 3];
+        const g = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 0 }, .4, map), gl = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 1 }, .4, map);
+        LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(l ? gl : g, c), cap[NV * NF + s], l); }); g.dispose(); gl.dispose(); });
       const all = banksC.flat(), cm = new T.Matrix4(), cc = new T.Color();
       let camP = V(ux, 60, uz + 200);
       const crowd = (t, cam) => {
