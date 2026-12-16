@@ -697,5 +697,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
