@@ -302,7 +302,7 @@
 
     // ---- the place: Coney Island is a district of the shared city (districts/coney.js). The beach, the surf, the
     // boardwalk, the pier, the groynes and the rides are its; this scene only brings the crash.
-    const CI = K.districts.use(S, D, 'coney', { night: true }), sandTex = CI.anchors.sandTex;
+    const CI = K.districts.use(S, D, 'coney', { night: true, without: ['crowd'] }), sandTex = CI.anchors.sandTex;
 
     // ---- the wreck group: mirrored old frame so the jet comes in from the west and ploughs east
     const wreck = new T.Group(); wreck.scale.x = -1; root.add(wreck);
