@@ -11,18 +11,178 @@
   const PI = Math.PI;
   const kit = SC._kit616;
 
+  // ---------------------------------------------------------------- the two of them, closer to the 2008 film
+  // characters.js builds both as stylised figures; here their skin is replaced with textured, sheened materials and the
+  // anatomy the film shows is added onto their own rig parts (coordinates are the figures' local units).
+  const ball = new T.SphereGeometry(1, 18, 12), cone = new T.ConeGeometry(1, 1, 9); cone.translate(0, .5, 0);
+  function skinTex(kind) {
+    const R = rng(kind === 'hulk' ? 77 : 91), W = 512;
+    const col = cv(W, W, g => {
+      if (kind === 'hulk') {
+        g.fillStyle = '#5d7536'; g.fillRect(0, 0, W, W);
+        for (let i = 0; i < 900; i++) { g.fillStyle = R() < .5 ? 'rgba(40,58,22,.08)' : 'rgba(132,150,78,.07)'; g.beginPath(); g.arc(R() * W, R() * W, 4 + R() * 26, 0, 7); g.fill(); }
+        g.strokeStyle = 'rgba(38,54,24,.55)'; g.lineCap = 'round';
+        for (let v = 0; v < 26; v++) { let x = R() * W, y = R() * W; g.lineWidth = 2 + R() * 2.5; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (R() - .5) * 46; y += 18 + R() * 24; g.lineTo(x, y); } g.stroke(); }
+      } else {
+        g.fillStyle = '#979a6e'; g.fillRect(0, 0, W, W);   // sickly tan-green flesh
+        for (let i = 0; i < 700; i++) { g.fillStyle = ['rgba(118,128,84,.16)', 'rgba(178,140,116,.14)', 'rgba(92,86,60,.12)', 'rgba(196,182,140,.12)'][i % 4]; g.beginPath(); g.ellipse(R() * W, R() * W, 6 + R() * 34, 4 + R() * 22, R() * 3, 0, 7); g.fill(); }
+        g.lineCap = 'round';
+        for (let v = 0; v < 34; v++) {   // branching veins under thin skin
+          let x = R() * W, y = R() * W, a = R() * 6.28; g.strokeStyle = R() < .6 ? 'rgba(88,74,92,.5)' : 'rgba(70,92,74,.45)';
+          for (let k = 0; k < 10; k++) { const w = 3.2 - k * .25; g.lineWidth = Math.max(.8, w); a += (R() - .5) * .9; const nx = x + Math.cos(a) * 18, ny = y + Math.sin(a) * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+            if (R() < .3) { g.lineWidth = Math.max(.6, w * .5); g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + Math.cos(a + 1.2) * 14, ny + Math.sin(a + 1.2) * 14); g.stroke(); } x = nx; y = ny; }
+        }
+        for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(214,196,160,.28)'; g.lineWidth = 2 + R() * 3; const x = R() * W, y = R() * W; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - .5) * 30, y + 30, x + (R() - .5) * 20, y + 60 + R() * 40); g.stroke(); }   // tendon cords
+      }
+    });
+    const bump = cv(W, W, g => {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, W, W);
+      for (let i = 0; i < 6000; i++) { g.fillStyle = R() < .5 ? '#6c6c6c' : '#959595'; g.fillRect(R() * W, R() * W, 1 + R() * 2, 1 + R() * 2); }
+      g.strokeStyle = '#c8c8c8'; g.lineCap = 'round';
+      for (let v = 0; v < (kind === 'hulk' ? 26 : 30); v++) { let x = R() * W, y = R() * W, a = R() * 6.28; g.lineWidth = kind === 'hulk' ? 3 : 2.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (R() - .5) * .5; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y); } g.stroke(); }
+    });
+    const m = tex(col), b = tex(bump); for (const t of [m, b]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 2); }
+    return { m, b };
+  }
+  function physical(o) { return new T.MeshPhysicalMaterial(o); }
+  function swap(f, fn) { f.traverse(o => { if (!o.isMesh) return; const to = fn(o.material.color.getHexString(), o); if (to) o.material = to; }); }
+  function add(parent, g, m, p, sc, rot) { const o = new T.Mesh(g, m); o.position.set(...p); o.scale.set(...sc); if (rot) o.rotation.set(...rot); o.castShadow = true; parent.add(o); return o; }
+  function dressHulk(f) {
+    const t = skinTex('hulk');
+    const skin = physical({ color: '#ffffff', map: t.m, bumpMap: t.b, bumpScale: .012, roughness: .5, sheen: .5, sheenColor: '#b6d27a', sheenRoughness: .6, clearcoat: .15, clearcoatRoughness: .6 });
+    const dark = physical({ color: '#7f8f62', map: t.m, roughness: .55 });
+    const pants = std('#3c2a55', .92), hair = std('#141310', .7);
+    swap(f, h => h === '394827' ? skin : ['42512d', '29301c', '1d2117'].includes(h) ? dark : h === '392745' ? pants : h === '211e22' ? hair : null);
+    const r = f.rig;
+    for (const s of [-1, 1]) {   // chest, traps, lats, obliques, abdominals
+      add(r.trunk, ball, skin, [s * .17, .6, .17], [.18, .13, .1], [0, 0, s * .25]);
+      add(r.trunk, ball, skin, [s * .17, .78, -.02], [.17, .075, .11], [0, 0, -s * .45]);
+      add(r.trunk, ball, skin, [s * .34, .45, -.03], [.08, .2, .12]);
+      add(r.trunk, ball, skin, [s * .26, .2, .1], [.08, .11, .08]);
+      for (const y of [.14, .25, .36]) add(r.trunk, ball, skin, [s * .066, y, .19], [.06, .05, .04]);
+    }
+    add(r.trunk, new T.CylinderGeometry(.13, .16, .18, 16), skin, [0, .85, 0], [1, 1, 1]);
+    r.arms.forEach((a, i) => {   // deltoids, biceps, triceps, forearms
+      const s = i ? 1 : -1;
+      add(a.upper, ball, skin, [s * .47, .55, 0], [.16, .15, .17]);
+      add(a.upper, ball, skin, [s * .43, .39, .1], [.1, .13, .1]);
+      add(a.upper, ball, skin, [s * .44, .4, -.06], [.085, .13, .085]);
+      add(a.fore, ball, skin, [s * .43, .13, .09], [.095, .13, .095]);
+    });
+    add(r.head, ball, skin, [0, .065, .135], [.125, .03, .045]);                 // heavy brow
+    add(r.head, ball, skin, [0, -.105, .075], [.125, .07, .09]);                 // square jaw
+    const R = rng(5);
+    for (let i = 0; i < 14; i++) {   // short, messy dark hair
+      const a = R() * PI * 2, rr = .04 + R() * .08;
+      add(r.head, cone, hair, [Math.cos(a) * rr, .14 + R() * .03, Math.sin(a) * rr - .03], [.035, .07 + R() * .04, .035], [(R() - .5) * .9 - .3, 0, (R() - .5) * .9]);
+    }
+  }
+  // Bone that grows out of the flesh: a curved horn whose base flares into the skin, coloured skin -> bone by height.
+  // Unit space matches characters.js bone shafts (y from -.5 at the root to +.5 at the tip, radius 1 at the root).
+  const growth = (() => {
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new T.Vector2(Math.max(.001, Math.pow(1 - t, 1.25) * (1 + .7 * Math.pow(1 - t, 8))), t - .5)); }
+    const g = new T.LatheGeometry(pts, 10), P = g.attributes.position, col = [], sk = C('#9d936c'), bn = C('#e1d4ae'), tmp = new T.Color();
+    for (let i = 0; i < P.count; i++) { const t = P.getY(i) + .5; P.setZ(i, P.getZ(i) - .22 * t * t); tmp.copy(sk).lerp(bn, Math.min(1, Math.max(0, (t - .18) / .32))); col.push(tmp.r, tmp.g, tmp.b); }
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  })();
+  function dressAbomination(f, S) {
+    const t = skinTex('abom');
+    const skin = physical({ color: '#ffffff', map: t.m, bumpMap: t.b, bumpScale: .025, roughness: .48, sheen: .7, sheenColor: '#d9c09a', sheenRoughness: .5, clearcoat: .3, clearcoatRoughness: .5 });
+    const sinew = physical({ color: '#c9b38c', map: t.m, bumpMap: t.b, bumpScale: .035, roughness: .4, clearcoat: .45, clearcoatRoughness: .4 });
+    const shade = physical({ color: '#8f8a66', map: t.m, bumpMap: t.b, bumpScale: .025, roughness: .5, sheen: .5, sheenColor: '#c9b48c' });
+    const boneM = physical({ color: '#ffffff', vertexColors: true, roughness: .38, clearcoat: .4, clearcoatRoughness: .35, bumpMap: t.b, bumpScale: .01 });
+    const vein = physical({ color: '#6c5e66', roughness: .45, clearcoat: .5 });
+    const sinewBone = physical({ color: '#d6c8a0', roughness: .4, clearcoat: .4 });
+    // stock shafts become grown horns; flesh and sinew get the textured skin
+    f.traverse(o => {
+      if (!o.isMesh) return; const h = o.material.color.getHexString();
+      if (h === 'c1ac76') { const q = o.geometry.parameters || {}; if (o.geometry.type === 'CylinderGeometry' && q.radiusBottom === 1 && q.height === 1) o.geometry = growth; o.material = o.geometry === growth ? boneM : sinewBone; }
+      else if (h === '777348') o.material = skin; else if (h === '938452') o.material = sinew; else if (h === '545939') o.material = shade;
+    });
+    const r = f.rig;
+    const horn = (parent, p, len, rad, rot) => add(parent, growth, boneM, p, [rad, len, rad], rot);
+    for (let i = 0; i < 8; i++) horn(r.trunk, [0, .14 + i * .09, -.27 - Math.sin(i / 7 * PI) * .04], .1 + (i % 2) * .05, .045, [-2.0 + i * .05, 0, 0]);   // spinal processes
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) add(r.trunk, ball, sinew, [s * .385, .32 + i * .1, .03], [.028, .02, .14], [0, s * .35, 0]);   // ribs under the skin
+      add(r.trunk, ball, sinew, [s * .2, .76, .12], [.17, .022, .028], [0, 0, -s * .2]);                                  // collarbones
+      horn(r.trunk, [s * .44, .72, -.1], .22, .06, [-.3, 0, -s * .7]);                                                    // shoulder spurs
+      horn(r.trunk, [s * .3, .79, -.17], .14, .04, [-.9, 0, -s * .35]);
+      // neck tendons and veins
+      add(r.trunk, new T.TubeGeometry(K.curve([[s * .06, .6, .14], [s * .1, .7, .13], [s * .08, .8, .1]]), 10, .018, 6), sinew, [0, 0, 0], [1, 1, 1]);
+      add(r.trunk, new T.TubeGeometry(K.curve([[s * .16, .55, .19], [s * .11, .44, .21], [s * .14, .32, .2], [s * .1, .2, .19]]), 12, .007, 5), vein, [0, 0, 0], [1, 1, 1]);
+    }
+    r.arms.forEach((a, i) => {
+      const s = i ? 1 : -1;
+      for (let k = 0; k < 2; k++) horn(a.fore, [s * .45, .17 - k * .09, -.03], .1, .03, [-1.3, 0, s * .35]);      // forearm spurs
+      add(a.fore, new T.TubeGeometry(K.curve([[s * .41, .22, .09], [s * .44, .12, .12], [s * .42, .02, .13]]), 10, .012, 5), sinew, [0, 0, 0], [1, 1, 1]);   // forearm tendon
+      add(a.fore, new T.TubeGeometry(K.curve([[s * .45, .2, .06], [s * .47, .1, .08], [s * .44, 0, .1]]), 10, .006, 5), vein, [0, 0, 0], [1, 1, 1]);
+      add(a.upper, new T.TubeGeometry(K.curve([[s * .43, .5, .12], [s * .45, .38, .15], [s * .42, .26, .12]]), 10, .007, 5), vein, [0, 0, 0], [1, 1, 1]);
+    });
+    // reptilian skull: long and low, a bony crest back over the crown, fins for ears, heavy brow over sunken eyes
+    r.head.scale.multiply(new T.Vector3(.96, .88, 1.28));
+    for (let i = 0; i < 5; i++) horn(r.head, [0, .15 - i * .012, .08 - i * .07], .07 + i * .012, .03, [-1.9, 0, 0]);
+    for (const s of [-1, 1]) {
+      add(r.head, cone, shade, [s * .21, .03, -.06], [.045, .17, .016], [0, s * .5, -s * 1.3]);
+      add(r.head, ball, sinew, [s * .1, -.02, .14], [.06, .02, .035]);
+      add(r.head, ball, shade, [s * .055, .0, .12], [.035, .02, .02]);                        // sunken sockets
+    }
+    add(r.head, ball, sinew, [0, .07, .15], [.19, .03, .05]);
+    add(r.head, ball, skin, [0, -.09, .12], [.11, .055, .1]);                                 // projecting jaw
+    // hunched, predatory: low crouch, head thrust forward, clawed hands reaching; a slow breathing sway
+    const { legs: setLegs } = SC._kit616;
+    setLegs(f, [-.62, .85, -.05, .55], .14);
+    r.trunk.rotation.x += .32; r.head.rotation.x = -.55;
+    S.up(tt => {
+      const b = Math.sin(tt * 1.7), w = Math.sin(tt * .9);
+      r.trunk.rotation.y = .22 * w; r.head.rotation.y = -.15 * w;
+      r.arms[0].reach(-.34, .34 + .04 * b, .42 + .03 * w, -1, -.4, -1);
+      r.arms[1].reach(.38, .46 - .05 * b, .28 - .04 * w, 1, -.4, -1);
+    });
+  }
+  // A Crown Victoria half in the 2008 NYPD livery, crushed shut round a fist: torn open end at local z = 0, extending +z.
+  function crushedHalf(front, seed) {
+    const R = rng(seed), g = new T.Group(), put = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+    const L = 1.08, W = .94, H = .74;   // a Crown Vic half crushed down to a gauntlet round the fist, as in the film
+    const livery = tex(cv(512, 256, c => {
+      c.fillStyle = '#eef0f1'; c.fillRect(0, 0, 512, 256);
+      c.fillStyle = '#1f47a0'; c.fillRect(0, 128, 512, 34); c.fillStyle = '#e8ecf4'; c.fillRect(0, 164, 512, 4);
+      c.fillStyle = '#1f47a0'; c.font = '900 54px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('POLICE', 256, 112);
+      c.fillStyle = 'rgba(40,40,40,.35)'; for (let i = 0; i < 40; i++) c.fillRect(R() * 512, R() * 256, 4 + R() * 40, 1 + R() * 3);   // scrapes
+    }));
+    const white = std('#eef0f1', .38, .35), side = std('#fff', .4, .3, { map: livery }), torn = std('#1d1d1e', .85, .4), glass = std('#0f1418', .1, .6), tyre = std('#141415', .9);
+    const body = new T.BoxGeometry(W, H * .62, L, 6, 3, 8), P = body.attributes.position;
+    for (let i = 0; i < P.count; i++) {   // crumple: squeeze and buckle the torn end, dent the rest
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 - (z + L / 2) / L;   // k = 1 at the torn end
+      const squeeze = 1 - .32 * k * k;
+      P.setXYZ(i, x * squeeze + (R() - .5) * .14 * k, y * (1 - .2 * k * k) + (R() - .5) * .12 * k + (R() - .5) * .03, z + (R() - .5) * .22 * k * k);
+    }
+    body.computeVertexNormals(); body.translate(0, 0, L / 2);
+    const bm = new T.Mesh(body, [side, side, white, white, front ? std('#1b1c1e', .5, .5) : std('#d8dadc', .4, .4), torn]); bm.castShadow = true; g.add(bm);
+    const cab = new T.BoxGeometry(W * .82, H * .36, L * .5, 4, 2, 4), Q = cab.attributes.position;
+    for (let i = 0; i < Q.count; i++) Q.setXYZ(i, Q.getX(i) * (1 - .15 * (Q.getZ(i) < 0 ? 1 : 0)) + (R() - .5) * .06, Q.getY(i) + (R() - .5) * .07, Q.getZ(i) + (R() - .5) * .06);
+    cab.computeVertexNormals(); cab.translate(0, H * .49, L * .3);
+    const cm = new T.Mesh(cab, [glass, glass, white, white, glass, torn]); cm.castShadow = true; g.add(cm);
+    if (front) {   // light bar and headlamps
+      put(new T.Mesh(new T.BoxGeometry(.34, .08, .18), std('#e01822', .3, 0, { emissive: '#e01822', emissiveIntensity: 1.4 })), .18, H * .72, .25);
+      put(new T.Mesh(new T.BoxGeometry(.34, .08, .18), std('#1f4dff', .3, 0, { emissive: '#1f4dff', emissiveIntensity: 1.4 })), -.18, H * .72, .25);
+      for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.22, .09, .03), new T.MeshBasicMaterial({ color: '#fff6dd' })), sx * W * .32, .05, L + .01);
+    } else for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.2, .11, .03), new T.MeshBasicMaterial({ color: '#c0141c' })), sx * W * .34, .08, L + .01);
+    for (const sx of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.22, .22, .17, 16), tyre); w.rotation.z = PI / 2; w.position.set(sx * W * .46, -H * .25, L - .34); g.add(w); }
+    for (let i = 0; i < 9; i++) {   // torn sheet metal round the opening
+      const sh = new T.Mesh(new T.BoxGeometry(.03 + R() * .04, .16 + R() * .24, .14 + R() * .2), R() < .6 ? white : torn);
+      const a = R() * PI * 2; sh.position.set(Math.cos(a) * W * .36, Math.sin(a) * H * .26, .02); sh.rotation.set((R() - .5) * 1.4, (R() - .5) * 1.4, a); g.add(sh);
+    }
+    return g;
+  }
+
   SC.harlem.data = 'harlem';
   SC.harlem.build = function (S, D) {
     if (!kit) return;   // scenes/times.js supplies the shared workshop and figure tools
     const { workshop, vehicle, recolor, legs, bake, crowd, POSE, at2, toEU, head } = kit;
     S.camPlanned = true;
     const R = rng(808);
-    const P = SC._h.P;
-    // Night (the 125th Street fight was shot over four nights): sodium-orange street glow under a dark sky.
-    P.harlem2008 = {
-      sky: { top: '#04060c', mid: '#241f26', bot: '#120e10', stars: .4, sun: [.3, .4, -.6], sunCol: '#2a2430', fog: '#1d1716', near: 240, far: 2100 },
-      li: { sky: '#5b5c7c', ground: '#2a1a0e', hemi: .5, sunCol: '#a8b6ff', sun: .42, dir: [.35, .7, -.45] }, lit: 1.7, exp: 1.05,
-    };
+    // Night, dry (the 125th Street fight was shot over four nights). Global light comes from the shared look;
+    // the burning wrecks, the searchlight and the street lamps are the only local lights.
     // 125th Street: the roadway centre runs at u = -31 in this frame; the Apollo's front is the north building line.
     const UC = -31, EAST = K.GRID + PI / 2, WEST = K.GRID - PI / 2, NORTH = K.GRID + PI, SOUTH = K.GRID;
     const FE = 26;                     // the fight, just east of the Apollo marquee
@@ -30,7 +190,7 @@
     S.streetCut = [[F[0], F[1], 16], [CR[0], CR[1], 10]];
     // The Apollo's own lot is rebuilt below (front, auditorium and the neighbour), so leave it out of the survey city.
     const apAt = at2(10, 15), apHit = (x, z, h) => Math.abs(h - 20.9) < 1 && Math.hypot(x - apAt[0], z - apAt[1]) < 24;
-    const B = SC._h.base(S, D, 'harlem2008', { shadow: 220, at: [F[0], 0, F[1]], filter: (x, z, h) => !apHit(x, z, h) });
+    const B = SC._h.base(S, D, 'night', { shadow: 220, at: [F[0], 0, F[1]], filter: (x, z, h) => !apHit(x, z, h) });
     const ix = B.ix;
 
     const A = workshop(S, true), Far = workshop(S, false);
@@ -166,7 +326,11 @@
     wreck('taxi', FE + 100, UC - 4, EAST + 1.7, {});
     wreck('nypd', FE - 74, UC + 3, EAST + .1, {});
     wreck('sedan', FE + 62, UC - 6, WEST + .1, { col: '#3a1d1d' });
-    fires.forEach(([x, z, k]) => K.fire(S, x, 1.2, z, k));
+    {
+      const before = new Set(); S.scene.traverse(o => { if (o.isPointLight) before.add(o); });
+      fires.forEach(([x, z, k]) => K.fire(S, x, 1.2, z, k));
+      S.scene.traverse(o => { if (o.isPointLight && !before.has(o)) { o.distance = 30; o.decay = 2; o.color.set('#ff8a3c'); } });   // local warm pools, not an orange street
+    }
     // the torn police car: the halves are the Hulk's gloves; the axle and frame lie at his feet
     {
       const [x, z] = at2(FE - 4.5, UC + 2.2);
@@ -236,21 +400,21 @@
     // Film heights: Hulk 9 ft (2.74 m), Abomination 11 ft (3.35 m); characters.js builds them at 2.62 and 2.93 m.
     const hp = at2(FE - 2.1, UC + .6), bp = at2(FE + 2.2, UC - .5);
     const hulk = CH.figure(S, 'hulk', hp[0], hp[1], { ry: head(bp[0] - hp[0], bp[1] - hp[1]), scale: 1.046, pose: 'punch' });
-    const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'fight' });
-    // the two halves of the squad car on his fists (white with the blue NYPD stripe, crushed open ends)
-    const halfCar = front => {
-      const g = new T.Group(), white = std('#eef0f1', .35, .35), blue = std('#1f47a0', .4, .3), dark = std('#121416', .2, .6), tyre = std('#151516', .9);
-      const bx = (m, w, h, d, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
-      bx(white, 1.9, .62, 2.3, 0, 0, 1.15); bx(blue, 1.92, .13, 2.1, 0, .05, 1.15);
-      bx(dark, 1.7, .45, front ? .9 : 1.0, 0, .52, front ? .45 : .5);
-      bx(white, 1.72, .06, front ? .9 : 1.0, 0, .76, front ? .45 : .5);
-      bx(dark, 1.95, .2, .14, 0, -.2, 2.32);
-      for (const sx of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.34, .34, .24, 14), tyre); w.rotation.z = PI / 2; w.position.set(sx * .85, -.32, 1.5); g.add(w); }
-      if (front) { bx(std('#e01822', .3, 0, { emissive: '#e01822', emissiveIntensity: 1 }), .5, .1, .25, .3, .84, .3); bx(std('#1f4dff', .3, 0, { emissive: '#1f4dff', emissiveIntensity: 1 }), .5, .1, .25, -.3, .84, .3); }
-      bx(std('#3b3a38', .8, .5), 1.85, .7, .1, 0, .1, 0);          // torn face
-      return g;
-    };
-    [0, 1].forEach(i => { const c = halfCar(i === 1); c.scale.set(.56 / 1.046, .62 / 1.046, .5 / 1.046); c.rotation.set(PI / 2, 0, 0); c.position.set(0, .12, 0); hulk.rig.hands[i].add(c); });   // crushed round each fist
+    const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'stand' });
+    dressHulk(hulk); dressAbomination(abom, S);
+    // the two halves of the squad car crushed round his fists; each follows its forearm every frame
+    const gloves = [0, 1].map(i => { const c = crushedHalf(i === 1, 900 + i); S.add(c); return c; });
+    const E = new T.Vector3(), W = new T.Vector3(), Dz = new T.Vector3(), Xa = new T.Vector3(), Ya = new T.Vector3(), Mb = new T.Matrix4(), Yup = new T.Vector3(0, 1, 0);
+    S.up(() => {
+      hulk.updateMatrixWorld(true);
+      gloves.forEach((c, i) => {
+        const s = i ? 1 : -1, f = hulk.rig.arms[i].fore;
+        E.set(s * .409, .235, .04).applyMatrix4(f.matrixWorld); W.set(s * .425, -.014, .11).applyMatrix4(f.matrixWorld);
+        Dz.subVectors(W, E).normalize(); Xa.crossVectors(Yup, Dz); if (Xa.lengthSq() < 1e-4) Xa.set(1, 0, 0); Xa.normalize(); Ya.crossVectors(Dz, Xa);
+        Mb.makeBasis(Xa, Ya, Dz); c.quaternion.setFromRotationMatrix(Mb); c.rotateZ(s * .35);
+        c.position.copy(W).addScaledVector(Dz, -.24);
+      });
+    });
     S.labelObj('Hulk', hulk, 3.3);
     S.labelObj('Abomination', abom, 3.9);
     S.label('Banner\'s impact crater', CR[0], 2.5, CR[1]);
@@ -274,8 +438,6 @@
     });
     S.labelObj('Army Black Hawk', heli, 6);
 
-    // a little sodium light on the street near the fight (the lamps themselves come from the city detail)
-    for (const e of [FE - 30, FE + 30]) { const [x, z] = at2(e, UC); const l = new T.PointLight('#ffb35c', .8, 55, 1.4); l.position.set(x, 8, z); S.add(l); }
 
     A.finish('Harlem street'); Far.finish('Harlem street far');
     { const [x, z] = at2(FE - 150, UC); S.label('West 125th Street', x, 3, z); }
@@ -285,23 +447,23 @@
     // ---------------------------------------------------------------- camera
     S.near = .3;
     const Fc = new T.Vector3(F[0], 2.4, F[1]);
-    const w0 = at2(FE + 88, UC - 4), wideP = new T.Vector3(w0[0], 13, w0[1]), wideT = new T.Vector3();
-    { const t2 = at2(FE - 8, UC + 3); wideT.set(t2[0], 5, t2[1]); }
+    const w0 = at2(FE + 34, UC - 1.5), wideP = new T.Vector3(w0[0], 6.5, w0[1]), wideT = new T.Vector3();
+    { const t2 = at2(FE - 3, UC + 2); wideT.set(t2[0], 3.2, t2[1]); }
     const blocked = (P0, Q0) => { for (let k = 1; k < 60; k++) { const u = k / 60, x = P0.x + (Q0.x - P0.x) * u, y = P0.y + (Q0.y - P0.y) * u, z = P0.z + (Q0.z - P0.z) * u; const l = ix.inside(x, z, 1); if (l && l.h + 2 > y) return true; } return false; };
     for (let k = 0; k < 40 && blocked(wideP, wideT); k++) wideP.y += 3;
-    const p1 = at2(FE + 26, UC - 3.5), pushP = new T.Vector3(p1[0], 3.2, p1[1]);
+    const p1 = at2(FE + 15, UC - 4), pushP = new T.Vector3(p1[0], 2.6, p1[1]);
     const ap2 = at2(apC, apU - 2), apollo = new T.Vector3(ap2[0], 6, ap2[1]);
     beats(S, { wideP, wideT, pushP, F: Fc, apollo, hulk: new T.Vector3(hp[0], 0, hp[1]) });
   };
 
-  // Planned loop: wide over 125th Street from the south-east (14 s) -> push in down the street to the fight (8 s)
+  // Planned loop: wide down 125th Street from the east, the fighters already large (10 s) -> push in to them (6 s)
   // -> low circle round the two of them (16 s) -> from behind the Abomination over to the Hulk and the Apollo marquee (7 s)
-  // -> rise back to the wide (8 s). Dragging hands the camera to the viewer. ?beat=<s> or ?cam=x,y,z,tx,ty,tz,fov pins it.
+  // -> back to the wide (7 s). Dragging hands the camera to the viewer. ?beat=<s> or ?cam=x,y,z,tx,ty,tz,fov pins it.
   function beats(S, c) {
     const sm = x => x * x * (3 - 2 * x), lerp = (a, b, k) => a + (b - a) * k;
-    const D = { wide: 14, push: 8, circle: 16, apollo: 7, back: 8 }, per = D.wide + D.push + D.circle + D.apollo + D.back;
+    const D = { wide: 10, push: 6, circle: 16, apollo: 7, back: 7 }, per = D.wide + D.push + D.circle + D.apollo + D.back;
     const P = new T.Vector3(), Q = new T.Vector3(), tmp = new T.Vector3();
-    const R0 = 10.5, a0 = Math.atan2(c.pushP.x - c.F.x, c.pushP.z - c.F.z);
+    const R0 = 8.2, a0 = Math.atan2(c.pushP.x - c.F.x, c.pushP.z - c.F.z);
     const ring = (a, out, y = 1.4) => out.set(c.F.x + Math.sin(a) * R0, y, c.F.z + Math.cos(a) * R0);
     const sway = (k, out) => { const d = c.wideP.clone().sub(c.wideT), a = Math.sin(k * PI * 2) * .06; out.set(c.wideT.x + d.x * Math.cos(a) + d.z * Math.sin(a), c.wideP.y, c.wideT.z - d.x * Math.sin(a) + d.z * Math.cos(a)); };
     const look = c.F.clone(), ringStart = new T.Vector3(); ring(a0, ringStart);

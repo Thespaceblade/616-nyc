@@ -15,10 +15,10 @@
 
   // ------------------------------------------------------------------ instanced parts
   // One draw per geometry/finish (as in rebirth43.js): vehicles, steps, furniture.
-  function workshop(S, shadow = true) {
+  function workshop(S, shadow = true, lod = 1) {
     const groups = new Map(); let parent = new T.Matrix4();
-    const wheel = new T.CylinderGeometry(1, 1, 1, 18); wheel.rotateZ(PI / 2);
-    const G = { box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 14), wheel, ball: new T.SphereGeometry(1, 14, 10) };
+    const wheel = new T.CylinderGeometry(1, 1, 1, lod < 1 ? 8 : 18); wheel.rotateZ(PI / 2);
+    const G = { box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, lod < 1 ? 7 : 14), wheel, ball: new T.SphereGeometry(1, lod < 1 ? 8 : 14, lod < 1 ? 6 : 10) };
     const M = {
       paint: std('#fff', .26, .35, { envMapIntensity: 1.25 }), matte: std('#fff', .84), metal: std('#fff', .32, .85),
       glass: std('#fff', .05, .3, { envMapIntensity: 1.7 }), rubber: std('#fff', .92),
@@ -169,26 +169,28 @@
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     g.computeVertexNormals(); return g;
   }
+  // Vertex-clustering LOD that keeps each surviving triangle's own colour and flat shading,
+  // so collars, sleeves, hair and trousers stay crisp instead of bleeding into one another.
   function cluster(pos, col, cell) {
-    const map = new Map(), P = [], Cc = [], N = [], idx = [], ids = new Int32Array(pos.length / 3);
+    const map = new Map(), P = [], N = [], ids = new Int32Array(pos.length / 3);
     for (let i = 0; i < pos.length / 3; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-      const k = Math.round(x / cell) + ',' + Math.round(y / cell) + ',' + Math.round(z / cell);
+      const k = Math.round(x / cell) + ',' + Math.round(y / (cell * .8)) + ',' + Math.round(z / cell);
       let id = map.get(k);
-      if (id == null) { id = N.length; map.set(k, id); N.push(0); P.push(0, 0, 0); Cc.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); }
+      if (id == null) { id = N.length; map.set(k, id); N.push(0); P.push(0, 0, 0); }
       N[id]++; P[id * 3] += x; P[id * 3 + 1] += y; P[id * 3 + 2] += z; ids[i] = id;
     }
     for (let id = 0; id < N.length; id++) { P[id * 3] /= N[id]; P[id * 3 + 1] /= N[id]; P[id * 3 + 2] /= N[id]; }
-    const seen = new Set();
+    const seen = new Set(), out = [], oc = [];
     for (let t = 0; t < ids.length; t += 3) {
       const a = ids[t], b = ids[t + 1], c = ids[t + 2];
       if (a === b || b === c || a === c) continue;
       const k = [a, b, c].sort((p, q) => p - q).join(','); if (seen.has(k)) continue; seen.add(k);
-      idx.push(a, b, c);
+      for (const v of [a, b, c]) { out.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); oc.push(col[t * 3], col[t * 3 + 1], col[t * 3 + 2]); }
     }
     const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3));
-    g.setIndex(idx); g.computeVertexNormals(); return g;
+    g.setAttribute('position', new T.Float32BufferAttribute(out, 3)); g.setAttribute('color', new T.Float32BufferAttribute(oc, 3));
+    g.computeVertexNormals(); return g;
   }
   // Crowd poses on top of the CH rig (applied before baking)
   const POSE = {
@@ -202,7 +204,7 @@
   };
 
   // Instanced crowd: variants x instances. near = full-detail figures with shadows, far = clustered.
-  function crowd(S, list, variants, near) {
+  function crowd(S, list, variants, near) {   // near: true = full-detail figures with shadows, a number = LOD cell size
     const mat = std('#fff', .8, 0, { vertexColors: true });
     const byV = new Map();
     list.forEach(p => { const v = p.v % variants.length; if (!byV.has(v)) byV.set(v, []); byV.get(v).push(p); });
@@ -212,7 +214,7 @@
       const g = variants[v](near);
       const im = new T.InstancedMesh(g, mat, ps.length);
       ps.forEach((p, i) => { Q.setFromAxisAngle(Y, p.ry); const s = p.s || 1; Mx.compose(P.set(p.x, p.y || 0, p.z), Q, Sc.set(s, s, s)); im.setMatrixAt(i, Mx); im.setColorAt(i, C('#ffffff').multiplyScalar(.86 + ((i * 37) % 23) / 100)); });
-      im.castShadow = !!near; im.receiveShadow = true; im.name = near ? 'Crowd near' : 'Crowd'; S.add(im);
+      im.castShadow = near === true; im.receiveShadow = true; im.name = near === true ? 'Crowd near' : 'Crowd'; S.add(im);
       tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * ps.length;
     }
     return tris;
@@ -338,12 +340,7 @@
   SC.times.build = function (S, D) {
     S.camPlanned = true;
     const R = rng(4711);
-    // Late April afternoon (the scene was filmed in Times Square on 23 April 2011): clear, sun in the south-west.
-    const P = SC._h.P;
-    P.times2011 = {
-      sky: { top: '#3f77b8', mid: '#c9d8e4', bot: '#9aa5ad', sun: [-.42, .74, .52], sunCol: '#fff3dc', fog: '#c4d0d8', near: 380, far: 3400 },
-      li: { sky: '#dce8f4', ground: '#5a5246', hemi: 1.12, sunCol: '#fff1da', sun: 2.75, dir: [-.42, .74, .52] }, lit: .12, exp: 1,
-    };
+    // Clear late-April afternoon (the scene was filmed in Times Square on 23 April 2011): the shared 'day' look.
     // Steve stops in Seventh Avenue at the north end of the square, just south of 47th Street.
     const HE = .5, HU = 148, H = at2(HE, HU);
     const tk = D.b.find(b => b[1] > 2011 && b[0] < 80 && (() => { const p = K.toPts(b[2]); let x = 0, z = 0; p.forEach(q => { x += q[0]; z += q[1]; }); x /= p.length; z /= p.length; return Math.hypot(x - 48, z + 125) < 14; })());
@@ -354,11 +351,11 @@
     }
     const eB = u => -43 - .234 * (u - 150);   // Broadway's line through the bowtie, from the survey
     { const c0 = at2(TK.e, TK.u); S.streetCut = [[H[0], H[1], 14], [c0[0], c0[1], 30]]; for (let u = -240; u <= 110; u += 30) { const q = at2(eB(u), u); S.streetCut.push([q[0], q[1], 12]); } }
-    const B = SC._h.base(S, D, 'times2011', { shadow: 300, at: [H[0], 0, H[1]] });
+    const B = SC._h.base(S, D, 'day', { shadow: 300, at: [H[0], 0, H[1]] });
     const ix = B.ix, ST = surveyTests(D);
     const open = (x, z) => !ix.inside(x, z, .6);
 
-    const A = workshop(S, true), Far = workshop(S, false);
+    const A = workshop(S, true), Far = workshop(S, false, .5);
 
     // ---------------------------------------------------------------- the 2010-11 plaza surface
     // Broadway from 42nd to 47th was a car-free plaza painted with Molly Dilworth's "Cool Water, Hot Island"
@@ -575,14 +572,41 @@
 
     // ---------------------------------------------------------------- the cast
     const cast = [];
-    // Steve Rogers, mid-stop: white T-shirt, khaki trousers, brown shoes, 1940s side part.
-    const steve = CH.figure(S, 'civilian', H[0], H[1], { ry: DOWN - .5, outfit: 'casual' });
-    recolor(steve, h => h === '161922' ? '#9a8763' : h === '15171c' ? '#3c2617' : h === 'e4e0d8' ? '#f1efe8' : isSkin(h) ? '#d9a27f' : h === 'af8049' ? '#8c6a3c' : null);
-    limbsTo(steve, '#d9a27f', 'fore');
+    // Steve Rogers, mid-stop, in his own clothes from the staged room: a tight white crew-neck T-shirt with short sleeves,
+    // high-waisted pleated khaki trousers, a brown belt and brown shoes; dark-blond hair cut short at the back and sides,
+    // longer on top and parted on his left, combed over (a 1940s cut).
+    const steve = CH.figure(S, 'civilian', H[0], H[1], { ry: DOWN - .5, outfit: 'casual' }); steve.name = 'steve';
+    const SKIN_S = '#d9a27f', TEE = '#f3f1ea', KHAKI = '#a08c62', HAIR = '#9c7440';
+    recolor(steve, h => h === '161922' ? KHAKI : h === '15171c' ? '#3c2617' : h === 'e4e0d8' ? TEE : isSkin(h) ? SKIN_S : null);
+    limbsTo(steve, SKIN_S, 'fore'); limbsTo(steve, SKIN_S, 'upper');      // bare arms below the short sleeves
+    { const r = steve.rig;
+      r.trunk.scale.x *= 1.09; r.trunk.scale.z *= 1.04;                     // the serum build: broad chest and shoulders
+      const tee = std(TEE, .78), kh = std(KHAKI, .82), hairM = std(HAIR, .62), belt = std('#4a2e1b', .45, .1), brass = std('#b89a4e', .3, .8);
+      const mesh = (g, m, parent, p, sc, rot) => { const o = new T.Mesh(g, m); o.position.set(...p); if (sc) o.scale.set(...sc); if (rot) o.rotation.set(...rot); o.castShadow = true; parent.add(o); return o; };
+      const ball = new T.SphereGeometry(1, 20, 14), tube = new T.CylinderGeometry(1, 1, 1, 18, 1, true);
+      // short sleeves: open tubes round the top of each upper arm (rest-pose shoulder -> elbow axis in the arm's frame)
+      r.arms.forEach((arm, i) => {
+        const s = i ? 1 : -1, A0 = new T.Vector3(s * .27, .54, 0), E0 = new T.Vector3(s * .31, .24, .035), d = E0.clone().sub(A0);
+        const c = A0.clone().addScaledVector(d, .26), o = mesh(tube, tee, arm.upper, c.toArray(), [.083, d.length() * .5, .083]);
+        o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()); o.material.side = T.DoubleSide;
+      });
+      // crew neck and the tucked-in hem
+      mesh(new T.TorusGeometry(.082, .014, 8, 24), tee, r.trunk, [0, .6, .012], null, [PI / 2 - .2, 0, 0]);
+      // trousers: high waistband, belt and buckle, front pleats
+      mesh(new T.CylinderGeometry(.176, .18, .1, 24), kh, r.trunk, [0, .045, 0], [1, 1, .74]);
+      mesh(new T.CylinderGeometry(.18, .182, .035, 24), belt, r.trunk, [0, .075, 0], [1, 1, .75]);
+      mesh(new T.BoxGeometry(.045, .032, .012), brass, r.trunk, [0, .075, .136]);
+      // hair: hide the stock cap and build the cut
+      r.head.children.forEach(o => { if (o.isMesh && o.material.color.getHexString() === 'af8049') o.visible = false; });
+      mesh(ball, hairM, r.head, [.004, .108, -.012], [.13, .085, .158]);                 // crown, longer on top
+      mesh(ball, hairM, r.head, [-.03, .158, .052], [.085, .036, .07], [.15, -.3, .12]);  // combed-over front swept to his right
+      mesh(ball, hairM, r.head, [.06, .148, .03], [.055, .03, .07], [0, 0, -.25]);        // the parting side, lower
+      for (const sx of [-1, 1]) mesh(ball, hairM, r.head, [sx * .118, .045, -.03], [.022, .072, .098]);   // short sides
+      mesh(ball, hairM, r.head, [0, .05, -.118], [.112, .095, .05]);                      // tapered back
+    }
     legs(steve, [-.52, .72, .3, .12], .06);
     steve.rig.trunk.rotation.x = .16;
     steve.rig.arms[0].reach(-.44, .2, .18); steve.rig.arms[1].reach(.46, .26, -.02);
-    { const b = new T.Mesh(new T.BoxGeometry(.33, .035, .2), std('#4a2e1b', .5)); b.position.set(0, .07, .0); steve.rig.trunk.add(b); }
     S.up(t => { const r = steve.rig; r.head.rotation.y = .75 * Math.sin(t * .55) + .2 * Math.sin(t * 1.3); r.trunk.rotation.y = .22 * Math.sin(t * .55 - .4); r.trunk.rotation.x = .16 + .025 * Math.sin(t * 3.1); });
     cast.push(steve);
     // Nick Fury: long black leather coat, black turtleneck, eyepatch, shaved head; walking up through the cars.
@@ -615,14 +639,14 @@
       seed: 3 + i * 7, seed2: 11 + i * 13, outfit: outfits[i][0], pose: 'stand',
       after: f => POSE[poses[i]](f, i % 2 ? 1 : -1),
       map: h => h === '161922' ? ['#22262e', '#3a3f4a', '#5b4b3a', '#2f3e57', '#111'][i % 5] : (['ac5237', 'c59949', '58848b', '43556f', '927593', '383b40', '747b89', 'e4e0d8', '282b39', '323541', 'be6e1f'].includes(h) ? tints[i] : null),
-    }, near ? 0 : CELL);
+    }, near === true ? 0 : near || CELL);
     const variants = outfits.map((_, i) => variant(i));
     const seatCols = ['#3b6fb0', '#c2463e', '#e9e4d8', '#2a2c31', '#5d7d3c', '#d68a2e'];
-    const seatVs = seatCols.map((col, i) => near => bake('civilian', { seed: 5 + i * 3, seed2: 9 + i, outfit: i % 2 ? 'mj' : 'student', after: POSE.sit, map: h => ['747b89', '282b39'].includes(h) ? col : h === '161922' ? ['#2b3a55', '#23262c', '#5a4a38'][i % 3] : null }, near ? 0 : CELL));
+    const seatVs = seatCols.map((col, i) => near => bake('civilian', { seed: 5 + i * 3, seed2: 9 + i, outfit: i % 2 ? 'mj' : 'student', after: POSE.sit, map: h => ['747b89', '282b39'].includes(h) ? col : h === '161922' ? ['#2b3a55', '#23262c', '#5a4a38'][i % 3] : null }, near === true ? 0 : near || CELL));
     const people = [], close = [];
     const toward = (x, z) => head(H[0] - x, H[1] - z);
     // onlookers along the curbs and on Duffy Square, many turned towards him, phones up
-    for (let k = 0; k < 4200 && people.length < 430; k++) {
+    for (let k = 0; k < 4200 && people.length < 340; k++) {
       const a = R() * 6.283, d = 10 + Math.pow(R(), 1.6) * 230, x = H[0] + Math.cos(a) * d, z = H[1] + Math.sin(a) * d;
       const [e, u] = toEU(x, z), band = bandOf(u);
       const inSquare = e > band[0] + 18 && e < band[1] - 18 && u > -270 && u < 200;
@@ -635,7 +659,7 @@
       const v = (R() * variants.length) | 0;
       const ry = R() < looks ? toward(x, z) + (R() - .5) * .5 : (R() < .5 ? DOWN : UPT) + (R() - .5) * .4;
       const p = { x, z, ry, v, s: .93 + R() * .12 };
-      (d < 18 && close.length < 34 ? close : people).push(p);
+      p.d = d; (d < 15 && close.length < 16 ? close : people).push(p);
     }
     // people sitting on the red steps, looking down the square
     const seated = [];
@@ -645,7 +669,9 @@
       const [x, z] = at2(TK.e - lx, TK.u + lz);   // local x is mirrored by the 180-degree turn
       seated.push({ x, z, y: (i + 1) * rise - .44, ry: DOWN + (R() - .5) * .35, v: (R() * 6) | 0 });
     }
-    let crowdTris = crowd(S, people, variants, false) + crowd(S, close, variants, true) + crowd(S, seated, seatVs, false);
+    // three tiers: full detail near him, a finer LOD across the square, a coarse one only far off where it is a few pixels
+    const mid = people.filter(p => p.d < 55).slice(0, 70), far = people.filter(p => !mid.includes(p));
+    let crowdTris = crowd(S, mid, variants, .07) + crowd(S, far, variants, .16) + crowd(S, close, variants, true) + crowd(S, seated, seatVs, .1);
 
     // ---------------------------------------------------------------- labels
     S.label('Steve Rogers', H[0], 2.6, H[1]);
