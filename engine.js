@@ -1,7 +1,7 @@
 {
   const T = THREE, E = window.EVENTS, cache = {};
   const canvas = document.getElementById('gl');
-  const renderer = new T.WebGLRenderer({ canvas, logarithmicDepthBuffer: true, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, logarithmicDepthBuffer: /[?&]logz=1/.test(location.search), antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.setScissorTest(true);
@@ -351,7 +351,7 @@
       if (S.flys) mapFog(S, tr.pose.d, Math.sin(tr.pose.el));
       // The pins belong to the overview: up close they are red columns across the picture.
       if (S.pins) S.pins.visible = tr.to === 'today' && tr.pose.d > 3000;
-      lens(v, r, cam); paint(S, cam, aim, r);
+      clip(S, cam, aim); lens(v, r, cam); paint(S, cam, aim, r);
       if (S.ms && S.ms.draw1 == null) { S.ms.ups1 = t1 - t0; S.ms.draw1 = performance.now() - t1; S.ms.programs1 = renderer.info.programs.length;  }
     };
     const f = tr.fade, dpr = renderer.getPixelRatio();
@@ -616,6 +616,14 @@
     const ox = ins ? (ins.l - ins.r) / 2 : 0, oy = ins ? (ins.t - ins.b) / 2 : 0, ease = reduce ? 1 : 1 - Math.exp(-dt * 8);
     o.x += (ox - o.x) * ease; o.y += (oy - o.y) * ease;
   }
+  // The depth buffer is the standard one: a logarithmic buffer writes depth per pixel, which stops the GPU
+  // rejecting hidden surfaces before shading them (it cost half to four fifths of the frame rate). Precision
+  // comes from the near plane instead: as far out as the view allows, by the camera's distance and height.
+  function clip(S, cam, target) {
+    const d = cam.position.distanceTo(target), h = Math.abs(cam.position.y);
+    cam.near = S.flys ? T.MathUtils.clamp(Math.min(.05 * d, .35 * h), 1, 3000) : T.MathUtils.clamp(.012 * d, .5, 12);
+    cam.far = S.far || 9000;
+  }
   function lens(v, r, cam) {
     const o = v.ofs;
     cam.aspect = r.width / r.height;
@@ -664,7 +672,7 @@
       const spin = v.controls.autoRotate; if (v.hold) v.controls.autoRotate = false;
       v.controls.update(); v.controls.autoRotate = spin;
       if (S.flys) { const d = v.cam.position.distanceTo(v.controls.target); mapFog(S, d, (v.cam.position.y - v.controls.target.y) / d); }
-      shift(v, r, dt); lens(v, r, v.cam);
+      shift(v, r, dt); clip(S, v.cam, v.controls.target); lens(v, r, v.cam);
       const y = H - r.bottom, sy = Math.max(y, 0), st = Math.min(r.bottom, H) - Math.max(r.top, top);
       renderer.setViewport(r.left, y, r.width, r.height);
       renderer.setScissor(r.left, sy, r.width, Math.max(0, st));

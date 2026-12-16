@@ -550,7 +550,7 @@ window.LOOK = (() => {
     const geo = new T.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
     const mat = new T.MeshBasicMaterial({ color: 0x000000, alphaMap: blobTexture(), transparent: true, opacity: Math.min(.82, look.blob * (L.tier === "full" ? 1.7 : 1)), depthWrite: false, toneMapped: false });
     // Sit just in front of the ground it lies on (the depth buffer is logarithmic, so polygon offset has no effect).
-    mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF_EXT\n vFragDepth = 1. + gl_Position.w * .988;\n#endif'); };
+    mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\n#ifdef USE_LOGDEPTHBUF_EXT\n vFragDepth = 1. + gl_Position.w * .988;\n#else\n { float nz = gl_Position.z / gl_Position.w; nz -= ( - projectionMatrix[2][2] - nz ) * .01215; gl_Position.z = nz * gl_Position.w; }\n#endif'); };
     mat.customProgramCacheKey = () => 'nyc-blob';
     const mesh = new T.InstancedMesh(geo, mat, cap);
     mesh.name = 'Contact shadows'; mesh.frustumCulled = false; mesh.renderOrder = -6; mesh.castShadow = mesh.receiveShadow = false; mesh.userData.noContact = true;
@@ -728,9 +728,10 @@ window.LOOK = (() => {
         + 2. * ( tap( vec2( -1., -1. ) ) + tap( vec2( 1., -1. ) ) + tap( vec2( -1., 1. ) ) + tap( vec2( 1., 1. ) ) ) ) / 12.;
       gl_FragColor = vec4( texture2D( tAdd, min( vUv * scaleAdd, maxAdd ) ).rgb + lo * spread, 1. );
     }`, { tSrc: U(null), tAdd: U(null), scale: U(v2()), texel: U(v2()), uvMax: U(v2()), scaleAdd: U(v2()), maxAdd: U(v2()), spread: U(.85) });
-  const DEPTH = `uniform sampler2D tDepth; uniform vec2 sDepth, mDepth; uniform float logFar; uniform vec4 proj;
+  const DEPTH = `uniform sampler2D tDepth; uniform vec2 sDepth, mDepth; uniform float logFar; uniform vec2 zLin; uniform vec4 proj;
     float rawDepth( vec2 uv ) { return textureLod( tDepth, min( uv * sDepth, mDepth ), 0. ).x; }
-    float zOf( float d ) { return exp2( d * logFar ) - 1.; }
+    // View distance from a depth sample: logarithmic depth buffer (logFar > 0), or the standard one.
+    float zOf( float d ) { return logFar > 0. ? exp2( d * logFar ) - 1. : zLin.x / ( zLin.y - d ); }
     vec3 posAt( vec2 uv, float z ) { return vec3( ( ( uv * 2. - 1. ) + proj.zw ) * proj.xy * z, -z ); }`;
   const mAO = pass(`${DEPTH} uniform vec2 res; uniform float pxScale; varying vec2 vUv;
     void main() {
@@ -756,7 +757,7 @@ window.LOOK = (() => {
         sum += max( dot( v, N ) - .06, 0. ) / ( vv + .08 ) * max( 0., 1. - vv * .55 );
       }
       gl_FragColor = vec4( vec3( clamp( 1. - 1.25 * sum / float( AO_TAPS ), 0., 1. ) ), 1. );
-    }`, { tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()), res: U(v2()), pxScale: U(1) }, { AO_TAPS: 12 });
+    }`, { tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), zLin: U(v2()), proj: U(new T.Vector4()), res: U(v2()), pxScale: U(1) }, { AO_TAPS: 12 });
   const mOut = pass(`${DEPTH}
     uniform sampler2D tColor, tAO, tBloom; uniform vec2 sAO, mAO, eAO, sBloom, mBloom;
     uniform float exposure, bloomK, aoK, sat, con, vig, glowK, fogNear, fogFar, aspect, air; uniform vec3 hazeCol;
@@ -818,7 +819,7 @@ window.LOOK = (() => {
       col += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5 ) / 255.;
       gl_FragColor = vec4( col, 1. );
     }`, {
-    tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), proj: U(new T.Vector4()),
+    tDepth: U(null), sDepth: U(v2()), mDepth: U(v2()), logFar: U(1), zLin: U(v2()), proj: U(new T.Vector4()),
     tColor: U(null), tAO: U(null), tBloom: U(null), sAO: U(v2()), mAO: U(v2()), eAO: U(v2()), sBloom: U(v2()), mBloom: U(v2()),
     air: U(0), hazeCol: U(new T.Color(0)), exposure: U(1), bloomK: U(0), aoK: U(0), sat: U(1), con: U(1), vig: U(0), glowK: U(0), fogNear: U(1), fogFar: U(2), aspect: U(1),
     gain: U(new T.Vector3(1, 1, 1)), lift: U(new T.Vector3()), sunV: U(new T.Vector3(0, 1, 0)), sunCol: U(new T.Color(0)), upV: U(new T.Vector3(0, 1, 0)),
@@ -920,11 +921,12 @@ window.LOOK = (() => {
     else { if (fog) fog.color.copy(keepFog); if (sky && sky.mist) sky.mist.value.copy(keepMist); }
     const auto = rdr.autoClear; rdr.autoClear = false;
     const pe = cam.projectionMatrix.elements, proj = mOut.uniforms.proj.value.set(1 / pe[0], 1 / pe[5], pe[8], pe[9]);
-    const logFar = Math.log2(cam.far + 1), useAO = L.ao && level < 1 && look.ao > 0 && !screen;
+    const logFar = rdr.capabilities.logarithmicDepthBuffer ? Math.log2(cam.far + 1) : 0, zn = cam.near, zf = cam.far;
+    const useAO = L.ao && level < 1 && look.ao > 0 && !screen;
     if (useAO) {
       const dst = used(R.ao, w, h, 1), u = mAO.uniforms;
       u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
-      u.logFar.value = logFar; u.proj.value.copy(proj); u.res.value.set(dst.w, dst.h); u.pxScale.value = dst.h * .5 * pe[5];
+      u.logFar.value = logFar; u.zLin.value.set(zn * zf / (zf - zn), zf / (zf - zn)); u.proj.value.copy(proj); u.res.value.set(dst.w, dst.h); u.pxScale.value = dst.h * .5 * pe[5];
       draw(mAO, dst);
     }
     if (useBloom) {
@@ -949,7 +951,7 @@ window.LOOK = (() => {
       mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; if (screen) mOut.defines.NYC_SCREEN = 1; mOut.needsUpdate = true;
     }
     u.tColor.value = R.scene.texture; u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
-    u.logFar.value = logFar;
+    u.logFar.value = logFar; u.zLin.value.set(zn * zf / (zf - zn), zf / (zf - zn));
     const ao = used(R.ao, w, h, 1), bl = used(R.up[0], w, h, 1);
     u.tAO.value = R.ao.texture; setSrc(u, ao, u.sAO, u.mAO, u.eAO);
     u.tBloom.value = R.up[0].texture; setSrc(u, bl, u.sBloom, u.mBloom);
