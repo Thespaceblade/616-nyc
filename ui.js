@@ -475,13 +475,13 @@ window.UI = (() => {
     if (fig) {
       const clip = (d, k) => `<clipPath id="${id}${k}"><path d="${d}"/></clipPath>`;
       const CLOAK = 'M-44,20C-66,28-86,50-100,104L100,104C86,50 66,28 44,20Z';
-      const HOOD = 'M-50,34C-60,-10-48,-60-6,-69Q0,-71 6,-69C48,-60 60,-10 50,34C33,22-33,22-50,34Z';
+      const HOOD = 'M-58,40C-53,16-49.6,4-49.4,-22C-49.4,-54-32,-74.6 0,-75.4C32,-74.6 49.4,-54 49.4,-22C49.6,4 53,16 58,40C38,28-38,28-58,40Z';
       const TUNIC = 'M-29,24L29,24L33,104L-33,104Z';
       const PL = 'M-66,58C-63,36-48,22-29,22L-25,46C-39,46-53,50-66,58Z';
       const cloak = sheet(23), hood = sheet(29), tunic = sheet(31), plate = sheet(37);
       // Light falls from behind his left shoulder: the cloak brightens toward the upper left.
       // Hood and cloak in long pieces down the folds: ridges catch the light, valleys fall darker.
-      const hl = [[-8, -78, -78, -30, -68, 46], [-4, -76, -54, -40, -46, 42], [-1, -75, -30, -46, -27, 38], [0, -75, -6, -40, -6, 36]]
+      const hl = [[-10, -82, -66, -44, -68, 50], [-5, -80, -52, -52, -54, 46], [-1, -79, -38, -60, -42, 42], [0, -79, -8, -52, -8, 38]]
         .map(([a, b, c, d, e, f]) => qb([a, b], [c, d], [e, f]));
       folds(hood, [...hl, ...mirrorLines(hl)], (cx, cy, i) => ramp(EMER, .76 - cx / 150 - (cy + 74) / 520 + (i % 2 ? .1 : -.07) + (r() - .5) * .06));
       const cl = [[-29, 22, -29, 108], [-38, 21, -42, 108], [-46, 23, -55, 108], [-54, 27, -68, 108], [-62, 33, -81, 108], [-71, 40, -94, 108], [-84, 48, -108, 108], [-104, 58, -126, 108]]
@@ -491,32 +491,37 @@ window.UI = (() => {
       shards(plate, -70, 18, -22, 60, 19, () => ramp(SLATE, .55 + r() * .25));
       const def = `<defs>${clip(CLOAK, 'c')}${clip(HOOD, 'h')}${clip(TUNIC, 't')}${clip(PL + 'M66,58C63,36 48,22 29,22L25,46C39,46 53,50 66,58Z', 'p')}</defs>`;
       const plates = plate.out(1.2), mirror = `<g transform="scale(-1,1)">${plates}</g>`;
-      // The mask, after the film's: a curved forehead plate, a frowning brow ridge over narrow eye slits, the nose bridge
-      // flaring to a blunt tip, cheek plates split at the cheekbone, side jaw plates, the mouth grille and the chin,
-      // with rivet lines along the seams. Silver-grey glass lit from the upper left, with highlight panes.
-      const S = SLATE, half = (d, cl, cr) => [[d, cl], [d.replace(/-?\d+(\.\d+)?(?=,)/g, v => String(-v)), cr]];
+      // The mask, measured against the arched poster: broad and squarish (about 0.86 as wide as tall), a domed forehead
+      // split into plates, a heavy brow band straight across, short deep-set eye slits, a short broad nose, wide flat
+      // cheek plates, vertical side plates, a wide downturned mouth slot and a heavy square chin, ringed with rivets.
+      // Silver-grey glass lit from the upper left. Drawn about (0, -14), 48 wide by 56 tall.
+      const S = SLATE, half = (d, cl, cr) => [[d, cl], [d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, x, y) => ` ${n(-x)},${y}`), cr]];
       const M = [
-        ...half('M0,-47C-9,-47-18,-43-19.5,-31L-11,-28.4L0,-25Z', S[8], S[7]),                 // forehead
-        ['M-14.5,-36C-13,-41.5-8,-44.5-2.5,-45L-2.5,-41C-7,-40.6-10.6,-38.6-12.2,-35.3Z', S[9]],   // its highlight
-        ...half('M-19.5,-31L0,-25L0,-21.4L-18.6,-26.8Z', S[9], S[7]),                           // brow ridge
-        ...half('M-18.6,-26.8L-4.2,-21.9L-4.6,-17.8L-15.6,-20.4Z', '#030805', '#030805'),        // eye slits
-        ...half('M-18.6,-26.8L-15.6,-20.4L-4.6,-17.8L-3.2,-6L-6.4,.8L-9,3.4L-15.6,-7.4L-19.6,-16Z', S[7], S[6]), // upper cheeks
-        ['M-15.6,-7.4L-9,3.4L-12.6,8.2L-18.4,-1.6Z', S[6]], ['M15.6,-7.4L9,3.4L12.6,8.2L18.4,-1.6Z', S[4]], // lower cheeks
-        ...half('M0,-21.4L-4.2,-21.9L-4.6,-17.8L-3.2,-6L-6.4,.8L0,1.6Z', S[9], S[6]),          // nose bridge and tip
-        ['M-6.4,.8L6.4,.8L9,3.4L-9,3.4Z', S[3]],                                                // under the nose
-        ['M-9,3.4L9,3.4L8.2,9.6L-8.2,9.6Z', S[5]],                                              // grille frame
-        ['M-6.6,5L6.6,5L6,8.2L-6,8.2Z', '#030805'],                                             // mouth
-        ...half('M-18.4,-1.6L-12.6,8.2L-8.2,9.6L-6,17L-10.6,15.6L-16.6,8.4Z', S[6], S[4]),     // side jaw
-        ['M-8.2,9.6L8.2,9.6L6,17L-6,17Z', S[7]], ['M-5.2,12.4L-1,12.4L-1.4,15.6L-4.6,15.4Z', S[9]]];  // chin and its highlight
+        ...half('M0,-42.4C-6,-42.4-11,-42.1-15,-41.7L-15,-31L0,-31Z', S[8], S[7]),                       // forehead, centre plates
+        ...half('M-15,-41.7L-20.4,-41.1Q-24,-40.6-24,-37L-24,-31L-15,-31Z', S[7], S[5]),           // forehead, temple plates
+        ['M-13,-38.6C-9,-40.2-5,-40.8-1.6,-40.8L-1.6,-37.4C-5,-37.2-8.6,-36.4-11.6,-35.2Z', S[9]],     // its highlight
+        ...half('M-24,-31L0,-31L0,-26L-23.95,-26.5Z', S[9], S[7]),                                    // brow band
+        ...half('M-23.9,-26.5L-19.5,-26.4L-19.5,-3L-23.2,-3Z', S[6], S[4]),                           // side plates
+        ...half('M-19.5,-26.4L-4.2,-26.1L-4.2,-21.4L-5.6,-20.6L-19.5,-20.4Z', S[7], S[6]),           // band under the brow
+        ...half('M-18.2,-25L-5.4,-25L-5.8,-21.6L-17.4,-21.2Z', '#030805', '#030805'),                 // eye slits
+        ...half('M-19.5,-20.4L-5.6,-20.6L-4.6,-14L-6.8,-10.6L-19.5,-12Z', S[8], S[6]),               // upper cheeks
+        ...half('M-19.5,-12L-6.8,-10.6L-5.4,-9L-8.4,-7.8L-13.6,-1.4L-19.5,-3Z', S[7], S[5]),         // lower cheeks
+        ...half('M0,-26L-4.2,-26.1L-4.2,-21.4L-4.6,-14L-6.8,-10.6L-5.4,-9L0,-9Z', S[9], S[6]),       // nose
+        ['M-13.6,-1.4L-8.4,-7.8L8.4,-7.8L13.6,-1.4L11.4,2.6L-11.4,2.6Z', S[6]],                         // mouth plate
+        ['M-10.6,-1.2L-7.6,-5.2L7.6,-5.2L10.6,-1.2L8.6,-.2L-8.6,-.2Z', '#030805'],                      // mouth slot
+        ...half('M-23.2,-3L-19.5,-3L-13.6,-1.4L-11.4,2.6L-11.6,14.6L-13.2,12.2L-20.6,4.2Z', S[6], S[4]), // side jaw
+        ['M-11.4,2.6L11.4,2.6L11.6,14.6L-11.6,14.6Z', S[7]], ['M-9,4.6L-2,4.6L-2.4,7.6L-8.8,7.8Z', S[9]]];  // square chin, highlight
       let rivets = '';
-      const rv = [[-16.4, -30], [-12, -28.7], [-7.6, -27.3], [-3.3, -25.9], [-18.6, -12], [-17.6, -5.2], [-13.4, -4.4], [-10.6, .4], [-15.2, 6.2], [-11.4, 12.4], [-13.6, -41.4], [-8.2, -44.4]];
-      for (const [rx, ry] of rv) rivets += circ(rx, ry, .75) + circ(-rx, ry, .75);
-      const seams = 'M-19.5,-31L0,-25L19.5,-31M-18.6,-26.8L0,-21.4L18.6,-26.8M0,-47V-25M-4.2,-21.9L-4.6,-17.8L-3.2,-6L-6.4,.8L6.4,.8L3.2,-6L4.6,-17.8L4.2,-21.9' +
-        'M-15.6,-7.4L-9,3.4M15.6,-7.4L9,3.4M-9,3.4L-12.6,8.2M9,3.4L12.6,8.2M-9,3.4H9M-8.2,9.6H8.2M-12.6,8.2L-8.2,9.6M12.6,8.2L8.2,9.6M-15.6,-20.4L-15.6,-7.4M15.6,-20.4L15.6,-7.4';
-      const grille = 'M-3.3,5V8.2M0,5V8.2M3.3,5V8.2';
-      const OUT = 'M0,-47C-9,-47-18,-43-19.5,-31L-18.6,-26.8L-19.6,-16L-18.4,-1.6L-16.6,8.4L-10.6,15.6L-6,17L6,17L10.6,15.6L16.6,8.4L18.4,-1.6L19.6,-16L18.6,-26.8L19.5,-31C18,-43 9,-47 0,-47Z';
+      const rv = [[-21.6, -28.5], [-15.4, -28.5], [-9.2, -28.5], [-3.2, -28.5], [-21.7, -22.6], [-21.7, -16.6], [-21.7, -10.6], [-21.7, -5], [-16.4, -11.7],
+        [-11.4, -11.2], [-18.6, 1.6], [-15.6, 6.8], [-13.4, 10.6], [-8.8, 12.4], [-3, 12.4], [-19.6, -35.4], [-12, -39.2], [-17.2, -23]];
+      for (const [rx, ry] of rv) rivets += circ(rx, ry, 1) + circ(-rx, ry, 1);
+      const seams = 'M-15,-41.7V-31M15,-41.7V-31M0,-42.4V-26M-24,-31H24M-23.9,-26.5L0,-26L23.9,-26.5M-19.5,-26.4V-3M19.5,-26.4V-3' +
+        'M-19.5,-20.4L-5.6,-20.6M19.5,-20.4L5.6,-20.6M-4.2,-26.1L-4.2,-21.4L-4.6,-14L-6.8,-10.6L-5.4,-9L5.4,-9L6.8,-10.6L4.6,-14L4.2,-21.4L4.2,-26.1' +
+        'M-19.5,-12L-6.8,-10.6M19.5,-12L6.8,-10.6M-13.6,-1.4L-8.4,-7.8H8.4L13.6,-1.4L11.4,2.6H-11.4ZM-19.5,-3L-13.6,-1.4M19.5,-3L13.6,-1.4M-11.4,2.6L-11.6,14.6M11.4,2.6L11.6,14.6M-11.4,8.6Q0,11.2 11.4,8.6';
+      const grille = 'M-4,-5.2V-.2M0,-5.2V-.2M4,-5.2V-.2';
+      const OUT = 'M0,-42.4C-6,-42.4-11,-42.1-15,-41.7L-20.4,-41.1Q-24,-40.6-24,-37L-23.4,-6L-20.6,4.2L-13.2,12.2L-11.6,14.6L11.6,14.6L13.2,12.2L20.6,4.2L23.4,-6L24,-37Q24,-40.6 20.4,-41.1L15,-41.7C11,-42.1 6,-42.4 0,-42.4Z';
       const inner = sheet(53);
-      shards(inner, -30, -54, 30, 28, 20, (cx, cy) => ramp(EMER, .1 + (cy + 54) / 600 - cx / 600 + r() * .06));
+      shards(inner, -46, -64, 46, 32, 24, (cx, cy) => ramp(EMER, .1 + (cy + 54) / 600 - cx / 600 + r() * .06));
       g += def + `<clipPath id="${id}o"><circle r="87"/></clipPath><g clip-path="url(#${id}o)">` +
         `<g clip-path="url(#${id}c)">${cloak.out(1.4)}</g>` +
         `<g clip-path="url(#${id}p)">${plates}${mirror}</g>` +
@@ -524,20 +529,21 @@ window.UI = (() => {
         `<path d="M-33,66H33V75H-33Z" fill="${SLATE[3]}"/><path d="M-6.5,64H6.5V77H-6.5Z" fill="none" stroke="${SLATE[8]}" stroke-width="1.8"/>` +
         `<g clip-path="url(#${id}h)">${hood.out(1.1)}</g>` +
                 // The cowl's lip, a lit fold around the face.
-        `<path d="M-26,24C-31,-4-25,-43 0,-52C25,-43 31,-4 26,24" fill="none" stroke="${EMER[5]}" stroke-width="7"/>` +
-        `<g transform="translate(0,-14) scale(1.15) translate(0,14)">${lead('M-26,24C-31,-4-25,-43 0,-52C25,-43 31,-4 26,24', 1.6)}</g>` +
-        `<clipPath id="${id}a"><path d="M-26,24C-31,-4-25,-43 0,-52C25,-43 31,-4 26,24C14,18-14,18-26,24Z"/></clipPath><g clip-path="url(#${id}a)">${inner.out(1.2)}</g>` +
+        `<path d="M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31" fill="none" stroke="${EMER[5]}" stroke-width="5"/>` +
+        `<g transform="translate(0,-14) scale(1.1) translate(0,14)">${lead('M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31', 1.6)}</g>` +
+        `<clipPath id="${id}a"><path d="M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31C22,26 -22,26 -39,31Z"/></clipPath><g clip-path="url(#${id}a)">${inner.out(1.2)}</g>` +
         // Shoulder roundels, one with a star, one with a ring; the chain between them.
         `<path d="${circ(-41, 36, 8.5)}${circ(41, 36, 8.5)}" fill="${SLATE[7]}"/><path d="${circ(41, 36, 4.2)}" fill="${SLATE[5]}"/>` +
         lead('M-41,30.5L-39.4,34.2L-35.6,34.5L-38.6,37L-37.6,40.8L-41,38.7L-44.4,40.8L-43.4,37L-46.4,34.5L-42.6,34.2Z', 1.1) + lead('M41,31.8V40.2M36.8,36H45.2', 1.1) +
         `<path d="M-33,39Q0,53 33,39" fill="none" stroke="${SLATE[6]}" stroke-width="2.2" stroke-dasharray="3 1.6"/>` +
         // Lead: outlines, hood folds, the mask's seams.
         lead(CLOAK, 2.6) + lead(TUNIC, 2.2) + lead(PL + 'M66,58C63,36 48,22 29,22L25,46C39,46 53,50 66,58Z', 2.2) + lead('M-33,66H33M-33,75H33', 2) +
-        lead(HOOD, 2.8) + lead('M-26,24C-31,-4-25,-43 0,-52C25,-43 31,-4 26,24', 2.6) +
+        lead(HOOD, 2.8) + lead('M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31', 2.6) +
         lead(circ(-41, 36, 8.5) + circ(41, 36, 8.5) + circ(41, 36, 4.2), 1.6) +
-        `<g transform="translate(0,1) scale(1.12)">` + M.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('') +
-        lead(seams, 1.1) + lead(grille, .9) + lead(OUT, 2) + `<path d="${rivets}" fill="#20271f"/>` +
-        `<path d="M-15,-37.4C-12.6,-42-7.6,-44.6-2.6,-45" fill="none" stroke="#f4f8f0" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/></g></g>`;
+        `<g transform="translate(0,-14) scale(1.4) translate(0,14)">` + M.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('') +
+        lead(seams, 1.1) + lead(grille, 1) + lead(OUT, 2.2) + `<path d="${rivets}" fill="#1c231d"/>` +
+        `<path d="M-13,-38C-9.4,-40-5,-40.9-1.8,-41" fill="none" stroke="#f4f8f0" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/>` +
+        `<path d="M-22.6,-30.2H-1.6" stroke="#f4f8f0" stroke-opacity=".35" stroke-width=".7"/></g></g>`;
     } else {
       // Halo alone: an emerald boss in the middle.
       const boss = sheet(41);
