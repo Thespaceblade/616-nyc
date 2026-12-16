@@ -121,7 +121,36 @@
     const fk = kit(), rk = kit(), tk = kit(), ik = kit();
     // wing-root fairing, landing-gear sponsons, nose radome seam
     fk.ball(Mt.paint, '#9aa2ab', -6, 5.55, 0, 7.5, .75, 2.9);
-    for (const s of [-1, 1]) { fk.ball(Mt.paint, '#959ca5', -3.6, -.1, s * 3.15, 3.3, 1.35, .95); rk.ball(Mt.paint, '#959ca5', 3.6, -.1, s * 3.15, 3.3, 1.35, .95); }
+    for (const s of [-1, 1]) {   // gear sponsons: long blisters faired into the lower hull, tapering at each end, a gear-door seam along the bottom
+      fk.cyl(Mt.paint, '#959ca5', -4.3, .25, s * 3.0, 1.0, 6.2, 0, 0, pi / 2); fk.ball(Mt.paint, '#959ca5', -7.4, .25, s * 3.0, 2.2, 1.0, 1.0);
+      rk.cyl(Mt.paint, '#959ca5', 4.5, .25, s * 3.0, 1.0, 6.2, 0, 0, pi / 2); rk.ball(Mt.paint, '#959ca5', 7.6, .25, s * 3.0, 2.8, 1.0, 1.0);
+      fk.box(Mt.matte, '#2b2f34', -4.3, -.62, s * 3.35, 5.6, .03, .05); rk.box(Mt.matte, '#2b2f34', 4.5, -.62, s * 3.35, 5.6, .03, .05); }
+    // nose radome, crew-entry door, flight-deck glazing with its frames and eyebrow windows
+    fk.ball(Mt.paint, '#646b74', -25.9, 1.6, 0, 1.05, 1.15, 1.2);
+    fk.box(Mt.matte, '#3b4047', -18.6, .9, -3.42, 1.1, 1.9, .04); fk.box(Mt.glass, '#0c141b', -18.6, 1.35, -3.44, .32, .32, .03);
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) fk.box(Mt.matte, '#1a1d21', -23.15 + i * .95, 4.32 - i * .12, sx * (.78 + i * .55), .05, .55, .05, 0, sx * (.62 - i * .22), -.35);
+    for (const sx of [-1, 1]) fk.box(Mt.glass, '#0c141b', -22.3, 4.95, sx * .9, .5, .2, .55, 0, 0, -.15);
+    // panel lines: lap joints along the fuselage and frames round it
+    for (const [x0, x1, grp, k] of [[-21, -1.2, front, fk], [1.4, 24, rear, rk]]) {
+      for (const th of [.55, 1.15, 1.95, 2.6, -.35, -2.8]) for (let x = x0; x < x1 - .1; x += 2) { const a = ring(x, th), b = ring(Math.min(x1, x + 2), th); k.rod(Mt.matte, '#3b4047', a.map((v, i) => i ? v * 1.004 + (i === 1 ? -2.2 * .004 : 0) : v), b.map((v, i) => i ? v * 1.004 + (i === 1 ? -2.2 * .004 : 0) : v), .025); }
+      for (let x = x0 + 1.5; x < x1; x += 4) for (let j = 0; j < 16; j++) { const a = ring(x, j / 16 * pi * 2), b = ring(x, (j + 1) / 16 * pi * 2); k.rod(Mt.matte, '#3b4047', [a[0], 2.2 + (a[1] - 2.2) * 1.004, a[2] * 1.004], [b[0], 2.2 + (b[1] - 2.2) * 1.004, b[2] * 1.004], .022); }
+    }
+    // the rear cargo ramp and the clamshell doors under the upswept tail: hinge line, sides, the split
+    { const R0 = -pi / 2, w = .62, pt = (x, th) => { const q = ring(x, th); return [q[0], 2.2 + (q[1] - 2.2) * 1.006, q[2] * 1.006]; };
+      for (let j = 0; j < 6; j++) { const a = R0 - w + j / 6 * 2 * w, b = R0 - w + (j + 1) / 6 * 2 * w; rk.rod(Mt.matte, '#1c1f23', pt(14.2, a), pt(14.2, b), .05); rk.rod(Mt.matte, '#1c1f23', pt(21, a), pt(21, b), .045); }
+      for (const sd of [-1, 1]) for (let x = 14.2; x < 26; x += 1.5) rk.rod(Mt.matte, '#1c1f23', pt(x, R0 + sd * w), pt(Math.min(26, x + 1.5), R0 + sd * w * (x > 21 ? .9 : 1)), .045);
+      for (let x = 21; x < 26; x += 1.25) rk.rod(Mt.matte, '#1c1f23', pt(x, R0), pt(Math.min(26, x + 1.25), R0), .04); }
+    // formation strip lights (the C-17's green night bands) on the forward fuselage and the fin
+    for (const sd of [-1, 1]) { fk.box(Mt.hot, '#6dff9c', -15, 3.3, sd * 3.5, 3.2, .1, .04); rk.box(Mt.hot, '#6dff9c', 22.6, 12.4, sd * .42, .1, 3.6, .04, 0, 0, -.62); }
+    // torn skin from the fight in the air: holes into the frames, panels peeled back, loose stringers
+    for (const [grp, k, x, th] of [[front, fk, -13, 1.25], [front, fk, -6.5, .35], [front, fk, -17, 2.4], [rear, rk, 7.5, 2.1], [rear, rk, 12, .9]]) {
+      const c = ring(x, th), n = V(0, Math.sin(th), Math.cos(th)).normalize();
+      k.at(c[0], c[1], c[2], 0, () => {
+        k.box(Mt.matte, '#111214', 0, 0, 0, 2.2, .14, 1.4, pi / 2 - th, 0, 0);
+        for (let i = 0; i < 3; i++) k.box(Mt.metal, '#2b2e33', -.8 + i * .8, 0, 0, .1, .3, 1.5, pi / 2 - th, 0, 0);
+        for (let i = 0; i < 3; i++) k.box(Mt.paint, '#a9b1ba', (i - 1) * .75, n.y * .25, n.z * .25, .7, .04, .9, pi / 2 - th + (R() - .5) * .9 + .6, 0, (R() - .5) * .6);
+      });
+    }
     // flight-deck glazing, the faint glow of the panels behind it
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) fk.box(Mt.glass, '#0c141b', -23.6 + i * .95, 4.3 - i * .12, s * (1.05 + i * .55), .85, .52, .06, 0, s * (.62 - i * .22), -.35);
     fk.box(Mt.glass, '#0c141b', -23.9, 4.35, 0, .8, .5, 1.7, 0, 0, -.55);
@@ -135,6 +164,11 @@
         kk.cyl(Mt.paint, '#8e959d', x, y, s * z, 1.18, 5.9, 0, 0, pi / 2); kk.cyl(Mt.metal, '#c9cfd4', x - 2.95, y, s * z, 1.2, .3, 0, 0, pi / 2);
         kk.cyl(Mt.matte, '#08090a', x - 3.02, y, s * z, 1.02, .12, 0, 0, pi / 2); kk.ball(Mt.metal, '#6c737a', x - 2.95, y, s * z, .32, .32, .32);
         kk.cyl(Mt.metal, '#3b4045', x + 3.25, y, s * z, .85, .9, 0, 0, pi / 2); kk.box(Mt.paint, '#8e959d', x + .6, y + 1.35, s * z, 5.4, 1.1, .38);
+        for (let b = 0; b < 18; b++) { const a = b / 18 * pi * 2; kk.at(x - 2.9, y, s * z, 0, () => kk.box(Mt.metal, '#4a5056', 0, Math.cos(a) * .62, Math.sin(a) * .62, .05, .62, .14, a, 0, 0)); }   // fan blades
+        kk.cyl(Mt.metal, '#c9cfd4', x - 3.12, y, s * z, .3, .25, 0, 0, pi / 2); kk.ball(Mt.metal, '#d5dade', x - 3.25, y, s * z, .3, .22, .22);   // spinner
+        kk.cyl(Mt.matte, '#2c3034', x + .7, y, s * z, 1.19, .06, 0, 0, pi / 2); kk.cyl(Mt.matte, '#2c3034', x + 2, y, s * z, 1.19, .06, 0, 0, pi / 2);   // reverser seams
+        kk.ball(Mt.metal, '#565c62', x + 3.75, y, s * z, .7, .5, .5);   // exhaust plug
+        kk.box(Mt.paint, '#8e959d', x + 2.8, y + 1.05, s * z, 2.6, .55, .3, 0, 0, -.25);   // pylon fairing, sloping up to the trailing edge
         if (grp) burners.push([grp, V(x + 3.72, y, s * z)]); }
     };
     const burners = [];
@@ -168,19 +202,25 @@
     }
     const bay = [];
     for (const [grp, x] of [[front, -2.4], [rear, 2.6]]) { const L = new T.PointLight('#d6ecff', 0, 16, 1.6); L.position.set(x, 3.6, 0); grp.add(L); bay.push(L); }
-    // cloaking tiles: on in flight, failing in blocks after the crash
-    const gl = [];
-    const tileM = c => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, side: T.DoubleSide, toneMapped: false, depthWrite: false });
-    for (let i = 0; i < 70; i++) {
-      const onWing = i % 3 === 0, cols = [['#9ff4ff', '#cfe0ff', '#8fb8ff', '#e6f6ff'][i % 4]], n = 2 + (R() * 3 | 0);
+    // LED cloaking tiles: one instanced, additive mesh per piece; tiles light in patches, the patches flickering
+    // (on in flight, failing after the crash). A patch exposes opacity like a material so the timeline drives it.
+    const gl = [], tq = new T.PlaneGeometry(1.05, 1.05), per = new Map([[front, []], [rear, []], [torn, []]]), pats = [];
+    for (let i = 0; i < 80; i++) {
+      const onWing = i % 3 === 0, col = new T.Color(['#4fd8ff', '#6f9cff', '#45e2d2', '#93bcff'][i % 4]), n = 2 + (R() * 3 | 0);
       let grp, p, nrm;
-      if (onWing) { const s = R() < .5 ? 1 : -1, z = 5 + R() * 19, u = .1 + R() * .55; grp = s > 0 ? front : torn; p = V(wLE(z) + u * wC(z), wY(z) + .06 * wC(z) * (1 - Math.abs(u - .3)) + .05, s * z); nrm = V(0, 1, 0); }
+      if (onWing) { const sd = R() < .5 ? 1 : -1, z = 5 + R() * 19, u = .1 + R() * .55; grp = sd > 0 ? front : torn; p = V(wLE(z) + u * wC(z), wY(z) + .06 * wC(z) * (1 - Math.abs(u - .3)) + .05, sd * z); nrm = V(0, 1, 0); }
       else { const x = -21 + R() * 44; if (x > -.8 && x < 1) continue; const th = .15 + R() * (pi - .3); grp = x < 0 ? front : rear; p = V(...ring(x, th)); nrm = V(0, Math.sin(th), Math.cos(th)).normalize(); p.addScaledVector(nrm, .05); }
-      const blk = new T.Group(); blk.position.copy(p); blk.lookAt(p.clone().add(nrm)); grp.add(blk);
-      const m = tileM(cols[0]);
-      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const q = new T.Mesh(new T.PlaneGeometry(1.05, 1.05), m); q.position.set((a - n / 2) * 1.1, (b - n / 2) * 1.1, 0); blk.add(q); }
-      gl.push([{ material: m }, R() * 10, 1.5 + R() * 5]);
+      const o = new T.Object3D(); o.position.copy(p); o.lookAt(p.clone().add(nrm)); o.updateMatrix();
+      const list = per.get(grp), pat = { grp, ids: [], col };
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const m = new T.Matrix4().makeTranslation((a - n / 2) * 1.1, (b - n / 2) * 1.1, 0); pat.ids.push(list.length); list.push(o.matrix.clone().multiply(m)); }
+      pats.push(pat);
     }
+    const ims = new Map();
+    for (const [grp, list] of per) { if (!list.length) continue; const im = new T.InstancedMesh(tq, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false, depthWrite: false }), list.length);
+      list.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, new T.Color(0, 0, 0)); }); im.frustumCulled = false; im.renderOrder = 2; grp.add(im); ims.set(grp, im); }
+    const cTmp = new T.Color();
+    pats.forEach(pat => { const im = ims.get(pat.grp); let last = -1;
+      gl.push([{ material: { set opacity(v) { v = Math.max(0, Math.min(1, v)); if (Math.abs(v - last) < .02) return; last = v; cTmp.copy(pat.col).multiplyScalar(v * .75); pat.ids.forEach(i => im.setColorAt(i, cTmp)); im.instanceColor.needsUpdate = true; } } }, R() * 10, 1.5 + R() * 5]); });
     glitch.push(gl);
     // cargo crates: Damage Control's yellow-banded containers
     const crate = (open) => {
@@ -198,7 +238,18 @@
     for (let i = 0; i < 90; i++) { const x = 14 + Math.pow(R(), .7) * 140, z = (R() - .5) * (8 + x * .08); debris.push({ x, m: new T.Matrix4().compose(V(x, .14 + R() * .25, z), new T.Quaternion().setFromEuler(new T.Euler(R() * .5, R() * 6, R() * .4)), V(.5 + R() * 2.4, .06 + R() * .2, .4 + R() * 1.8)), c: R() < .35 ? '#1b1a19' : '#7b828a' }); }
     // the left inner engine, torn off its pylon and left in the furrow
     const engine = new T.Group(); { const k = kit(); k.cyl(Mt.paint, '#8e959d', 0, 0, 0, 1.18, 5.9, 0, 0, pi / 2); k.cyl(Mt.matte, '#08090a', -2.98, 0, 0, 1.02, .1, 0, 0, pi / 2); k.cyl(Mt.metal, '#3b4045', 3.25, 0, 0, .85, .9, 0, 0, pi / 2); k.box(Mt.metal, '#2a2d31', .6, 1.2, 0, 4, .7, .3, 0, 0, .3); k.finish(engine, true); }
-    return { front, rear, torn, innerL, crates, debris, engine, skin, land, bay };
+    // the right inner engine on fire from the fight: flame streaming back off the nacelle, a glow, a small light
+    const burn = new T.Group(); front.add(burn);
+    { const x = wLE(ENG[0]) + .8, y = wY(ENG[0]) - 2.05, z = ENG[0];
+      burn.position.set(x + 3.9, y + .2, z);
+      const fl = new T.Mesh(new T.ConeGeometry(.75, 5.5, 12, 1, true), new T.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      fl.rotation.z = -pi / 2; fl.position.x = 2.6; burn.add(fl);
+      const core = new T.Mesh(new T.ConeGeometry(.4, 3, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffe0a0', transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      core.rotation.z = -pi / 2; core.position.x = 1.4; burn.add(core);
+      K.glow({ add: o => burn.add(o) }, '#ff7a2a', 9, .5, 0, 0, .8);
+      const L = new T.PointLight('#ff8a3a', 1.2, 24, 2); L.position.set(.5, .8, 0); burn.add(L);
+      burn.userData = { fl, core, L }; }
+    return { front, rear, torn, innerL, crates, debris, engine, skin, land, bay, burn, burnAt: V(wLE(ENG[0]) + .8 + 4.5, wY(ENG[0]) - 1.9, ENG[0]) };
   }
 
   // ------------------------------------------------------------------ the Vulture, Mark 2 wing suit
@@ -316,9 +367,11 @@
     const Mtmp = new T.Matrix4(), U0 = V(0, 1, 0);
     function planePose(t, out) {   // [pos, quat] of the whole jet
       if (t < TD) {
-        const u = t / TA, p = path.getPointAt(u), f = path.getTangentAt(u).negate(), f2 = path.getTangentAt(Math.min(1, u + .04)).negate();
-        const turn = f.clone().cross(f2).y, roll = Math.max(-.45, Math.min(.45, turn * 14)) * (1 - sm((u - .8) / .2));
-        const X = f.clone().negate(), Z = X.clone().cross(U0).normalize(), Y = Z.clone().cross(X);
+        // The nose is plane-local -x, so local +x points back along the path (against the direction of travel);
+        // the bank drops the wing on the inside of the turn.
+        const u = t / TA, p = path.getPointAt(u), d = path.getTangentAt(u), d2 = path.getTangentAt(Math.min(1, u + .04));
+        const X = d.clone().negate(), Z = X.clone().cross(U0).normalize(), Y = Z.clone().cross(X);
+        const roll = Math.max(-.35, Math.min(.35, d2.clone().sub(d).dot(Z) * 9)) * (1 - sm((u - .8) / .2));
         const q = new T.Quaternion().setFromRotationMatrix(Mtmp.makeBasis(X, Y, Z)).multiply(new T.Quaternion().setFromAxisAngle(V(1, 0, 0), roll));
         // flare: the nose comes up over the last second
         q.multiply(new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -.12 * sm((u - .82) / .18)));
@@ -332,6 +385,19 @@
     const setM = (g, p, qq, piv) => { g.matrix.compose(p, qq, V(1, 1, 1)); if (piv) g.matrix.multiply(new T.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); g.matrixWorldNeedsUpdate = true; };
     const frontPose = (t, out) => { planePose(t, out); if (t >= TD) { const u = sm((t - TD) / TS); out[0].lerp(FIN.front[0].clone().add(V(skidS(t), 0, 0)), u); out[1].slerp(FIN.front[1], u); } };
     frontPose(TB, pb);
+    // the burning engine's smoke trail, laid along where it has been (sampled from the pose at earlier times)
+    const NT = 120, trail = points(NT, 7, '#3a3532', K.smokeTex, false, .55); wreck.add(trail.o);
+    const tpq = [V(), new T.Quaternion()], tM = new T.Matrix4(), tv = [];
+    for (let i = 0; i < NT; i++) tv.push([R(), (R() - .5) * 2, (R() - .5) * 2]);
+    function placeTrail(t) {
+      trail.o.visible = t < TR + 4;
+      if (!trail.o.visible) return;
+      for (let i = 0; i < NT; i++) { const [p, a, b] = tv[i], age = ((p + S.t * .35) % 1) * 4, tp = t - age;
+        if (tp < 0 || tp > TR) { trail.pos[i * 3 + 1] = -99; continue; }
+        frontPose(tp, tpq); tM.compose(tpq[0], tpq[1], V(1, 1, 1)); const q = J.burnAt.clone().applyMatrix4(tM);
+        trail.pos.set([q.x + a * age * 1.2, q.y + age * (1.2 + .5 * b) + age * age * .3, q.z + b * age * 1.2], i * 3); }
+      trail.g.attributes.position.needsUpdate = true; trail.m.opacity = .55 * Math.min(1, Math.max(0, (TR + 4 - t) / 4));
+    }
     function placeJet(t) {
       frontPose(t, pp); setM(J.front, pp[0], pp[1]);
       if (t < TB) { setM(J.rear, pp[0], pp[1]); setM(J.torn, pp[0].clone().add(TC.clone().applyQuaternion(pp[1])), pp[1], TC); return; }
@@ -424,7 +490,8 @@
     // ---- the timeline
     let release = null;
     function play(t) {
-      placeJet(t); placeCrates(t); placeDebris(t); placeFurrow(t); placeSpray(t);
+      placeJet(t); placeCrates(t); placeDebris(t); placeFurrow(t); placeSpray(t); placeTrail(t);
+      { const b = J.burn, u = b.userData, f = .8 + .2 * Math.sin(S.t * 23) * Math.sin(S.t * 7.7); b.visible = t < TR + .5; u.fl.scale.set(1, f * (t < TD ? 1.25 : .8), 1); u.core.scale.y = .8 + .3 * f; u.L.intensity = 1.2 * f; }
       // the jet's own lights: landing lights until it stops, the bay lights once it breaks open, flashing beacons
       const lit = t < TR - .6;
       J.land.forEach(l => { l.visible = lit; });
@@ -501,9 +568,11 @@
       [44, t => { const p = posOf(sDrag, SS); return [p.clone().add(V(-4.6, 1.8, 3)), p.clone().lerp(toomes.position, .5).add(V(0, .8, 0)), 46]; }],
       [50, t => { const u = sm((t - 50.5) / 9.5); return [V(-3, 1.7, 44).lerp(V(64, 26, 70), u), V(2.6, .8, 38.4).lerp(V(-20, 8, -6), u), 44 + 6 * u]; }],
     ];
-    const poseAt = t => { root.worldToLocal(J.front.localToWorld(plane.set(-2, 4, 0))); let i = 0; while (i + 1 < shots.length && t >= shots[i + 1][0]) i++; let [p, tg, f] = shots[i][1](t);
+    let poseAt = t => { root.worldToLocal(J.front.localToWorld(plane.set(-2, 4, 0))); let i = 0; while (i + 1 < shots.length && t >= shots[i + 1][0]) i++; let [p, tg, f] = shots[i][1](t);
       if (i > 0 && t - shots[i][0] < 1.3) { const [p0, t0, f0] = shots[i - 1][1](shots[i][0]), u = sm((t - shots[i][0]) / 1.3); p = p0.lerp(p, u); tg = t0.lerp(tg, u); f = f0 + (f - f0) * u; }
       return [p, tg, f]; };
+    // review renders: ?cv=px,py,pz,tx,ty,tz,fov (beach-local metres) holds a fixed camera with the loop pinned by ?bt
+    if (q.get('cv')) { const c = q.get('cv').split(',').map(Number), base0 = poseAt; poseAt = () => [V(c[0], c[1], c[2]), V(c[3], c[4], c[5]), c[6] || 40]; poseAt.base = base0; }
     S.beatPose = t => { const [p, tg, f] = poseAt(t); return { p: toW(p.toArray()), t: toW(tg.toArray()), fov: f }; };
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, st = new WeakMap(), prev = S.cull;
     S.cull = c => {
