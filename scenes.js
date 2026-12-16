@@ -759,22 +759,6 @@ window.SC = (() => {
     S.cam = cam([fr[0] + Math.sin(ry + .8) * 60, 22, fr[1] + Math.cos(ry + .8) * 60], [home.x, 10, home.z], 46);
   }
 
-  // =============================================================== Thor at the Sanctum
-  function thor(S, D) {
-    const F = fitSanctum(D), s0 = [F.x, F.z], ry = F.ry;
-    const B = base(S, D, 'day', { filter: (x, z) => F.keep(x, z) });
-    placeSanctum(S, F, .7);
-    const pc = [s0[0] + Math.sin(ry) * 20 + Math.cos(ry) * 6, s0[1] + Math.cos(ry) * 20 - Math.sin(ry) * 6];
-    const n = 220, pp = new Float32Array(n * 3), pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pp, 3));
-    S.add(new T.Points(pg, new T.PointsMaterial({ map: K.dotTex, color: '#ffb347', size: .5, transparent: true, blending: T.AdditiveBlending, depthWrite: false })));
-    S.up(t => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * 3, r = 2.4 + Math.sin(i * 13 + t * 9) * .12; pp.set([pc[0] + Math.cos(a) * r * Math.cos(ry), 2.6 + Math.sin(a) * r, pc[1] - Math.cos(a) * r * Math.sin(ry)], i * 3); } pg.attributes.position.needsUpdate = true; });
-    glow(S, '#ffb347', 12, pc[0], 2.6, pc[1], .6);
-    S.label('177A Bleecker Street', s0[0], 26, s0[1]);
-    { const fx = s0[0] + Math.sin(ry) * 12, fz = s0[1] + Math.cos(ry) * 12; cast(S, [['thor-street', fx - Math.cos(ry) * 1.5, 0, fz + Math.sin(ry) * 1.5, { scale: 1.8, ry: ry + Math.PI }], ['loki-suit', fx + Math.cos(ry) * 1.5, 0, fz - Math.sin(ry) * 1.5, { scale: 1.8, ry: ry + Math.PI }], ['strange', s0[0] + Math.sin(ry) * 7, 2, s0[1] + Math.cos(ry) * 7, { scale: 1.8, ry }]]); }
-    S.label("Strange's portal to Norway", pc[0], 7, pc[1]);
-    S.cam = cam([s0[0] + Math.sin(ry + .6) * 60, 16, s0[1] + Math.cos(ry + .6) * 60], [s0[0], 9, s0[1]], 46);
-  }
-
   // =============================================================== Alexander Hamilton Bridge
   function bridge(S, D) {
     const B = base(S, D, 'day');
@@ -853,14 +837,13 @@ window.SC = (() => {
     damage: { data: 'battle', build: damage },
     ultron: { data: 'battle', build: ultron },
     queens: { data: 'queens', build: queens },
-    thor: { data: 'sanctum', build: thor },
     bridge: { data: 'bridge', build: bridge },
     josie: { data: 'kitchen', build: josie },
     P,
   };
   // Helpers for scene builders that live in their own files (e.g. rebirth43.js).
   Object.defineProperty(REG, '_h', { value: { fitSanctum, placeSanctum, SANCTUM_LL, base, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
-  const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, thor: 2017, bridge: 2024, josie: 2025};
+  const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, bridge: 2024, josie: 2025};
   // Scene files (rebirth43.js, liberty2024.js, scenes/*.js) replace a builder with `SC.key.build = fn`.
   // The accessor keeps the shared steps (year, staging, camera check) around whatever builder is set.
   const RAW = {}; Object.defineProperty(REG, '_raw', { value: RAW, enumerable: false });
