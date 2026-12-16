@@ -283,6 +283,7 @@ window.K = (() => {
 
   batch.ok = batchable; batch.candidate = candidate;
   function batch(S, root = S.scene) {
+    if (S.noBatch) return;
     const B = S._bt || (S._bt = { roots: [], batches: [], queue: [], stats: { merged: 0, into: 0, ejected: 0 } });
     try { rigs(S, root); } catch (e) { console.warn('batch rigs', e); }
     B.roots.push({ root, t0: null, n: 0 });
