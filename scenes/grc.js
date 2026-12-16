@@ -1,4 +1,4 @@
-// 616 NYC | The GRC vote, 2024 (The Falcon and the Winter Soldier, ep. 6 "One World, One People"). Daylight in lower
+// 616 NYC | The GRC vote, 2024 (The Falcon and the Winter Soldier, ep. 6 "One World, One People"). Night in lower
 // Manhattan: the Global Repatriation Council's headquarters locked down, the hostage helicopter gone over the rooftops,
 // and a few blocks east the Flag Smashers' truck going over the edge of a construction pit, with Sam Wilson, flying as
 // Captain America for the first time, under it on his wings. Bucky and John Walker are down in the pit with the Flag Smashers.
@@ -7,13 +7,15 @@
 (() => {
   'use strict';
   const { T, std, emis, rng, glow } = K;
-  const { base, cam, P, facing, edgeAng } = SC._h;
+  const { base, cam, P, facing, edgeAng, streetlightsAuto } = SC._h;
   const pi = Math.PI, tau = pi * 2;
   const v = (x, y, z) => Array.isArray(x) ? new T.Vector3(...x) : new T.Vector3(x, y, z);
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-  // Time of day and weather (the show, as recalled): a clear day. Global light, fog and exposure come from the shared 'day' preset.
+  // Time of day and weather (the show): night. The helicopter chase up the East River and the street fight are night shots;
+  // global light, fog and exposure come from the shared 'night' preset. Local practicals only: street lamps, lit office floors,
+  // the pit's work lights, the helicopter's searchlight, police light bars and the burning truck.
 
   // ---------------------------------------------------------------- instanced workshop (as in ultron.js)
   function kit(g) {
@@ -84,6 +86,7 @@
     lightR: emis('#ff2030', 5), lightB: emis('#2050ff', 5), van: std('#f1f1ef', .45, .1), dish: std('#d8dadc', .4, .5), mast: std('#a3a8ad', .35, .8),
     barrier: std('#1f4fa8', .6, .1), barrierW: std('#ffffff', .6, .1, { map: lineTex }), tape: std('#ffffff', .5, 0, { map: lineTex, side: T.DoubleSide }),
     scorch: std('#1a1714', .95), smoke: std('#3b3836', 1), heliBody: std('#3a4048', .45, .5), heliW: std('#eef0f2', .4, .3), heliB: std('#1d3f8e', .45, .3), rotor: std('#151515', .5, .5),
+    officeLit: emis('#ffd9a0', 1.1), officeCool: emis('#d6e6ff', .9), workLamp: emis('#fff4dc', 6), beam: new T.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: .07, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
     redwing: std('#d8dadd', .35, .6), redwingR: std('#b51c30', .4, .4),
     flagCols: ['#b22234', '#0a3161', '#009246', '#ffcc00', '#d52b1e', '#ffffff', '#002395', '#ef3340', '#00843d', '#1eb53a'].map(c => std(c, .8, 0, { side: T.DoubleSide })),
   };
@@ -106,6 +109,12 @@
       k.box(M.concrete, [s * (Wd / 2), 10.2 + (Hh - 10.2) / 2, i * 3], [1.4, Hh - 10.2, .7]);
     }
     for (let y = 10.2 + fl; y < Hh; y += fl) { k.box(M.concrete, [0, y, 0], [Wd + .2, .45, Wd + .2]); }
+    // office floors still lit for the vote: some bays warm, a few cool
+    for (let y = 10.2 + fl / 2, f = 0; y < Hh - 1; y += fl, f++) for (let i = -5; i < 5; i++) for (let side = 0; side < 4; side++) {
+      const h = Math.sin(f * 12.9898 + i * 78.233 + side * 37.719) * 43758.5453, r = h - Math.floor(h); if (r < .38) continue;
+      const m = r > .9 ? M.officeCool : M.officeLit, c = (i + .5) * 3, o = Wd / 2 - .45, dims = [2.2, fl - 1.2, .04];
+      if (side === 0) k.box(m, [c, y, o], dims); else if (side === 1) k.box(m, [c, y, -o], dims); else if (side === 2) k.box(m, [o, y, c], [.04, dims[1], 2.2]); else k.box(m, [-o, y, c], [.04, dims[1], 2.2]);
+    }
     for (const s of [-1, 1]) for (const t of [-1, 1]) k.box(M.concrete, [s * (Wd / 2 - .6), 10.2 + (Hh - 10.2) / 2, t * (Wd / 2 - .6)], [2.2, Hh - 10.2, 2.2], [0, pi / 4, 0]);
     // crown: plant screen, roof deck, helipad on top where the hostage helicopter lifted off
     k.box(M.concrete, [0, Hh + 1.5, 0], [Wd + .6, 3, Wd + .6]); k.box(M.concreteDk, [0, Hh + 4.5, -4], [18, 3, 14]);
@@ -216,9 +225,11 @@
     const planes = [[[-1, 0, 0], -Lx / 2], [[1, 0, 0], -Lx / 2], [[0, 0, -1], -Lz / 2], [[0, 0, 1], -Lz / 2]].map(([n, c]) => new T.Plane(v(n), c).applyMatrix4(g.matrixWorld));
     // clipped where -Lx/2 < x < Lx/2 and -Lz/2 < z < Lz/2 (local): n.p + c < 0 for all four
     const box = new T.Box3(v(C[0] - 30, -5, C[1] - 30), v(C[0] + 30, 400, C[1] + 30)), bb = new T.Box3(), clone = new Map();
-    const fix = m => { if (!clone.has(m)) { const c = m.clone(); c.clippingPlanes = planes; c.clipIntersection = true; c.clipShadows = true; clone.set(m, c); } return clone.get(m); };
+    // Clones keep any shader patch (the shared city's materials rely on onBeforeCompile, which Material.clone() drops);
+    // the sky and other raw shader materials are left alone.
+    const fix = m => { if (m.isShaderMaterial) return m; if (!clone.has(m)) { const c = m.clone(); c.clippingPlanes = planes; c.clipIntersection = true; c.clipShadows = true; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; clone.set(m, c); } return clone.get(m); };
     S.scene.traverse(o => {
-      if (!o.isMesh || before.has(o) || !o.geometry) return;
+      if (!o.isMesh || before.has(o) || !o.geometry || o === S.skyMesh) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       if (o.isInstancedMesh) { o.computeBoundingBox?.(); bb.copy(o.boundingBox || o.geometry.boundingBox).applyMatrix4(o.matrixWorld); } else { o.updateMatrixWorld(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
       if (!bb.intersectsBox(box)) return;
@@ -435,7 +446,7 @@
   SC.grc.build = function (S, D) {
     const before = new Set(); S.scene.traverse(o => before.add(o));
     const H = [0, 0];
-    const B = base(S, D, 'day', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
+    const B = base(S, D, 'night', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
     // The site's data puts the GRC where the Winter Garden stands at Brookfield Place; it faces west-north-west
     // across the road (North End Avenue's extension) to the waterfront plaza and the North Cove.
     const ryH = -1.805;
@@ -484,6 +495,26 @@
     K.fire(S, fireAt[0], 1.2, fireAt[2], .6, { smokeCol: '#2a2725' });
     S.scene.children.slice(n0).forEach(o => { if (o.isSprite) o.scale.multiplyScalar(.38); if (o.isPointLight) o.distance *= .6; });
     const pl = new T.PointLight('#ff8a3a', 1.6, 22, 1.6); pl.position.set(fireAt[0], 4, fireAt[2]); S.add(pl);
+    // street lamps round the HQ and the pit
+    streetlightsAuto(S, B, 25, 30, 190, R);
+    // the pit's work lights: two masts on the street edge throwing light down the walls
+    // and a third on the far side lighting the truck and Sam against the north wall
+    for (const [x, z, ax, ay, az, I] of [[-15, edge - 1.2, -4.5, -P0.Dp, 4, 3], [15, edge - 1.2, 4.5, -P0.Dp, 4, 3], [4, -edge + 1.2, -1, -1.5, edge + 3, 5]]) {
+      const m = pw(x, 0, z), hd = pw(x, 9.2, z + (z < 0 ? .5 : -.5)), aim = pw(ax, ay, az);
+      const g = new T.Group(); S.add(g);
+      const mast = new T.Mesh(new T.CylinderGeometry(.09, .12, 9.2, 8), M.scaffold); mast.position.set(m[0], 4.6, m[2]); g.add(mast);
+      for (const d of [-.5, .5]) { const lamp = new T.Mesh(new T.BoxGeometry(.6, .45, .2), M.workLamp); lamp.position.set(hd[0] + d * Math.cos(ryP), hd[1], hd[2] - d * Math.sin(ryP)); lamp.lookAt(...aim); g.add(lamp); }
+      const sp = new T.SpotLight('#fff1d8', I, 60, I > 3 ? .45 : .7, .5, 1.4); sp.position.set(...hd); sp.target.position.set(...aim); S.add(sp); S.add(sp.target);
+    }
+    blooms(S.scene, [pw(-15.5, 9.2, edge - .7), pw(-14.5, 9.2, edge - .7), pw(14.5, 9.2, edge - .7), pw(15.5, 9.2, edge - .7), pw(3.5, 9.2, -edge + .7), pw(4.5, 9.2, -edge + .7)], '#fff4dc', 2.2, .8);
+    // the hostage helicopter's searchlight sweeping the rooftops
+    {
+      const src = v(1.8, -1.2, 0).applyMatrix4(h1), aim = v(...pw(30, 0, -60));
+      const sl = new T.SpotLight('#e8efff', 6, 260, .09, .4, 1.2); sl.position.copy(src); sl.target.position.copy(aim); S.add(sl); S.add(sl.target);
+      const len = src.distanceTo(aim), cone = new T.Mesh(new T.ConeGeometry(len * .09, len, 20, 1, true), M.beam);
+      cone.position.copy(src).lerp(aim, .5); cone.quaternion.setFromUnitVectors(v(0, -1, 0), aim.clone().sub(src).normalize()); S.add(cone);
+      blooms(S.scene, [src.toArray()], '#ffffff', 3, 1);
+    }
     // police light bars
     const red = [], blue = []; lights.forEach(([x, y, z, c]) => (c ? blue : red).push([x, y, z]));
     const rb = blooms(S.scene, red, '#ff2a2a', 1.6, .9), bb = blooms(S.scene, blue, '#3060ff', 1.6, .9);
