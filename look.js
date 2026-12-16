@@ -177,7 +177,7 @@ window.LOOK = (() => {
   const TIMES = {
     today: [17.2, 'clear'], sanctumToday: [18.1, 'clear'],            // the site's own present: late golden light (owner's choice, sanctum.md)
     rebirth: [16.6, 'clear'], expo43: [N, 'clear'],                    // 1943: late afternoon; the Stark Expo at night
-    expo: [N, 'clear'], harlem: [N, 'clear'], coney: [N, 'clear'], liberty: [N, 'clear'], rockefeller: [N, 'clear'], ultron: [N, 'clear'],
+    expo: [N, 'clear'], harlem: [N, 'clear'], coney: [N, 'clear'], liberty: [N, 'clear'], rockefeller: [N, 'snow'], ultron: [N, 'clear'],
     kitchen: [N, 'rain'], josie: [N, 'rain'],                          // josie.md: night, wet street; both builders rain
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
     battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
@@ -187,7 +187,8 @@ window.LOOK = (() => {
     ferry: [11, 'clear'],                                              // ferry.md: daytime, sunny, light haze
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
     grc: [13.5, 'clear'],                                              // scene is built as day; grc.md says night: to settle
-    reveal: [18.5, 'clear'],                                           // reveal.md: late afternoon into dusk, clear
+    reveal: [18.5, 'clear'],
+    dodc: [9.4, 'clear'], roosevelt: [18.6, 'clear'],                  // Brand New Day: the scenes' own declared morning and dusk (time not confirmed, brand-new-day.md)                                           // reveal.md: late afternoon into dusk, clear
   };
   // The preset name (window lights, bloom rules, grade) that goes with a scene's hour and weather.
   function nameAt(key) {
@@ -197,6 +198,9 @@ window.LOOK = (() => {
     if (e < 0) return wx === 'rain' ? 'wetNight' : wx === 'snow' ? 'snow' : 'night';
     return wx === 'overcast' ? 'overcast' : wx === 'smoke' ? 'smoke' : e < 20 ? 'dusk' : e < 28 ? 'golden' : 'midday';
   }
+  // A scene's own preset may say when it is: { tod: 'morning' | 'day' | 'afternoon' | 'golden' | 'dusk' | 'night' | 'dawn', weather }.
+  const TOD = { dawn: 6.4, morning: 9.4, day: 12.6, midday: 12.6, noon: 12.6, afternoon: 15.5, golden: 17.3, dusk: 18.5, night: N };
+  function declared(pre) { return pre && pre.tod in TOD ? [TOD[pre.tod], pre.weather in WEATHER ? pre.weather : 'clear'] : null; }
   function hourOf(S, look, sun) {
     const [t0, wx] = HOUR[look.name] || HOUR.midday;
     if (NIGHT[look.name] || look.name === 'map' || !sun || sun.intensity < 1) return [t0, wx];
@@ -227,7 +231,7 @@ window.LOOK = (() => {
     let hemi = S.hemiLight || lights.find(o => o.isHemisphereLight);
     if (!hemi) { hemi = new T.HemisphereLight('#ffffff', '#444444', 1); S.scene.add(hemi); }
     for (const o of lights) if (o !== sun && o !== hemi && (o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight)) o.intensity = 0;
-    const [t, wx] = TIMES[S.key || key] || hourOf(S, look, sun);
+    const [t, wx] = TIMES[S.key || key] || declared(S._pre) || hourOf(S, look, sun);
     S._w = { sun, hemi, t, wx: { ...(WEATHER[wx] || {}) }, state: world(t, wx), dist: sun ? sun.position.distanceTo(sun.target.position) : 0 };
     rigged.add(S);
     applyWorld(S, true);
