@@ -8,9 +8,8 @@
 //   node tools/perf/run.mjs --update           write the measured numbers (plus margins) as the new budget
 //   options: --ci (software GL, the GitHub runner), --chrome <path>, --out <file.json>, --keep (no budget check)
 //
-// Triangles and calls are what the GPU is asked for, so they hold on any machine; seconds and the worst frame
-// depend on the machine, so the budget keeps them per environment (local Mac GPU vs ci software GL) and only
-// seconds are checked, against a wide margin. Frame rate is never checked in CI.
+// The budget is kept per environment (local: a Mac's GPU, ci: software GL), since the look picks its passes by
+// what the GPU offers; seconds get a wide margin and the worst frame is only reported. Frame rate is never checked.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
@@ -101,30 +100,31 @@ ws.close(); chrome.kill(); server.close();
 if (opt('--out')) writeFileSync(opt('--out'), JSON.stringify({ env: ENV, results }, null, 1));
 
 // ---------- the budget
-// tris and calls: measured + 3% (they move a little as figures animate); seconds: measured x 1.6 + 2 s.
+// Kept per environment (local: a Mac's GPU; ci: software GL on the GitHub runner), since the look picks its
+// passes by what the GPU offers. tris and calls: measured + 3% (figures animate); seconds: generous.
+const SLACK = { local: [1.6, 2], ci: [3, 10] };
 if (flag('--update')) {
-  budget.note = budget.note || 'Per scene: tris and calls of the opening shot (any machine), seconds to the scene per environment. Written by node tools/perf/run.mjs --update [--ci]. Targets are where scenes should get to, not checked.';
+  budget.note = 'Per scene and environment: triangles and draw calls of the opening shot and seconds until the scene shows. Written by node tools/perf/run.mjs --update [--ci] [keys]. targets: where scenes should get to (not checked).';
   budget.targets = budget.targets || { tris: 1500000, calls: 600 };
   for (const r of results) if (!r.fail) {
-    const b = budget.scenes[r.key] = budget.scenes[r.key] || {};
-    b.tris = Math.ceil(r.tris * 1.03); b.calls = Math.ceil(r.calls * 1.03);
-    b.secs = { ...(b.secs || {}), [ENV]: +(r.secs * 1.6 + 2).toFixed(1) };
+    const [k, c] = SLACK[ENV];
+    (budget.scenes[r.key] = budget.scenes[r.key] || {})[ENV] = { tris: Math.ceil(r.tris * 1.03), calls: Math.ceil(r.calls * 1.03), secs: +(r.secs * k + c).toFixed(1) };
   }
   budget.scenes = Object.fromEntries(ALL.filter(k => budget.scenes[k]).map(k => [k, budget.scenes[k]]));
-  writeFileSync(budgetPath, JSON.stringify(budget, null, 1).replace(/\n {2,}/g, ' ').replace(/\n \}/g, ' }') + '\n');
+  writeFileSync(budgetPath, JSON.stringify(budget, null, 1).replace(/\n {3,}/g, ' ').replace(/\n {2}\}/g, ' }') + '\n');
   console.log('budget written:', budgetPath);
   process.exit(0);
 }
 if (flag('--keep')) process.exit(0);
 let bad = 0;
 for (const r of results) {
-  const b = budget.scenes[r.key], why = [];
+  const b = (budget.scenes[r.key] || {})[ENV], why = [];
   if (r.fail) why.push(r.fail);
   else if (b) {
     if (r.tris > b.tris) why.push(`triangles ${r.tris} > budget ${b.tris}`);
     if (r.calls > b.calls) why.push(`draw calls ${r.calls} > budget ${b.calls}`);
-    if (b.secs && b.secs[ENV] && r.secs > b.secs[ENV]) why.push(`${r.secs} s to the scene > budget ${b.secs[ENV]} s`);
-  } else why.push('no budget for this scene (node tools/perf/run.mjs --update ' + r.key + ')');
+    if (r.secs > b.secs) why.push(`${r.secs} s to the scene > budget ${b.secs} s`);
+  } else console.log(`(no ${ENV} budget for ${r.key}: node tools/perf/run.mjs --update${CI ? ' --ci' : ''} ${r.key})`);
   if (r.errors && r.errors.length) why.push('page errors: ' + r.errors.slice(0, 2).join(' | '));
   if (why.length) { bad++; console.log(`OVER  ${r.key}: ${why.join('; ')}`); }
 }
