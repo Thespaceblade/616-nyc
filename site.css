@@ -36,10 +36,15 @@ header nav{display:flex;gap:4px;margin-left:auto}
 header nav a{flex:none;display:flex;align-items:center;min-height:44px;font:700 15px 'Roboto Condensed',sans-serif;text-decoration:none;padding:0 12px;color:#d5e6da}
 header nav a:hover{color:var(--hi);background:#0a1a11}
 
-/* Leaded glass, drawn by ui.js. */
-.glass{display:block;overflow:hidden;background:var(--lead);pointer-events:none}
+/* Leaded glass, drawn by ui.js: pale yellow-green glass lit from behind, after Avengers: Doomsday. */
+.glass{position:relative;display:block;overflow:hidden;background:var(--lead);pointer-events:none}
 .glass svg{display:block;width:100%;height:100%}
-.glass-strip{height:clamp(26px,3.4vw,48px);border-block:3px solid var(--lead);box-shadow:0 0 34px rgba(72,204,126,.16)}
+/* Light moving slowly across the glass, as a cloud passes the sun behind it. */
+.glass::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(240,255,200,.09) 42%,rgba(255,246,200,.14) 50%,rgba(240,255,200,.09) 58%,transparent);mix-blend-mode:screen;transform:translateX(-110%);animation:glass-sweep 19s cubic-bezier(.45,0,.55,1) infinite;will-change:transform}
+.glass-strip::after,.load-glass::after{animation-duration:13s}
+@keyframes glass-sweep{0%,18%{transform:translateX(-110%)}82%,100%{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.glass::after{animation:none;display:none}}
+.glass-strip{height:clamp(26px,3.4vw,48px);border-block:3px solid var(--lead);box-shadow:0 0 34px rgba(190,220,120,.14)}
 
 /* Film badges: each film's title treatment drawn as a small SVG plate by ui.js, with the year in a tag of the same cut on every badge. */
 .film{display:inline-flex;align-items:stretch;max-width:100%;height:40px;vertical-align:middle;line-height:1;background:var(--c);border-radius:2px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 1px 0 rgba(0,0,0,.5)}
@@ -71,12 +76,14 @@ header nav a:hover{color:var(--hi);background:#0a1a11}
 /* The cover is one window: the featured event through the clear light above, the title and the event set in the glass below. */
 .cover{position:relative;display:grid;grid-template:"view view" minmax(300px,1fr) "copy feat" auto / minmax(0,1.3fr) minmax(0,1fr);align-items:end;min-height:max(560px,calc(100svh - 60px - var(--jid-bar-h,0px)));background:var(--lead)}
 .cover>.glass{position:absolute;inset:0}
-.cover-view{grid-area:view;position:relative;align-self:stretch;border-bottom:7px solid var(--lead);box-shadow:0 8px 0 -7px var(--g2)}
+.cover-view{grid-area:view;position:relative;align-self:stretch;border-bottom:9px solid var(--lead);box-shadow:0 10px 0 -8px #8a6a1e}
 .cover-stage{position:absolute;inset:0;cursor:default;background:transparent}
 .cover-stage .load{display:none}
 .cover-stage .labels{display:none}
 .cover-view>.glass{position:absolute;inset:0;z-index:4;background:none}
-.cover-copy,.feat{position:relative;z-index:5;margin-block:clamp(16px,2.2vw,30px);padding:clamp(16px,1.8vw,26px) clamp(16px,2vw,30px);background:rgba(2,8,5,.88);border:1px solid #1f4631;box-shadow:0 0 0 5px var(--lead),0 0 44px rgba(72,204,126,.14)}
+.cover-view>.glass::after{display:none}
+/* A band of the lancet wall shows above the plates and at their foot. */
+.cover-copy,.feat{position:relative;z-index:5;margin-block:clamp(40px,5.4vw,92px) clamp(22px,2.8vw,44px);padding:clamp(16px,1.8vw,26px) clamp(16px,2vw,30px);background:rgba(2,8,5,.88);border:1px solid #3a4d2a;box-shadow:0 0 0 6px var(--lead),0 0 0 7px rgba(201,144,48,.35),0 0 48px rgba(190,220,120,.16)}
 .cover-copy{grid-area:copy;justify-self:start;margin-left:max(5vw,16px);max-width:min(640px,100%)}
 .feat{grid-area:feat;justify-self:end;margin-right:max(5vw,16px);width:min(440px,100%)}
 .cover-copy p{font-size:clamp(17px,1.4vw,20px);max-width:44ch;margin:14px 0 20px;color:#e3ede5}
@@ -142,7 +149,7 @@ header.over .fly{margin-left:auto}
 header.over .fly button{background:rgba(5,14,9,.86)}
 header.over .fly button[aria-pressed=true]{background:var(--green)}
 header.over .back{margin-left:auto;background:var(--green);border-color:var(--hi);color:#03140a}
-.panel{position:fixed;z-index:9;left:max(2vw,12px);top:calc(84px + var(--jid-bar-h,0px));max-height:calc(100svh - 110px - var(--strip-h,120px) - var(--jid-bar-h,0px));width:min(420px,calc(100vw - 24px));overflow-y:auto;background:rgba(2,8,5,.9);border:1px solid #1f4631;border-left:3px solid var(--green);box-shadow:0 0 0 4px var(--lead),0 0 40px rgba(72,204,126,.12);padding:22px 24px;backdrop-filter:blur(10px);scrollbar-width:thin;scrollbar-color:#24503a transparent}
+.panel{position:fixed;z-index:9;left:max(2vw,12px);top:calc(84px + var(--jid-bar-h,0px));max-height:calc(100svh - 110px - var(--strip-h,120px) - var(--jid-bar-h,0px));width:min(420px,calc(100vw - 24px));overflow-y:auto;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 65%,rgba(0,0,0,.45)) 0 0/11px 100% no-repeat,repeating-linear-gradient(180deg,#040705 0 3px,#8ea757 3px 21px,#040705 21px 24px,#c6d790 24px 40px,#040705 40px 43px,#6d8943 43px 60px,#040705 60px 63px,#a8bd6f 63px 77px,#040705 77px 80px,#e8be5c 80px 88px) 0 0/11px 100% no-repeat,linear-gradient(var(--lead),var(--lead)) 11px 0/3px 100% no-repeat,rgba(2,8,5,.9);border:1px solid #3a4d2a;box-shadow:0 0 0 5px var(--lead),0 0 0 6px rgba(201,144,48,.32),0 0 44px rgba(190,220,120,.14);padding:22px 24px 22px 36px;backdrop-filter:blur(10px);scrollbar-width:thin;scrollbar-color:#24503a transparent}
 .sheet-bar{display:block;width:100%;min-height:0;padding:0;margin:0 0 12px;background:none;border:0;text-align:left;cursor:default;pointer-events:none}
 .sheet-bar .yr{display:block;font-size:clamp(36px,3.6vw,52px)}
 .sheet-bar .ttl{display:block;font:400 clamp(28px,2.8vw,40px)/1.05 Anton,Impact,'Arial Narrow',sans-serif}
@@ -192,9 +199,9 @@ footer p{margin:0;color:var(--mute);font-size:14px;max-width:80ch}
   header.over .fly{display:none}
   .mapctl{top:calc(var(--jid-bar-h,0px) + 10px);left:calc(max(2vw,12px) + 58px);right:auto;bottom:auto;z-index:11}
   .mapctl button{padding:0 10px}
-  .panel{left:0;right:0;top:auto;bottom:var(--strip-h,120px);width:auto;max-height:none;overflow:visible;padding:0;border:0;border-top:1px solid #24503a;box-shadow:0 -5px 0 var(--lead),0 -18px 40px rgba(0,0,0,.5);background:rgba(2,8,5,.95)}
-  .sheet-bar{display:flex;align-items:center;gap:12px;min-height:58px;margin:0;padding:14px max(4vw,14px) 8px;position:relative;cursor:pointer;pointer-events:auto;touch-action:none}
-  .sheet-bar::before{content:'';position:absolute;left:50%;top:6px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#2f6a4b}
+  .panel{left:0;right:0;top:auto;bottom:var(--strip-h,120px);width:auto;max-height:none;overflow:visible;padding:0;border:0;border-top:1px solid #24503a;box-shadow:0 -5px 0 var(--lead),0 -6px 0 rgba(201,144,48,.32),0 -18px 40px rgba(0,0,0,.5);background:repeating-linear-gradient(90deg,#040705 0 3px,#8ea757 3px 21px,#040705 21px 24px,#c6d790 24px 40px,#040705 40px 43px,#6d8943 43px 60px,#040705 60px 63px,#a8bd6f 63px 77px,#040705 77px 80px,#e8be5c 80px 88px) 0 0/100% 9px no-repeat,linear-gradient(var(--lead),var(--lead)) 0 9px/100% 3px no-repeat,rgba(2,8,5,.95)}
+  .sheet-bar{display:flex;align-items:center;gap:12px;min-height:58px;margin:0;padding:24px max(4vw,14px) 8px;position:relative;cursor:pointer;pointer-events:auto;touch-action:none}
+  .sheet-bar::before{content:'';position:absolute;left:50%;top:15px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#2f6a4b}
   .sheet-bar .yr{flex:none;font-size:26px;margin:0}
   .sheet-bar .ttl{flex:1;font-size:21px;line-height:1.1}
   .sheet-bar i{display:block;flex:none;width:11px;height:11px;margin:4px 6px 0;border:solid var(--green);border-width:2px 2px 0 0;transform:rotate(-45deg);transition:transform .2s}

@@ -24,19 +24,22 @@
         g.strokeStyle = 'rgba(38,54,24,.55)'; g.lineCap = 'round';
         for (let v = 0; v < 26; v++) { let x = R() * W, y = R() * W; g.lineWidth = 2 + R() * 2.5; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (R() - .5) * 46; y += 18 + R() * 24; g.lineTo(x, y); } g.stroke(); }
       } else {
-        g.fillStyle = '#857c5f'; g.fillRect(0, 0, W, W);
-        for (let i = 0; i < 260; i++) {   // sinew: long fibres, reddish under pale translucent skin
-          const x = R() * W, w = 2 + R() * 5; g.strokeStyle = R() < .5 ? 'rgba(170,104,66,.38)' : 'rgba(206,196,160,.45)'; g.lineWidth = w;
-          g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= W; y += 32) g.lineTo(x + Math.sin(y * .02 + i) * 9, y); g.stroke();
+        g.fillStyle = '#979a6e'; g.fillRect(0, 0, W, W);   // sickly tan-green flesh
+        for (let i = 0; i < 700; i++) { g.fillStyle = ['rgba(118,128,84,.16)', 'rgba(178,140,116,.14)', 'rgba(92,86,60,.12)', 'rgba(196,182,140,.12)'][i % 4]; g.beginPath(); g.ellipse(R() * W, R() * W, 6 + R() * 34, 4 + R() * 22, R() * 3, 0, 7); g.fill(); }
+        g.lineCap = 'round';
+        for (let v = 0; v < 34; v++) {   // branching veins under thin skin
+          let x = R() * W, y = R() * W, a = R() * 6.28; g.strokeStyle = R() < .6 ? 'rgba(88,74,92,.5)' : 'rgba(70,92,74,.45)';
+          for (let k = 0; k < 10; k++) { const w = 3.2 - k * .25; g.lineWidth = Math.max(.8, w); a += (R() - .5) * .9; const nx = x + Math.cos(a) * 18, ny = y + Math.sin(a) * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+            if (R() < .3) { g.lineWidth = Math.max(.6, w * .5); g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + Math.cos(a + 1.2) * 14, ny + Math.sin(a + 1.2) * 14); g.stroke(); } x = nx; y = ny; }
         }
-        for (let i = 0; i < 500; i++) { g.fillStyle = R() < .5 ? 'rgba(60,48,30,.25)' : 'rgba(110,130,90,.18)'; g.beginPath(); g.arc(R() * W, R() * W, 2 + R() * 12, 0, 7); g.fill(); }
+        for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(214,196,160,.28)'; g.lineWidth = 2 + R() * 3; const x = R() * W, y = R() * W; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - .5) * 30, y + 30, x + (R() - .5) * 20, y + 60 + R() * 40); g.stroke(); }   // tendon cords
       }
     });
     const bump = cv(W, W, g => {
       g.fillStyle = '#808080'; g.fillRect(0, 0, W, W);
-      for (let i = 0; i < 6000; i++) { g.fillStyle = R() < .5 ? '#6c6c6c' : '#959595'; g.fillRect(R() * W, R() * W, 1 + R() * 2, 1 + R() * (kind === 'hulk' ? 2 : 9)); }
+      for (let i = 0; i < 6000; i++) { g.fillStyle = R() < .5 ? '#6c6c6c' : '#959595'; g.fillRect(R() * W, R() * W, 1 + R() * 2, 1 + R() * 2); }
       g.strokeStyle = '#c8c8c8'; g.lineCap = 'round';
-      for (let v = 0; v < (kind === 'hulk' ? 26 : 70); v++) { let x = R() * W, y = R() * W; g.lineWidth = kind === 'hulk' ? 3 : 2; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (R() - .5) * (kind === 'hulk' ? 46 : 12); y += 20 + R() * 20; g.lineTo(x, y); } g.stroke(); }
+      for (let v = 0; v < (kind === 'hulk' ? 26 : 30); v++) { let x = R() * W, y = R() * W, a = R() * 6.28; g.lineWidth = kind === 'hulk' ? 3 : 2.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (R() - .5) * .5; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y); } g.stroke(); }
     });
     const m = tex(col), b = tex(bump); for (const t of [m, b]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 2); }
     return { m, b };
@@ -74,37 +77,72 @@
       add(r.head, cone, hair, [Math.cos(a) * rr, .14 + R() * .03, Math.sin(a) * rr - .03], [.035, .07 + R() * .04, .035], [(R() - .5) * .9 - .3, 0, (R() - .5) * .9]);
     }
   }
-  function dressAbomination(f) {
+  // Bone that grows out of the flesh: a curved horn whose base flares into the skin, coloured skin -> bone by height.
+  // Unit space matches characters.js bone shafts (y from -.5 at the root to +.5 at the tip, radius 1 at the root).
+  const growth = (() => {
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new T.Vector2(Math.max(.001, Math.pow(1 - t, 1.25) * (1 + .7 * Math.pow(1 - t, 8))), t - .5)); }
+    const g = new T.LatheGeometry(pts, 10), P = g.attributes.position, col = [], sk = C('#9d936c'), bn = C('#e1d4ae'), tmp = new T.Color();
+    for (let i = 0; i < P.count; i++) { const t = P.getY(i) + .5; P.setZ(i, P.getZ(i) - .22 * t * t); tmp.copy(sk).lerp(bn, Math.min(1, Math.max(0, (t - .18) / .32))); col.push(tmp.r, tmp.g, tmp.b); }
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  })();
+  function dressAbomination(f, S) {
     const t = skinTex('abom');
-    const skin = physical({ color: '#ffffff', map: t.m, bumpMap: t.b, bumpScale: .02, roughness: .4, sheen: .9, sheenColor: '#e8a070', sheenRoughness: .45, clearcoat: .4, clearcoatRoughness: .45, emissive: '#2a1408', emissiveMap: t.m, emissiveIntensity: .12 });
-    const sinew = physical({ color: '#b78562', map: t.m, bumpMap: t.b, bumpScale: .03, roughness: .35, clearcoat: .55, clearcoatRoughness: .35, sheen: .6, sheenColor: '#ffb08a' });
-    const shade = physical({ color: '#8d8566', map: t.m, bumpMap: t.b, bumpScale: .02, roughness: .45, sheen: .6, sheenColor: '#d89a6a' });
-    const bone = physical({ color: '#ddcfa6', roughness: .32, clearcoat: .5, clearcoatRoughness: .3 });
-    swap(f, h => h === '777348' ? skin : h === '938452' ? sinew : h === '545939' ? shade : h === 'c1ac76' ? bone : null);
+    const skin = physical({ color: '#ffffff', map: t.m, bumpMap: t.b, bumpScale: .025, roughness: .48, sheen: .7, sheenColor: '#d9c09a', sheenRoughness: .5, clearcoat: .3, clearcoatRoughness: .5 });
+    const sinew = physical({ color: '#c9b38c', map: t.m, bumpMap: t.b, bumpScale: .035, roughness: .4, clearcoat: .45, clearcoatRoughness: .4 });
+    const shade = physical({ color: '#8f8a66', map: t.m, bumpMap: t.b, bumpScale: .025, roughness: .5, sheen: .5, sheenColor: '#c9b48c' });
+    const boneM = physical({ color: '#ffffff', vertexColors: true, roughness: .38, clearcoat: .4, clearcoatRoughness: .35, bumpMap: t.b, bumpScale: .01 });
+    const vein = physical({ color: '#6c5e66', roughness: .45, clearcoat: .5 });
+    const sinewBone = physical({ color: '#d6c8a0', roughness: .4, clearcoat: .4 });
+    // stock shafts become grown horns; flesh and sinew get the textured skin
+    f.traverse(o => {
+      if (!o.isMesh) return; const h = o.material.color.getHexString();
+      if (h === 'c1ac76') { const q = o.geometry.parameters || {}; if (o.geometry.type === 'CylinderGeometry' && q.radiusBottom === 1 && q.height === 1) o.geometry = growth; o.material = o.geometry === growth ? boneM : sinewBone; }
+      else if (h === '777348') o.material = skin; else if (h === '938452') o.material = sinew; else if (h === '545939') o.material = shade;
+    });
     const r = f.rig;
-    for (let i = 0; i < 9; i++) add(r.trunk, cone, bone, [0, .1 + i * .085, -.3 - Math.sin(i / 8 * PI) * .05], [.035, .12 + (i % 3) * .03, .035], [-1.9, 0, 0]);   // vertebral ridge
+    const horn = (parent, p, len, rad, rot) => add(parent, growth, boneM, p, [rad, len, rad], rot);
+    for (let i = 0; i < 8; i++) horn(r.trunk, [0, .14 + i * .09, -.27 - Math.sin(i / 7 * PI) * .04], .1 + (i % 2) * .05, .045, [-2.0 + i * .05, 0, 0]);   // spinal processes
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 4; i++) add(r.trunk, ball, bone, [s * .39, .32 + i * .1, .02], [.03, .022, .15], [0, s * .35, 0]);        // ribs through the skin
-      add(r.trunk, ball, bone, [s * .2, .76, .12], [.18, .024, .03], [0, 0, -s * .2]);                                           // collarbones
-      add(r.trunk, cone, bone, [s * .46, .74, -.08], [.055, .26, .055], [0, 0, -s * .65]);                                        // shoulder spurs
-      add(r.trunk, cone, bone, [s * .34, .8, -.16], [.04, .18, .04], [-.6, 0, -s * .3]);
+      for (let i = 0; i < 4; i++) add(r.trunk, ball, sinew, [s * .385, .32 + i * .1, .03], [.028, .02, .14], [0, s * .35, 0]);   // ribs under the skin
+      add(r.trunk, ball, sinew, [s * .2, .76, .12], [.17, .022, .028], [0, 0, -s * .2]);                                  // collarbones
+      horn(r.trunk, [s * .44, .72, -.1], .22, .06, [-.3, 0, -s * .7]);                                                    // shoulder spurs
+      horn(r.trunk, [s * .3, .79, -.17], .14, .04, [-.9, 0, -s * .35]);
+      // neck tendons and veins
+      add(r.trunk, new T.TubeGeometry(K.curve([[s * .06, .6, .14], [s * .1, .7, .13], [s * .08, .8, .1]]), 10, .018, 6), sinew, [0, 0, 0], [1, 1, 1]);
+      add(r.trunk, new T.TubeGeometry(K.curve([[s * .16, .55, .19], [s * .11, .44, .21], [s * .14, .32, .2], [s * .1, .2, .19]]), 12, .007, 5), vein, [0, 0, 0], [1, 1, 1]);
     }
-    add(r.trunk, ball, bone, [0, .5, .23], [.03, .24, .03]);                                                                          // sternum
     r.arms.forEach((a, i) => {
       const s = i ? 1 : -1;
-      for (let k = 0; k < 3; k++) add(a.fore, cone, bone, [s * (.44 + k * .004), .2 - k * .08, -.02 - k * .01], [.025, .1, .025], [-1.2, 0, s * .4]);   // forearm spines
-      add(a.upper, ball, sinew, [s * .43, .38, .1], [.085, .14, .085]);
+      for (let k = 0; k < 2; k++) horn(a.fore, [s * .45, .17 - k * .09, -.03], .1, .03, [-1.3, 0, s * .35]);      // forearm spurs
+      add(a.fore, new T.TubeGeometry(K.curve([[s * .41, .22, .09], [s * .44, .12, .12], [s * .42, .02, .13]]), 10, .012, 5), sinew, [0, 0, 0], [1, 1, 1]);   // forearm tendon
+      add(a.fore, new T.TubeGeometry(K.curve([[s * .45, .2, .06], [s * .47, .1, .08], [s * .44, 0, .1]]), 10, .006, 5), vein, [0, 0, 0], [1, 1, 1]);
+      add(a.upper, new T.TubeGeometry(K.curve([[s * .43, .5, .12], [s * .45, .38, .15], [s * .42, .26, .12]]), 10, .007, 5), vein, [0, 0, 0], [1, 1, 1]);
     });
+    // reptilian skull: long and low, a bony crest back over the crown, fins for ears, heavy brow over sunken eyes
+    r.head.scale.multiply(new T.Vector3(.96, .88, 1.28));
+    for (let i = 0; i < 5; i++) horn(r.head, [0, .15 - i * .012, .08 - i * .07], .07 + i * .012, .03, [-1.9, 0, 0]);
     for (const s of [-1, 1]) {
-      add(r.head, cone, shade, [s * .23, .03, -.04], [.05, .16, .018], [0, s * .4, -s * 1.25]);   // finned ears
-      add(r.head, ball, bone, [s * .11, -.02, .145], [.06, .022, .035]);                          // cheekbones
+      add(r.head, cone, shade, [s * .21, .03, -.06], [.045, .17, .016], [0, s * .5, -s * 1.3]);
+      add(r.head, ball, sinew, [s * .1, -.02, .14], [.06, .02, .035]);
+      add(r.head, ball, shade, [s * .055, .0, .12], [.035, .02, .02]);                        // sunken sockets
     }
-    add(r.head, ball, bone, [0, .075, .15], [.2, .03, .05]);                                      // brow ridge
+    add(r.head, ball, sinew, [0, .07, .15], [.19, .03, .05]);
+    add(r.head, ball, skin, [0, -.09, .12], [.11, .055, .1]);                                 // projecting jaw
+    // hunched, predatory: low crouch, head thrust forward, clawed hands reaching; a slow breathing sway
+    const { legs: setLegs } = SC._kit616;
+    setLegs(f, [-.62, .85, -.05, .55], .14);
+    r.trunk.rotation.x += .32; r.head.rotation.x = -.55;
+    S.up(tt => {
+      const b = Math.sin(tt * 1.7), w = Math.sin(tt * .9);
+      r.trunk.rotation.y = .22 * w; r.head.rotation.y = -.15 * w;
+      r.arms[0].reach(-.34, .34 + .04 * b, .42 + .03 * w, -1, -.4, -1);
+      r.arms[1].reach(.38, .46 - .05 * b, .28 - .04 * w, 1, -.4, -1);
+    });
   }
   // A Crown Victoria half in the 2008 NYPD livery, crushed shut round a fist: torn open end at local z = 0, extending +z.
   function crushedHalf(front, seed) {
     const R = rng(seed), g = new T.Group(), put = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
-    const L = 1.5, W = 1.36, H = 1.02;   // a 5.4 m Crown Vic half crushed to about this round the fist
+    const L = 1.08, W = .94, H = .74;   // a Crown Vic half crushed down to a gauntlet round the fist, as in the film
     const livery = tex(cv(512, 256, c => {
       c.fillStyle = '#eef0f1'; c.fillRect(0, 0, 512, 256);
       c.fillStyle = '#1f47a0'; c.fillRect(0, 128, 512, 34); c.fillStyle = '#e8ecf4'; c.fillRect(0, 164, 512, 4);
@@ -120,18 +158,18 @@
     }
     body.computeVertexNormals(); body.translate(0, 0, L / 2);
     const bm = new T.Mesh(body, [side, side, white, white, front ? std('#1b1c1e', .5, .5) : std('#d8dadc', .4, .4), torn]); bm.castShadow = true; g.add(bm);
-    const cab = new T.BoxGeometry(W * .82, H * .36, .95, 4, 2, 4), Q = cab.attributes.position;
+    const cab = new T.BoxGeometry(W * .82, H * .36, L * .5, 4, 2, 4), Q = cab.attributes.position;
     for (let i = 0; i < Q.count; i++) Q.setXYZ(i, Q.getX(i) * (1 - .15 * (Q.getZ(i) < 0 ? 1 : 0)) + (R() - .5) * .06, Q.getY(i) + (R() - .5) * .07, Q.getZ(i) + (R() - .5) * .06);
-    cab.computeVertexNormals(); cab.translate(0, H * .49, .5);
+    cab.computeVertexNormals(); cab.translate(0, H * .49, L * .3);
     const cm = new T.Mesh(cab, [glass, glass, white, white, glass, torn]); cm.castShadow = true; g.add(cm);
     if (front) {   // light bar and headlamps
-      put(new T.Mesh(new T.BoxGeometry(.5, .1, .24), std('#e01822', .3, 0, { emissive: '#e01822', emissiveIntensity: 1.4 })), .28, H * .72, .35);
-      put(new T.Mesh(new T.BoxGeometry(.5, .1, .24), std('#1f4dff', .3, 0, { emissive: '#1f4dff', emissiveIntensity: 1.4 })), -.28, H * .72, .35);
-      for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.32, .12, .04), new T.MeshBasicMaterial({ color: '#fff6dd' })), sx * .55, .05, L + .01);
-    } else for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.3, .16, .04), new T.MeshBasicMaterial({ color: '#c0141c' })), sx * .58, .08, L + .01);
-    for (const sx of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.34, .34, .24, 16), tyre); w.rotation.z = PI / 2; w.position.set(sx * .8, -.3, L - .55); g.add(w); }
+      put(new T.Mesh(new T.BoxGeometry(.34, .08, .18), std('#e01822', .3, 0, { emissive: '#e01822', emissiveIntensity: 1.4 })), .18, H * .72, .25);
+      put(new T.Mesh(new T.BoxGeometry(.34, .08, .18), std('#1f4dff', .3, 0, { emissive: '#1f4dff', emissiveIntensity: 1.4 })), -.18, H * .72, .25);
+      for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.22, .09, .03), new T.MeshBasicMaterial({ color: '#fff6dd' })), sx * W * .32, .05, L + .01);
+    } else for (const sx of [-1, 1]) put(new T.Mesh(new T.BoxGeometry(.2, .11, .03), new T.MeshBasicMaterial({ color: '#c0141c' })), sx * W * .34, .08, L + .01);
+    for (const sx of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(.22, .22, .17, 16), tyre); w.rotation.z = PI / 2; w.position.set(sx * W * .46, -H * .25, L - .34); g.add(w); }
     for (let i = 0; i < 9; i++) {   // torn sheet metal round the opening
-      const sh = new T.Mesh(new T.BoxGeometry(.04 + R() * .05, .25 + R() * .35, .2 + R() * .3), R() < .6 ? white : torn);
+      const sh = new T.Mesh(new T.BoxGeometry(.03 + R() * .04, .16 + R() * .24, .14 + R() * .2), R() < .6 ? white : torn);
       const a = R() * PI * 2; sh.position.set(Math.cos(a) * W * .36, Math.sin(a) * H * .26, .02); sh.rotation.set((R() - .5) * 1.4, (R() - .5) * 1.4, a); g.add(sh);
     }
     return g;
@@ -362,8 +400,8 @@
     // Film heights: Hulk 9 ft (2.74 m), Abomination 11 ft (3.35 m); characters.js builds them at 2.62 and 2.93 m.
     const hp = at2(FE - 2.1, UC + .6), bp = at2(FE + 2.2, UC - .5);
     const hulk = CH.figure(S, 'hulk', hp[0], hp[1], { ry: head(bp[0] - hp[0], bp[1] - hp[1]), scale: 1.046, pose: 'punch' });
-    const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'fight' });
-    dressHulk(hulk); dressAbomination(abom);
+    const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'stand' });
+    dressHulk(hulk); dressAbomination(abom, S);
     // the two halves of the squad car crushed round his fists; each follows its forearm every frame
     const gloves = [0, 1].map(i => { const c = crushedHalf(i === 1, 900 + i); S.add(c); return c; });
     const E = new T.Vector3(), W = new T.Vector3(), Dz = new T.Vector3(), Xa = new T.Vector3(), Ya = new T.Vector3(), Mb = new T.Matrix4(), Yup = new T.Vector3(0, 1, 0);
@@ -374,7 +412,7 @@
         E.set(s * .409, .235, .04).applyMatrix4(f.matrixWorld); W.set(s * .425, -.014, .11).applyMatrix4(f.matrixWorld);
         Dz.subVectors(W, E).normalize(); Xa.crossVectors(Yup, Dz); if (Xa.lengthSq() < 1e-4) Xa.set(1, 0, 0); Xa.normalize(); Ya.crossVectors(Dz, Xa);
         Mb.makeBasis(Xa, Ya, Dz); c.quaternion.setFromRotationMatrix(Mb); c.rotateZ(s * .35);
-        c.position.copy(W).addScaledVector(Dz, -.3);
+        c.position.copy(W).addScaledVector(Dz, -.24);
       });
     });
     S.labelObj('Hulk', hulk, 3.3);
