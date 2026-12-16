@@ -667,7 +667,7 @@ window.K.city = (() => {
       const inside = (x, z) => x > rect[0] + 80 && z > rect[1] + 80 && x < rect[2] - 80 && z < rect[3] - 80;
       for (let i = 0; i < seg.length; i += 5) {
         const mx = seg[i] + seg[i + 2] / 2, mz = seg[i + 1] + seg[i + 3] / 2, d = (mx - F.gx) ** 2 + (mz - F.gz) ** 2;
-        if (d < SR * SR && !inside((mx - F.gx) * F.k, mz - F.gz) && dry(mx, mz)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
+        if (d < SR * SR && !inside((mx - F.gx) * F.k, mz - F.gz) && dry(mx, mz) && !window.K.districts?.paved(mx, mz)) (d < WR * WR ? close : pick).push(seg[i], seg[i + 1], seg[i + 2], seg[i + 3], seg[i + 4]);
       }
       if (close.length) g.add(streets(new Float32Array(close), rect, look, true));
       if (pick.length) g.add(streets(new Float32Array(pick), rect, look, false));

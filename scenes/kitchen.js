@@ -541,8 +541,11 @@
     for (const s of [-1, 0, 1]) attach(tr, mk(Pp.box, Pp.gear, [.09, .1, .06]), s * .11, .25, .17);
     attach(tr, mk(Pp.box, Pp.gear, [.4, .06, .26]), 0, .07, 0);
     attach(tr, mk(Pp.box, Pp.black, [.06, .08, .08]), .14, .62, .1);   // radio
-    // head: balaclava, helmet, NVG mount
-    attach(hd, mk(Pp.ball, Pp.black, [.132, .162, .14]), 0, 0, 0);
+    // head: balaclava, helmet, NVG mount. The balaclava replaces the face and hair (the sculpted head is
+    // deeper at the back than the old head ball, so it would show through).
+    hd.children.forEach(m => { if (m.isMesh) m.visible = false; });
+    attach(hd, mk(Pp.ball, Pp.black, [.134, .166, .152]), 0, 0, -.014);
+    attach(tr, mk(Pp.cyl, Pp.black, [.074, .2, .072]), 0, .68, 0);   // the balaclava's neck
     attach(hd, mk(Pp.dome, Pp.helmet, [.165, .15, .175]), 0, .025, -.01);
     attach(hd, mk(Pp.box, Pp.helmet, [.06, .05, .04]), 0, .12, .17);
     if (o.visor) attach(hd, mk(Pp.box, Pp.visor, [.2, .06, .05]), 0, .03, .13);

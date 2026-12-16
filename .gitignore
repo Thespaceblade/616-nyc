@@ -10,3 +10,4 @@ CODEX_NOTES*.md
 tools/loop/
 shot.html
 *-test.html
+.cache-osm/

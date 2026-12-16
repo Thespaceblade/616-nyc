@@ -32,7 +32,7 @@
   const near2 = (p, x, z, d) => (p[0] - x) ** 2 + (p[1] - z) ** 2 < d * d;
 
   // ------------------------------------------------------------------ workshop
-  const cube = new T.BoxGeometry(), drum = new T.CylinderGeometry(1, 1, 1, 12), drum6 = new T.CylinderGeometry(1, 1, 1, 6), egg = new T.SphereGeometry(1, 12, 8),
+  const cube = new T.BoxGeometry(), drum = new T.CylinderGeometry(1, 1, 1, 12), drum6 = new T.CylinderGeometry(1, 1, 1, 6), egg = new T.SphereGeometry(1, 12, 8), eggLo = new T.IcosahedronGeometry(1, 1),
     cone = new T.CylinderGeometry(0, 1, 1, 12), rock = new T.DodecahedronGeometry(1, 0), disc = new T.CylinderGeometry(1, 1, 1, 24);
   [cube, drum, drum6, egg, cone, rock, disc].forEach(g => K.shared(g));
   function materials(night) {
@@ -46,19 +46,22 @@
     return M;
   }
   // Instanced parts by geometry and finish, one colour each.
-  function kit() {
+  let LO = false;           // a phone's build: rounder things get fewer sides
+  const drum8 = new T.CylinderGeometry(1, 1, 1, 7), drum4 = new T.CylinderGeometry(1, 1, 1, 4), disc12 = new T.CylinderGeometry(1, 1, 1, 12);
+  function kit(lo = LO) {
     const groups = new Map(); let M = new T.Matrix4();
     const mat = (x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz, 'YXZ')).scale(V(w, h, d)).setPosition(x, y, z);
     function at(x, y, z, ry, fn, rx = 0, rz = 0) { const prev = M; M = M.clone().multiply(mat(x, y, z, 1, 1, 1, rx, ry, rz)); fn(); M = prev; }
     function part(g, m, col, tr) { const k = g.uuid + m.uuid; if (!groups.has(k)) groups.set(k, { g, m, list: [] }); groups.get(k).list.push([M.clone().multiply(tr), new T.Color(col)]); }
-    const box = (m, col, x, y, z, w, h, d, rx, ry, rz) => part(cube, m, col, mat(x, y, z, w, h, d, rx, ry, rz));
-    const cyl = (m, col, x, y, z, r, h, rx, ry, rz, g = drum) => part(g, m, col, mat(x, y, z, r, h, r, rx, ry, rz));
-    const ball = (m, col, x, y, z, w, h = w, d = w) => part(egg, m, col, mat(x, y, z, w, h, d));
+    let odd = 0;        // a phone's build keeps every other one of the smallest members (balusters, ties, lattice bracing)
+    const box = (m, col, x, y, z, w, h, d, rx, ry, rz) => { if (lo && Math.max(w, h, d) < .9 && (odd++ & 1)) return; part(cube, m, col, mat(x, y, z, w, h, d, rx, ry, rz)); };
+    const cyl = (m, col, x, y, z, r, h, rx, ry, rz, g = drum) => part(lo ? (g === drum ? drum8 : g === disc ? disc12 : g) : g, m, col, mat(x, y, z, r, h, r, rx, ry, rz));
+    const ball = (m, col, x, y, z, w, h = w, d = w) => part(lo ? eggLo : egg, m, col, mat(x, y, z, w, h, d));
     const tip = (m, col, x, y, z, r, h) => part(cone, m, col, mat(x, y, z, r, h, r));
     const stone = (m, col, x, y, z, s, ry) => part(rock, m, col, mat(x, y, z, s, s * .7, s, 0, ry, 0));
     // A square beam (or a round rod) between two points.
-    function beam(m, col, a, b, w, g = cube) { const A = V(...a), B = V(...b), u = B.clone().sub(A), L = u.length(); if (L < 1e-4) return; part(g, m, col, new T.Matrix4().compose(A.lerp(B, .5), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), u.normalize()), V(w, L, w))); }
-    const rod = (m, col, a, b, r) => beam(m, col, a, b, r, drum6);
+    function beam(m, col, a, b, w, g = cube) { const A = V(...a), B = V(...b), u = B.clone().sub(A), L = u.length(); if (L < 1e-4) return; if (lo && w < .14 && L < 7 && (odd++ & 1)) return; part(g, m, col, new T.Matrix4().compose(A.lerp(B, .5), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), u.normalize()), V(w, L, w))); }
+    const rod = (m, col, a, b, r) => beam(m, col, a, b, r, lo ? drum4 : drum6);
     function finish(parent, shadow = true) {
       const out = [];
       for (const { g, m, list } of groups.values()) {
@@ -176,7 +179,8 @@
   function build(G, ctx) {
     const near = ctx.lod === 'near', night = ctx.night, on = ctx.on, R = rng(616);
     const Mt = materials(night), sign = signs(night);
-    const k = kit(), kn = kit();              // kn: parts that never cast shadows (small furniture, lattice far from the action)
+    const thin = ctx.detail < 1; LO = thin; const keep = () => !thin || R() < ctx.detail;   // phones: fewer of the things that repeat
+    const k = kit(thin), kn = kit(thin);              // kn: parts that never cast shadows (small furniture, lattice far from the action)
     const A = poly(), B = poly();             // A: buildings and structures. B: ground-level surfaces (no shadow casting)
     const bulbs = [], lamps = [];             // [x, y, z, colour, size] glow points; lamps are the warm white ones
     const labels = [], anchors = {};
@@ -188,27 +192,45 @@
     const ripple = (x, z) => Math.sin(x * .31 + z * .07) * Math.sin(z * .23 - x * .05) + .5 * Math.sin(x * .9 + z * 1.3);
     const mound = (x, z) => Math.max(0, Math.sin(x * .021 + 1.3) * Math.sin(x * .047 + z * .03));
     const DEEP = -sea + .65, FALL = ctx.map ? .3 : .078;
+    const endF = x => { const f = Math.min(1, Math.min(x - X0, X1 - x) / 160); return f <= 0 ? 0 : f * f * (3 - 2 * f); };
     const sandY = (x, z) => {
       const zw = walkZ(x) + 10, zc = coastZ(x), v = Math.max(0, (z - zw) / (zc + 24 - zw));
       if (v > 1) return .05 + lift * Math.max(0, 1 - (z - zc - 24) / 6) - Math.min(DEEP, (z - zc - 24) * FALL);
-      return .05 + lift + .42 * Math.pow(1 - v, 1.6) + ripple(x, z) * .035 * (v < .86 ? 1 : 0) + mound(x, z) * Math.pow(Math.max(0, 1 - v * 1.8), 2) * .5;
+      const e = endF(x);          // the berm and the mounds settle to the flat of the city's own beach at either end
+      return .05 + lift + (.42 * Math.pow(1 - v, 1.6) + mound(x, z) * Math.pow(Math.max(0, 1 - v * 1.8), 2) * .5) * e + ripple(x, z) * .035 * (v < .86 ? 1 : 0) * e;
     };
     const sandTex = near ? sandMap() : null;
     {
-      const step = near ? 4 : 20, xs = []; for (let x = X0; x <= X1; x += step) xs.push(x);
-      const NA = near ? 38 : 9, NB = near ? 6 : 3, NR = NA + NB, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color(ctx.map ? (near ? '#fff4dc' : '#d6caaa') : '#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a');
+      const step = near ? (thin ? 8 : 4) : 20, xs = []; for (let x = X0; x <= X1; x += step) xs.push(x);
+      const NA = near ? 38 : 9, NB = near ? 6 : 3, NR = NA + NB, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color(ctx.map ? (near ? '#fff4dc' : '#d6caaa') : '#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a'), edge = new T.Color(ctx.map ? '#bfb59b' : '#9c9079');
       xs.forEach(x => {
         const zw = walkZ(x) + 10, zc = coastZ(x), out = DEEP / FALL / NB + .4;
         for (let r = 0; r <= NR; r++) {
           const z = r <= NA ? zw + (zc + 24 - zw) * (r / NA) ** .9 : zc + 24 + (r - NA) * out, v = (z - zw) / (zc + 24 - zw);
           P.push(x, sandY(x, z), z); UV.push(x / 44, z / 44);
           if (v < .72) c.copy(dry).lerp(damp, Math.max(0, (v - .55) / .17) * .5); else if (v < .9) c.copy(dry).lerp(damp, .5).lerp(wet, (v - .72) / .18); else c.copy(wet).lerp(deep, Math.min(1, (v - .9) / .3));
-          const n = .95 + .1 * Math.sin(x * .13 + z * .11); C.push(c.r * n, c.g * n, c.b * n);
+          // the last stretch at either end takes the colour of the city's own beach, so the two meet without a seam
+          const f = Math.min(1, Math.min(x - X0, X1 - x) / 160); if (f < 1 && v < 1.05) c.lerp(edge, (1 - f * f * (3 - 2 * f)) * (v < .9 ? 1 : .6));
+          const n = .95 + .1 * Math.sin(x * .13 + z * .11) * f; C.push(c.r * n, c.g * n, c.b * n);
         }
       });
       for (let i = 0; i < xs.length - 1; i++) for (let r = 0; r < NR; r++) { const a = i * (NR + 1) + r, b = a + NR + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();
       const m = new T.Mesh(g, std('#ffffff', .96, 0, { map: sandTex, vertexColors: true })); m.receiveShadow = true; m.name = 'Coney Island beach'; G.add(m);
+      // Either end: a wash of the city's own beach colour over the last stretch, thickening to the edge, so the
+      // district's textured sand and the plain beach beyond it meet without a seam.
+      if (near) {
+        const P3 = [], C3 = [], I3 = [], ec = new T.Color(ctx.map ? '#c2b89f' : '#8f8672'); let cols = 0, prev = -9;
+        xs.forEach((x, i) => {
+          const e = endF(x); if (e >= 1) { prev = -9; return; }
+          const zw = walkZ(x) + 10, zc = coastZ(x);
+          for (let r = 0; r <= NA; r++) { const z = zw + (zc + 24 - zw) * (r / NA) ** .9, v = (z - zw) / (zc + 24 - zw); P3.push(x, sandY(x, z) + .02, z); C3.push(ec.r, ec.g, ec.b, (1 - e) * Math.min(1, Math.max(0, (1 - v) / .12))); }
+          if (prev === i - 1) for (let r = 0; r < NA; r++) { const a = (cols - 1) * (NA + 1) + r, b2 = a + NA + 1; I3.push(a, a + 1, b2, b2, a + 1, b2 + 1); }
+          prev = i; cols++;
+        });
+        const g3 = new T.BufferGeometry(); g3.setAttribute('position', new T.Float32BufferAttribute(P3, 3)); g3.setAttribute('color', new T.Float32BufferAttribute(C3, 4)); g3.setIndex(I3); g3.computeVertexNormals();
+        const m3 = new T.Mesh(g3, std('#ffffff', .98, 0, { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m3.receiveShadow = true; m3.name = 'Coney Island beach ends'; G.add(m3);
+      }
       // the glassy band the swash has just drained from, then the foam: swash sliding up and back, surf rolling in
       const P2 = [], C2 = [], I2 = [];
       xs.forEach(x => { const zc = coastZ(x); [[4, 0], [12, .55], [20, .8], [27, .85]].forEach(([o, a]) => { const z = zc + o; P2.push(x, sandY(x, z) + .012, z); C2.push(.24, .21, .17, a); }); });
@@ -237,8 +259,20 @@
         const [ax, az] = gr[s], [bx, bz] = gr[s + 1], n = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 1.3));
         for (let i = 0; i < n; i++) for (const off of [-1.5, 0, 1.5]) {
           const u = i / n, x = ax + (bx - ax) * u + (R() - .5) * 1.4 + off * (bz - az) / Math.hypot(bx - ax, bz - az), z = az + (bz - az) * u + (R() - .5) * 1.4 - off * (bx - ax) / Math.hypot(bx - ax, bz - az);
-          kn.stone(Mt.matte, R() < .5 ? '#3e3c38' : '#4b4842', x, Math.max(sandY(x, z), sea) + (off ? -.05 : .35) + R() * .3, z, 1 + R() * .9, R() * 6);
+          if (keep()) kn.stone(Mt.matte, R() < .5 ? '#3e3c38' : '#4b4842', x, Math.max(sandY(x, z), sea) + (off ? -.05 : .35) + R() * .3, z, 1 + R() * .9, R() * 6);
         }
+      }
+    }
+
+    // Where the shared city's land runs out past the shoreline under the groynes (flat, at street level), the
+    // district lays wet sand over it and heaps rock along its seaward edges, so no bare land shows in the surf.
+    for (const r of (DATA.spits || []).map(pts)) {
+      B.cap(r, lift + .11, '#7d6f59');
+      if (!near) continue;
+      for (let i = 0; i < r.length - 1; i++) {
+        const [ax, az] = r[i], [bx, bz] = r[i + 1]; if (az < coastZ(ax) + 34 && bz < coastZ(bx) + 34) continue;
+        const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.5));
+        for (let q = 0; q <= n; q++) { const u = q / n, x = ax + (bx - ax) * u, z = az + (bz - az) * u; if (z > coastZ(x) + 30 && keep()) kn.stone(Mt.matte, R() < .5 ? '#3e3c38' : '#4b4842', x + (R() - .5) * 1.6, lift + .15 + R() * .3, z + (R() - .5) * 1.6, 1.1 + R() * .9, R() * 6); }
       }
     }
 
@@ -792,13 +826,49 @@
     }
     // The Cyclones' ballpark (2001): stands raked down to the field from the Surf Avenue side, the outfield open to the sea.
     function ballpark(b) {
-      const { ring } = b, pitch = pts(DATA.pitch), pc = centre(pitch);
+      const { ring } = b, pitch = pts(DATA.pitch), pc = centre(pitch), H0 = pitch.slice().sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]))[0];
       if (!on(2001)) return;
       const dField = p => { let d = 1e9; for (let i = 0; i < pitch.length; i++) { const a = pitch[i], c = pitch[(i + 1) % pitch.length], L2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (c[0] - a[0]) + (p[1] - a[1]) * (c[1] - a[1])) / (L2 || 1))); d = Math.min(d, Math.hypot(p[0] - a[0] - t * (c[0] - a[0]), p[1] - a[1] - t * (c[1] - a[1]))); } return d; };
       const top = p => 1.6 + Math.min(1, dField(p) / 34) * 11.5;
       // the building polygon, cut finer so the rake reads, as one sloped bowl of seats
       const fine = []; ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 12)); for (let q = 0; q < n; q++) fine.push([a[0] + (c[0] - a[0]) * q / n, a[1] + (c[1] - a[1]) * q / n]); });
-      A.walls(fine, 0, top, '#c9b08a'); A.cap(fine, top, '#2f6b52');
+      A.walls(fine, 0, top, '#c9b08a');
+      if (!near) A.cap(fine, top, '#2f6b52');
+      else {
+        // The seating bowl: a concrete rake with row upon row of green seats stepping up from the field, aisles
+        // between the sections, a cross-walk half-way up, and a canopy on posts over the back rows.
+        A.cap(fine, q => top(q) - .14, '#a9a69d');
+        const n0 = pitch.length, stand = pitch.map((a, i) => { const c = pitch[(i + 1) % n0], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, L = Math.hypot(c[0] - a[0], c[1] - a[1]); let nx = (c[1] - a[1]) / L, nz = -(c[0] - a[0]) / L; if ((mx - pc[0]) * nx + (mz - pc[1]) * nz < 0) { nx = -nx; nz = -nz; } return pip(mx + nx * 9, mz + nz * 9, fine) ? [nx, nz, L] : null; });
+        let i0 = stand.findIndex(e => !e); if (i0 < 0) i0 = 0;
+        const side = [];        // samples along the stand side of the field's edge: [x, z, nx, nz]
+        for (let q = 1; q <= n0; q++) {
+          const i = (i0 + q) % n0, e = stand[i]; if (!e) { if (side.length && side[side.length - 1]) side.push(null); continue; }
+          const a = pitch[i], c = pitch[(i + 1) % n0], m = Math.max(1, Math.round(e[2] / 4.2));
+          for (let j = 0; j <= m; j++) side.push([a[0] + (c[0] - a[0]) * j / m, a[1] + (c[1] - a[1]) * j / m, e[0], e[1]]);
+          const nx = stand[(i + 1) % n0];
+          if (nx && (nx[0] !== e[0] || nx[1] !== e[1])) for (let j = 1; j < 5; j++) { const u = j / 5, vx = e[0] + (nx[0] - e[0]) * u, vz = e[1] + (nx[1] - e[1]) * u, vl = Math.hypot(vx, vz) || 1; side.push([c[0], c[1], vx / vl, vz / vl]); }
+        }
+        const seat = ['#2f7a55', '#2a6f4d', '#34805a'], at = (sm, d) => [sm[0] + sm[2] * d, sm[1] + sm[3] * d];
+        for (let row = 0, d = 2.6; d < 33.5; d += .92, row++) {
+          const walkway = d > 15.4 && d < 17.6;
+          for (let i = 0; i < side.length - 1; i++) {
+            const a = side[i], c = side[i + 1]; if (!a || !c) continue;
+            const p = at(a, d), q = at(c, d), p2 = at(a, d + .66), q2 = at(c, d + .66); if (!pip((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, fine) || !pip((p2[0] + q2[0]) / 2, (p2[1] + q2[1]) / 2, fine)) continue;
+            const y = top(p) + .12, aisle = i % 6 === 0 || walkway, col = aisle ? '#b9b6ad' : seat[(Math.floor(i / 6) + (d > 17.6 ? 1 : 0)) % 3];
+            A.quad([p[0], y, p[1]], [q[0], y, q[1]], [q2[0], y, q2[1]], [p2[0], y, p2[1]], col);
+            if (!aisle) A.quad([p2[0], y, p2[1]], [q2[0], y, q2[1]], [q2[0], y + .42, q2[1]], [p2[0], y + .42, p2[1]], '#235c41');
+          }
+        }
+        for (let i = 0; i < side.length - 1; i++) {
+          const a = side[i], c = side[i + 1]; if (!a || !c) continue;
+          const p = at(a, 27), q = at(c, 27), p2 = at(a, 38), q2 = at(c, 38); if (!pip((p2[0] + q2[0]) / 2 - a[2] * 4, (p2[1] + q2[1]) / 2 - a[3] * 4, fine)) continue;
+          A.quad([p[0], 19.4, p[1]], [q[0], 19.4, q[1]], [q2[0], 17.8, q2[1]], [p2[0], 17.8, p2[1]], '#e3e0d8'); A.quad([p2[0], 17.8, p2[1]], [q2[0], 17.8, q2[1]], [q[0], 19.4, q[1]], [p[0], 19.4, p[1]], '#c9c6be');
+          if (i % 3 === 0) { const f = at(a, 36.5); kn.cyl(Mt.metal, '#d9d6cf', f[0], 15.6, f[1], .16, 4.6); }
+        }
+        // the press box over home plate
+        const hs = side.filter(Boolean).sort((a, c) => Math.hypot(a[0] - H0[0], a[1] - H0[1]) - Math.hypot(c[0] - H0[0], c[1] - H0[1]))[0];
+        if (hs) { const u0 = [pc[0] - H0[0], pc[1] - H0[1]], ul = Math.hypot(...u0), bx = H0[0] - u0[0] / ul * 30, bz = H0[1] - u0[1] / ul * 30; k.box(Mt.paint, '#274f7a', bx, 15.2, bz, 22, 3.2, 5, 0, Math.atan2(u0[0], u0[1]), 0); k.box(Mt.glass || Mt.metal, '#1a2630', bx + u0[0] / ul * 2.55, 15.5, bz + u0[1] / ul * 2.55, 21, 1.6, .1, 0, Math.atan2(u0[0], u0[1]), 0); }
+      }
       B.cap(pitch, padY + .1, '#3f7a3a');
       // the diamond: home plate in the north-west corner, second base toward the sea
       const home = pitch.slice().sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]))[0], H = [home[0] + 9, home[1] + 9], ax = pc[0] - H[0], az = pc[1] - H[1], al = Math.hypot(ax, az), u = [ax / al, az / al], v = [-u[1], u[0]];
@@ -928,6 +998,27 @@
     }
 
     // ---- meshes
+    // ---- Surf Avenue: lane paint, crosswalks at the side streets, traffic, parked cars, people on the pavements
+    // and along the boardwalk (K.districts.life). A scene that brings its own leaves them out.
+    if (near) {
+      const SX = [-170, -85, 6, 111, 258, 380], atX = x => SX.some(q => Math.abs(x - q) < 13), yP = ctx.map ? .66 : .07;
+      const cl = []; for (let x = -640; x <= 440; x += 8) cl.push([x, surfZ(x)]);
+      for (let i = 0; i < cl.length - 1; i++) {
+        const [ax, az] = cl[i], [bx, bz] = cl[i + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L; if (atX((ax + bx) / 2)) continue;
+        for (const o of [-.16, .16]) B.ribbon([[ax + nx * o, yP, az + nz * o], [bx + nx * o, yP, bz + nz * o]], .12, '#d6ae3a');
+        for (const o of [-3.3, 3.3]) B.ribbon([[ax + nx * o, yP, az + nz * o], [ax + (bx - ax) * .4 + nx * o, yP, az + (bz - az) * .4 + nz * o]], .12, '#e8e6df');
+      }
+      for (const q of SX) for (const sd of [-11, 11]) { const x = q + sd, z0 = surfZ(x); for (let o = -8.4; o <= 8.4; o += 1.2) B.ribbon([[x - 1.5, yP, z0 + o], [x + 1.5, yP, z0 + o]], .6, '#e8e6df'); B.ribbon([[x + Math.sign(sd) * 2.6, yP, z0 + (sd < 0 ? .3 : -8.6)], [x + Math.sign(sd) * 2.6, yP, z0 + (sd < 0 ? 8.6 : -.3)]], .45, '#e8e6df'); }
+      const life = K.districts.life;
+      if (life && ctx.has('traffic')) {
+        const parked = []; for (let x = -620; x < 430; x += 6.4) for (const sd of [-1, 1]) if (!atX(x) && !atX(x + 5) && R() < .62) parked.push([x, surfZ(x) + sd * 8.5, sd > 0 ? pi / 2 : -pi / 2]);
+        life.traffic(G, ctx, { lines: [{ pts: cl, lanes: 2, cls: 1, speed: 9, shift: 3.4 }, { pts: cl.slice().reverse(), lanes: 2, cls: 1, speed: 9, shift: 3.4 }], cars: 30, taxi: .15, buses: 1, parked: parked.filter(keep), y: ctx.map ? .6 : .05 });
+      }
+      if (life && ctx.has('crowd')) {
+        const bw = []; for (let x = -640; x <= 520; x += 20) bw.push([x, walkZ(x)]);
+        life.people(G, ctx, { paths: [{ pts: bw, half: 8.5 }, { pts: cl.map(([x, z]) => [x, z + 12.6]), half: 1.3 }, { pts: cl.map(([x, z]) => [x, z - 12.6]), half: 1.3 }], walkers: 230, y: (x, z) => z > walkZ(x) - HALF - .5 ? DECK : (ctx.map ? .64 : .17) });
+      }
+    }
     const mA = A.mesh(std('#fff', .82, .02, { vertexColors: true }), true); mA.name = 'Coney Island buildings'; G.add(mA);
     const mB = B.mesh(std('#fff', .92, 0, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false); mB.name = 'Coney Island ground'; G.add(mB);
     if (shop.n) G.add(shop.mesh(night ? new T.MeshBasicMaterial({ vertexColors: true, color: '#e0a860' }) : std('#fff', .15, .5, { vertexColors: true }), false));
@@ -961,5 +1052,8 @@
     name: 'Coney Island', at: DATA.at, r: 1080, build,
     footprint: DATA.foot.map(f => pts(f).map(([x, z]) => D0.toLL(x, z))),
     keepTree: (x, z) => z < surfZ(x) + 20 && x > -360 && x < 390,
+    // terrain: the boardwalk's deck, the sand beyond it
+    height: (x, z, a) => x < X0 || x > X1 ? 0 : z > walkZ(x) + HALF ? Math.max(0, a.sandY ? a.sandY(x, z) : 0) : z > walkZ(x) - HALF ? DECK : 0,
+    budget: { near: 540000, far: 40000, phone: 310000 },
   });
 })();
