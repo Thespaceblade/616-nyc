@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   if (!window.SC || !SC.times) return;
-  const { T, std, rng, cv, tex, C, GRID, UP, EAST, Batch } = K;
+  const { T, std, rng, C, GRID, UP, EAST } = K;
   const PI = Math.PI;
   const at2 = (e, u) => [EAST[0] * e + UP[0] * u, EAST[1] * e + UP[1] * u];
   const toEU = (x, z) => [x * EAST[0] + z * EAST[1], x * UP[0] + z * UP[1]];
@@ -220,112 +220,6 @@
     return tris;
   }
 
-  // ------------------------------------------------------------------ billboards: one atlas of invented 2011 ads
-  const ADS = [
-    ['show', 'SKYLARK', 'THE NEW MUSICAL', '#0c0a0a', '#e6b84a'], ['show', 'THE LANTERN', 'NOW ON BROADWAY', '#3a0508', '#ffe2a0'],
-    ['show', 'CROWN STREET', 'TONY AWARD WINNER', '#0d1830', '#f7f2e8'], ['show', 'MIDNIGHT REVUE', 'TICKETS NOW', '#1b0b2b', '#ff6ad5'],
-    ['soda', 'FIZZ', 'OPEN A SMILE', '#d8141c', '#ffffff'], ['soda', 'POLAR', 'ICE COLD', '#0a3c96', '#ffffff'],
-    ['tech', 'VANTA 3D', 'SEE IT IN 3D', '#04122e', '#53d2ff'], ['tech', 'KORVA', 'THE NEW SMARTPHONE', '#101010', '#ffffff'],
-    ['tech', 'HALCYON HD', 'FULL HD LED TV', '#1a1a1a', '#9cf06b'], ['wireless', 'NOVA', '4G', '#e2007a', '#ffffff'],
-    ['wireless', 'ORBIT 7', '4G LTE', '#ff6a00', '#ffffff'], ['fashion', 'ASTOR & LANE', 'NEW YORK', '#f2f0ec', '#111111'],
-    ['fashion', 'DENIM 47', 'SPRING 2011', '#24395e', '#f3e9d2'], ['film', 'IRON TIDE', 'JULY 2011', '#0b1c24', '#f28c28'],
-    ['film', 'NIGHT HARBOR', 'IN THEATERS FRIDAY', '#161616', '#e9e2cf'], ['film', 'STARFALL', 'SUMMER 2011 IN 3D', '#060b1e', '#9ec4ff'],
-    ['bank', 'MERIDIAN BANK', 'BANKING FOR NEW YORK', '#0d6b3a', '#ffffff'], ['bank', 'SUMMIT LIFE', 'PLAN AHEAD', '#003b6f', '#ffd24a'],
-    ['news', 'CHANNEL 9', 'LIVE', '#b8000c', '#ffffff'], ['candy', 'CHOCO JOY', 'WORLD', '#ffd200', '#5a2a12'],
-    ['watch', 'WESTHOLM', 'GENEVE', '#0a0a0a', '#d9b45a'], ['air', 'BLUE LINE', 'FLY NONSTOP', '#2a8fd6', '#ffffff'],
-    ['tv', 'THE PRECINCT', 'TUESDAYS 10/9c', '#2b0f3d', '#ffffff'], ['toy', 'TOYTOWN', 'TIMES SQUARE', '#ffffff', '#e8212b'],
-    ['soda', 'GINGER GOLD', 'REFRESH', '#0f5a2a', '#ffe9a6'], ['fashion', 'LUMEN', 'EYEWEAR', '#d9d4cc', '#222222'],
-    ['tech', 'PARAGON', 'CAMERAS', '#111111', '#ff2a2a'], ['show', 'BROADWAY BEAT', 'NOW PLAYING', '#000000', '#ffffff'],
-  ];
-  function paintAd(g, x, y, w, h, ad, R) {
-    const [type, title, sub, bg, fg] = ad;
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, bg); grd.addColorStop(1, shade(bg, -.35));
-    g.fillStyle = grd; g.fillRect(x, y, w, h);
-    const big = Math.min(h * .42, w / Math.max(3, title.length * .62));
-    const cx = x + w / 2, wide = w / h > 1.6, tall = h / w > 1.4;
-    g.globalAlpha = 1;
-    if (type === 'soda') { g.strokeStyle = fg; g.lineWidth = h * .05; g.beginPath(); g.moveTo(x, y + h * .72); g.bezierCurveTo(x + w * .3, y + h * .45, x + w * .6, y + h * .95, x + w, y + h * .6); g.stroke(); drawBottle(g, wide ? x + w * .85 : cx, y + h * .55, h * .4, fg); }
-    if (type === 'tech') { g.fillStyle = fg; g.globalAlpha = .18; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x + w * R(), y + h * R(), h * (.1 + R() * .3), 0, 7); g.fill(); } g.globalAlpha = 1; g.fillStyle = '#05070a'; g.strokeStyle = fg; g.lineWidth = 3; const pw = wide ? h * .5 : w * .55; g.fillRect(wide ? x + w * .75 - pw / 2 : cx - pw / 2, y + h * .14, pw, pw * .6); g.strokeRect(wide ? x + w * .75 - pw / 2 : cx - pw / 2, y + h * .14, pw, pw * .6); }
-    if (type === 'fashion' || type === 'watch' || type === 'film') {   // silhouette of a figure / product, poster style
-      g.fillStyle = type === 'film' ? shade(fg, -.2) : fg; g.globalAlpha = type === 'film' ? .55 : .85;
-      const fx = wide ? x + w * .78 : cx, fh = h * .78; g.beginPath(); g.arc(fx, y + h * .2, fh * .09, 0, 7); g.fill();
-      g.beginPath(); g.moveTo(fx - fh * .16, y + h * .3); g.lineTo(fx + fh * .16, y + h * .3); g.lineTo(fx + fh * .12, y + h); g.lineTo(fx - fh * .12, y + h); g.fill(); g.globalAlpha = 1;
-      if (type === 'film') { const gl = g.createRadialGradient(fx, y + h * .4, 2, fx, y + h * .4, h * .7); gl.addColorStop(0, 'rgba(255,170,60,.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(x, y, w, h); }
-    }
-    if (type === 'wireless') { g.fillStyle = shade(bg, .25); g.beginPath(); g.arc(x + w * .8, y + h * .5, h * .6, 0, 7); g.fill(); }
-    if (type === 'candy' || type === 'toy') { const cs = ['#e8212b', '#1f5fd6', '#13a34a', '#ff8a00', '#8a2be2']; for (let i = 0; i < 14; i++) { g.fillStyle = cs[i % 5]; g.beginPath(); g.arc(x + w * R(), y + h * R(), h * (.04 + R() * .07), 0, 7); g.fill(); } }
-    if (type === 'news') { g.fillStyle = '#111'; g.fillRect(x, y + h * .72, w, h * .28); g.fillStyle = '#fff'; g.font = `700 ${h * .16}px Arial, sans-serif`; g.textAlign = 'left'; g.fillText('BREAKING NEWS  •  WEATHER  •  TRAFFIC', x + w * .03, y + h * .91); }
-    if (type === 'show') { g.strokeStyle = fg; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, w - 12, h - 12); for (let i = 0; i < 18; i++) { g.fillStyle = fg; g.globalAlpha = .5; g.beginPath(); g.arc(x + 14 + i * (w - 28) / 17, y + 13, 2.6, 0, 7); g.fill(); g.beginPath(); g.arc(x + 14 + i * (w - 28) / 17, y + h - 13, 2.6, 0, 7); g.fill(); } g.globalAlpha = 1; }
-    if (type === 'bank' || type === 'air') { g.fillStyle = fg; g.beginPath(); g.arc(wide ? x + h * .5 : cx, wide ? y + h / 2 : y + h * .25, h * (wide ? .3 : .13), 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(wide ? x + h * .5 : cx, wide ? y + h / 2 : y + h * .25, h * (wide ? .17 : .07), 0, 7); g.fill(); }
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tx = wide && type !== 'show' ? x + w * .42 : cx, maxW = wide ? w * .62 : w * .9;
-    g.font = `${type === 'show' || type === 'watch' ? 'italic 700' : '900'} ${big}px ${type === 'show' || type === 'watch' ? 'Georgia, serif' : 'Arial Black, Impact, sans-serif'}`;
-    g.fillText(title, tx, y + h * (tall ? .62 : .46), maxW);
-    g.font = `700 ${Math.max(9, big * .34)}px Arial, sans-serif`;
-    g.fillText(sub, tx, y + h * (tall ? .8 : .76), maxW);
-    g.restore();
-  }
-  function shade(hex, k) { const c = C(hex); return '#' + (k > 0 ? c.lerp(C('#ffffff'), k) : c.multiplyScalar(1 + k)).getHexString(); }
-  function drawBottle(g, x, y, h, col) { g.fillStyle = col; g.beginPath(); g.moveTo(x - h * .05, y - h * .5); g.lineTo(x + h * .05, y - h * .5); g.lineTo(x + h * .06, y - h * .3); g.quadraticCurveTo(x + h * .15, y - h * .2, x + h * .12, y + h * .5); g.lineTo(x - h * .12, y + h * .5); g.quadraticCurveTo(x - h * .15, y - h * .2, x - h * .06, y - h * .3); g.fill(); }
-
-  function adAtlas() {
-    const R = rng(2011), W = 2048, H = 2048, cells = [];
-    const rows = [256, 256, 256, 256, 256, 256, 512];
-    const c = cv(W, H, g => {
-      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-      let y = 0, n = 0;
-      rows.forEach((rh, ri) => {
-        let x = 0;
-        const widths = ri === 6 ? [256, 256, 192, 192, 256, 384, 512] : ri % 2 ? [512, 256, 768, 512] : [1024, 256, 384, 384];
-        for (const w0 of widths) {
-          const w = Math.min(w0, W - x); if (w < 96) break;
-          const ad = ADS[(n * 7 + ri * 3) % ADS.length]; n++;
-          paintAd(g, x + 2, y + 2, w - 4, rh - 4, ad, R);
-          cells.push({ u0: (x + 3) / W, u1: (x + w - 3) / W, v0: 1 - (y + rh - 3) / H, v1: 1 - (y + 3) / H, a: w / rh });
-          x += w;
-        }
-        y += rh;
-      });
-    });
-    const t = tex(c); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 8;
-    return { t, cells };
-  }
-  // Ground-floor fascias of the period: souvenir shops, delis, electronics, ticket and food counters.
-  const STORES = ['NYC GIFTS & SOUVENIRS', 'ELECTRONICS • CAMERAS', 'PHARMACY 24 HRS', 'PIZZA • BY THE SLICE', 'BROADWAY STEAKHOUSE', 'TIMES SQ DELI', 'DISCOUNT THEATRE TICKETS',
-    'BURGER HOUSE', 'CANDY WORLD', 'SPORTSWEAR', 'BANK • ATM', 'COFFEE • ESPRESSO', 'HOTEL ENTRANCE', 'DENIM OUTLET', 'SUNGLASSES • HATS', 'BROADWAY CAFE', 'NEWS • SNACKS',
-    'COSMETICS', 'SHOES', 'BAGELS • SALADS', 'NEW YORK T-SHIRTS', 'FAMILY RESTAURANT', 'MUSIC • DVD', 'WATCHES • JEWELRY', 'CELL PHONES', 'SEAFOOD GRILL', 'FROZEN YOGURT', 'LUGGAGE', 'TOYS', 'GELATO', 'SPORTS BAR', 'GIFTS'];
-  function storeAtlas() {
-    const pal = [['#c8102e', '#fff'], ['#0f0f10', '#ffd200'], ['#1d4f9c', '#fff'], ['#ffffff', '#c8102e'], ['#0b6b3a', '#fff'], ['#f2c400', '#111'], ['#5b1a6e', '#fff'], ['#222', '#7fd0ff']];
-    const cells = [], c = cv(1024, 1024, g => {
-      STORES.forEach((t, i) => {
-        const x = (i % 2) * 512, y = Math.floor(i / 2) * 64, [bg, fg] = pal[(i * 3) % pal.length];
-        g.fillStyle = bg; g.fillRect(x + 1, y + 1, 510, 62); g.strokeStyle = fg; g.globalAlpha = .5; g.strokeRect(x + 5, y + 5, 502, 54); g.globalAlpha = 1;
-        g.fillStyle = fg; g.font = '800 38px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 256, y + 33, 480);
-        cells.push({ u0: (x + 2) / 1024, u1: (x + 510) / 1024, v0: 1 - (y + 63) / 1024, v1: 1 - (y + 1) / 1024 });
-      });
-    });
-    const t = tex(c); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return { t, cells };
-  }
-  // LED video wall frames: each screen shows its own frame and all step together.
-  function videoTex() {
-    const R = rng(77), F = 8, c = cv(256 * F, 256, g => {
-      for (let i = 0; i < F; i++) {
-        const x = i * 256, hue = (i * 47) % 360, gr = g.createLinearGradient(x, 0, x + 256, 256);
-        gr.addColorStop(0, `hsl(${hue},85%,48%)`); gr.addColorStop(1, `hsl(${(hue + 70) % 360},90%,22%)`);
-        g.fillStyle = gr; g.fillRect(x, 0, 256, 256);
-        for (let k = 0; k < 7; k++) { g.fillStyle = `hsla(${(hue + k * 30) % 360},100%,${55 + R() * 30}%,.35)`; g.beginPath(); g.arc(x + R() * 256, R() * 256, 20 + R() * 70, 0, 7); g.fill(); }
-        g.fillStyle = '#fff'; g.font = '900 54px Arial Black, Impact, sans-serif'; g.textAlign = 'center';
-        g.fillText(['LIVE', 'HD', 'NEW', '24/7', 'NYC', 'WOW', 'ON AIR', '3D'][i], x + 128, 150);
-      }
-    });
-    const t = tex(c); t.repeat.set(1 / F, 1); t.wrapS = T.RepeatWrapping; return { t, F };
-  }
-  function tickerTex(text, col) {
-    const c = cv(2048, 64, g => { g.fillStyle = '#050505'; g.fillRect(0, 0, 2048, 64); g.fillStyle = col; g.font = '700 44px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(text, 10, 34); });
-    const t = tex(c); t.wrapS = T.RepeatWrapping; return t;
-  }
-
   // ------------------------------------------------------------------ geometry tests on the survey
   function surveyTests(D) {
     const prep = list => (list || []).map(p => p.map(r => { const pts = K.toPts(r); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { pts, bb: [x0, x1, z0, z1] }; }));
@@ -343,12 +237,7 @@
     // Clear late-April afternoon (the scene was filmed in Times Square on 23 April 2011): the shared 'day' look.
     // Steve stops in Seventh Avenue at the north end of the square, just south of 47th Street.
     const HE = .5, HU = 148, H = at2(HE, HU);
-    const tk = D.b.find(b => b[1] > 2011 && b[0] < 80 && (() => { const p = K.toPts(b[2]); let x = 0, z = 0; p.forEach(q => { x += q[0]; z += q[1]; }); x /= p.length; z /= p.length; return Math.hypot(x - 48, z + 125) < 14; })());
-    let TK = { e: -19, u: 133, w: 10.5, l: 21 };
-    if (tk) {
-      const p = K.toPts(tk[2]).map(([x, z]) => toEU(x, z)); const es = p.map(q => q[0]), us = p.map(q => q[1]);
-      TK = { e: (Math.min(...es) + Math.max(...es)) / 2, u: (Math.min(...us) + Math.max(...us)) / 2, w: Math.min(12, Math.max(...es) - Math.min(...es)), l: Math.min(24, Math.max(...us) - Math.min(...us)) };
-    }
+    let TK = { e: -19, u: 133, w: 10.5, l: 21 };          // the red steps (the district's survey replaces this below)
     const eB = u => -43 - .234 * (u - 150);   // Broadway's line through the bowtie, from the survey
     { const c0 = at2(TK.e, TK.u); S.streetCut = [[H[0], H[1], 14], [c0[0], c0[1], 30]]; for (let u = -240; u <= 110; u += 30) { const q = at2(eB(u), u); S.streetCut.push([q[0], q[1], 12]); } }
     const B = SC._h.base(S, D, 'day', { shadow: 300, at: [H[0], 0, H[1]] });
@@ -357,183 +246,17 @@
 
     const A = workshop(S, true), Far = workshop(S, false, .5);
 
-    // ---------------------------------------------------------------- the 2010-11 plaza surface
-    // Broadway from 42nd to 47th was a car-free plaza painted with Molly Dilworth's "Cool Water, Hot Island"
-    // (July 2010 - June 2011): blocky river of blues and pale tones. Duffy Square: pale granite.
-    {
-      const pr = rng(19), pal = ['#24507e', '#2f659a', '#4581b4', '#6aa0cb', '#9cc3dc', '#c9dde6', '#1b3c63', '#3a72a6'];
-      const map = tex(cv(512, 512, g => { for (let y = 0; y < 512; y += 16) for (let x = 0; x < 512; x += 16) { const n = Math.sin(x * .021 + y * .013) + Math.sin(y * .031 - x * .007) + pr() * 1.2; g.fillStyle = pal[Math.max(0, Math.min(pal.length - 1, Math.floor((n + 2) * 1.9)))]; g.fillRect(x, y, 16, 16); } for (let i = 0; i < 9000; i++) { g.fillStyle = pr() < .5 ? 'rgba(0,0,0,.06)' : 'rgba(255,255,255,.07)'; g.fillRect(pr() * 512, pr() * 512, 2, 2); } }));
-      const gran = tex(cv(256, 256, g => { g.fillStyle = '#b9b5ad'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 6000; i++) { const v = 150 + pr() * 60 | 0; g.fillStyle = `rgba(${v},${v - 3},${v - 8},.35)`; g.fillRect(pr() * 256, pr() * 256, 2, 2); } g.strokeStyle = 'rgba(80,78,72,.4)'; for (let k = 0; k <= 256; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.stroke(); g.beginPath(); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); } }));
-      const bp = new Batch(), bg = new Batch(), cs = 3;
-      for (let u = -262; u < 160; u += cs) {
-        let run = null;
-        const flush = () => { if (!run) return; const [b, e0, e1] = run; const q = (e, uu) => { const [x, z] = at2(e, uu); return [x, .19, z]; }; const sc = b === bp ? 48 : 8; b.quad(q(e0, u + cs), q(e1, u + cs), q(e1, u), q(e0, u), [0, 1, 0], [[e0 / sc, (u + cs) / sc], [e1 / sc, (u + cs) / sc], [e1 / sc, u / sc], [e0 / sc, u / sc]].map(([a, c]) => [a, -c])); run = null; };
-        for (let e = -70; e < 50; e += cs) {
-          const [x, z] = at2(e + cs / 2, u + cs / 2);
-          let b = null;
-          if (!ST.road(x, z) && open(x, z)) {
-            if (ST.park(x, z) && Math.hypot(e - TK.e, u - TK.u) < 40) b = bg;
-            else if (Math.abs(e + cs / 2 - eB(u)) < 12 && u < 150) b = bp;
-          }
-          if (run && run[0] === b) run[2] = e + cs; else { flush(); if (b) run = [b, e, e + cs]; }
-        }
-        flush();
-      }
-      // quads above were wound for -y; flip them to face up
-      for (const b of [bp, bg]) for (let i = 0; i < b.i.length; i += 3) { const t = b.i[i + 1]; b.i[i + 1] = b.i[i + 2]; b.i[i + 2] = t; }
-      if (bp.i.length) { const m = bp.mesh(std('#ffffff', .82, 0, { map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), false); m.receiveShadow = true; m.name = 'Plaza paint'; S.add(m); }
-      if (bg.i.length) { const m = bg.mesh(std('#ffffff', .86, 0, { map: gran, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), false); m.receiveShadow = true; m.name = 'Duffy Square paving'; S.add(m); }
-    }
+    // ---------------------------------------------------------------- the place
+    // Times Square is a district of the shared city (districts/times.js): the plazas, the signs and screens, One
+    // Times Square, the red steps and Duffy Square are its. This scene brings only the afternoon Steve ran into:
+    // the stopped traffic, the SUVs, the cast and the onlookers.
+    const TS = K.districts.use(S, D, 'times', { without: ['traffic', 'crowd'] });
+    if (TS.anchors.tkts) TK = TS.anchors.tkts;
 
     // ---------------------------------------------------------------- Broadway and Seventh Avenue frame
     const bandOf = (u, m = 30) => [Math.min(eB(u), 5) - m, Math.max(eB(u), 5) + m];
 
-    // ---------------------------------------------------------------- billboards and screens
-    const atlas = adAtlas(), vid = videoTex();
-    const adMat = std('#fff', .5, 0, { map: atlas.t, emissiveMap: atlas.t, emissive: '#ffffff', emissiveIntensity: .95 });
-    const vidMat = std('#fff', .4, 0, { map: vid.t, emissiveMap: vid.t, emissive: '#ffffff', emissiveIntensity: 1.25 });
-    S.up(t => { vid.t.offset.x = Math.floor(t / 3.2) / vid.F; });
-    const bAd = new Batch(), bVid = new Batch(), bSt = new Batch(), frames = workshop(S, false), stores = storeAtlas();
-    let nAds = 0; const dbg = { band: 0, open: 0, surf: 0, ok: 0, lots: 0 };
-    function quad(batch, c, n, w, h, uv) {   // c centre [x,y,z], n outward normal [nx,nz]
-      const r = [n[1], 0, -n[0]], hw = w / 2, hh = h / 2;
-      const P = (a, b) => [c[0] + r[0] * a, c[1] + b, c[2] + r[2] * a];
-      batch.quad(P(-hw, -hh), P(hw, -hh), P(hw, hh), P(-hw, hh), [n[0], 0, n[1]], uv);
-    }
-    function sign(c, n, w, h, video) {
-      if (video) { const f = (R() * vid.F) | 0; quad(bVid, c, n, w, h, [[f, 0], [f + 1, 0], [f + 1, 1], [f, 1]]); }
-      else {
-        const a = w / h, fit = atlas.cells.filter(q => q.a / a < 1.45 && a / q.a < 1.45);
-        const q = (fit.length ? fit : atlas.cells)[(R() * (fit.length || atlas.cells.length)) | 0];
-        quad(bAd, c, n, w, h, [[q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1], [q.u0, q.v1]]);
-      }
-      // frame and backing box behind the face
-      const ry = Math.atan2(n[0], n[1]);
-      frames.at(c[0] - n[0] * .35, c[1], c[2] - n[1] * .35, ry, () => frames.box('#1b1c1e', 0, 0, 0, w + .4, h + .4, .6, frames.M.metal));
-      nAds++;
-    }
-    const ots = K.ll(D, 40.75629, -73.98647), otsLot = ix.near(ots[0], ots[1]);
-    for (const l of B.lots) {
-      const lu = toEU(l.x, l.z)[1];
-      if (lu < -285 || lu > 245) continue;
-      if (lu < -330 || lu > 290) continue;
-      const full = l === otsLot, r = l.ring;
-      const top = full ? l.h - 4 : l.h <= 32 ? l.h - .4 : l.h <= 115 ? Math.min(l.h - 2, 30 + R() * 45) : 28 + R() * 28;
-      if (top < 8) continue;
-      dbg.lots++;
-      for (let i = 0; i < r.length; i++) {
-        const a = r[i], b = r[(i + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-        if (L < 5.5) continue;
-        let nx = dz / L, nz = -dx / L;                               // pick the side that faces out of the lot
-        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-        if (SC._h.pip(mx + nx * .5, mz + nz * .5, r)) { nx = -nx; nz = -nz; }
-        if (SC._h.pip(mx + nx * .5, mz + nz * .5, r)) continue;
-        const px = mx + nx * 6, pz = mz + nz * 6, [pe, pu] = toEU(px, pz);
-        const bd = bandOf(pu, 42);
-        if (pu < -285 || pu > 245 || pe < bd[0] || pe > bd[1]) { dbg.band++; continue; }
-        if (!open(px, pz)) { dbg.open++; continue; }
-        dbg.ok++;
-        // ground-floor fascias along the frontage
-        for (let s0 = .6; s0 < L - 4; ) {
-          const w = Math.min(L - .6 - s0, 6 + R() * 9), q = stores.cells[(R() * stores.cells.length) | 0], h = Math.min(1.25, w / 7);
-          const cxp = a[0] + (dx / L) * (s0 + w / 2) + nx * .62, czp = a[1] + (dz / L) * (s0 + w / 2) + nz * .62;
-          quad(bSt, [cxp, 3.75, czp], [nx, nz], w, h, [[q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1], [q.u0, q.v1]]);
-          frames.at(cxp - nx * .3, 3.75, czp - nz * .3, Math.atan2(nx, nz), () => frames.box('#202124', 0, 0, 0, w + .2, h + .2, .5, frames.M.metal));
-          s0 += w + .4 + R() * 2;
-        }
-        // rows of panels from above the shopfronts to the top of the sign zone
-        const ux = dx / L, uz = dz / L;
-        let y = 5.4 + R() * .8;
-        while (y < top - 3) {
-          const rh = Math.min(top - y, full ? 8 + R() * 10 : 5 + R() * 11);
-          let s = .3;
-          while (s < L - 2) {
-            const w = Math.min(L - .3 - s, (R() < .3 ? L : 5 + R() * 20));
-            if (w < 2.5) break;
-            const off = .5 + R() * .9, cxp = a[0] + ux * (s + w / 2) + nx * off, czp = a[1] + uz * (s + w / 2) + nz * off;
-            const video = R() < .22, gap = .25;
-            if (w / rh > 4.2) { const k = Math.ceil(w / rh / 3.5); for (let j = 0; j < k; j++) { const ww = w / k, o2 = -w / 2 + ww * (j + .5); sign([cxp + ux * o2, y + rh / 2, czp + uz * o2], [nx, nz], ww - gap, rh - gap, video); } }
-            else if (rh / w > 2.4) { const k = Math.ceil(rh / w / 2); for (let j = 0; j < k; j++) { const hh = rh / k; sign([cxp, y + hh * (j + .5), czp], [nx, nz], w - gap, hh - gap, video); } }
-            else sign([cxp, y + rh / 2, czp], [nx, nz], w - gap, rh - gap, video);
-            s += w + .25;
-          }
-          y += rh + (R() < .2 ? .9 : .25);
-        }
-        // rooftop billboard on low buildings, on a steel frame
-        if (!full && l.h < 30 && L > 9 && R() < .65) {
-          const w = Math.min(L - 2, 12 + R() * 14), h = 7 + R() * 7, cx = mx - nx * 1.5, cz = mz - nz * 1.5;
-          sign([cx + nx * .2, l.h + 1.5 + h / 2, cz + nz * .2], [nx, nz], w, h, false);
-          for (let k = -1; k <= 1; k += 2) frames.rod('#3a3c3f', [cx + ux * k * w * .35 - nx * 2, l.h, cz + uz * k * w * .35 - nz * 2], [cx + ux * k * w * .35, l.h + 1.5 + h * .7, cz + uz * k * w * .35], .12, frames.M.metal);
-        }
-      }
-    }
-    if (bAd.i.length) { const m = bAd.mesh(adMat, false); m.name = 'Billboards'; S.add(m); }
-    if (bVid.i.length) { const m = bVid.mesh(vidMat, false); m.name = 'Video walls'; S.add(m); }
-    if (bSt.i.length) { const m = bSt.mesh(std('#fff', .55, 0, { map: stores.t, emissiveMap: stores.t, emissive: '#fff', emissiveIntensity: .55 }), false); m.name = 'Store fascias'; S.add(m); }
-    frames.finish('Sign frames');
-
-    // One Times Square: the news zipper round the lower floors, and the New Year's ball on its mast.
-    if (otsLot) {
-      const zt = tickerTex('  STOCKS CLOSE HIGHER ON STRONG EARNINGS  •  CITY PREPARES FOR MEMORIAL DAY WEEKEND  •  SUNNY, HIGH OF 68  •  SUBWAY SERVICE CHANGES THIS WEEKEND  •  NEW BRIDGE OPENS UPSTATE  •', '#ffb21c');
-      const zm = std('#fff', .5, 0, { map: zt, emissiveMap: zt, emissive: '#fff', emissiveIntensity: 1.4 });
-      const zb = new Batch(), r = otsLot.ring;
-      for (let i = 0; i < r.length; i++) {
-        const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2) continue;
-        let nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L; if (SC._h.pip((a[0] + b[0]) / 2 + nx * .5, (a[1] + b[1]) / 2 + nz * .5, r)) { nx = -nx; nz = -nz; }
-        const c = [(a[0] + b[0]) / 2 + nx * 1.3, 13.4, (a[1] + b[1]) / 2 + nz * 1.3];
-        quad(zb, c, [nx, nz], L + 1.2, 1.3, [[0, 0], [L / 60, 0], [L / 60, 1], [0, 1]]);
-      }
-      const zmsh = zb.mesh(zm, false); zmsh.name = 'News zipper'; S.add(zmsh);
-      S.up(t => { zt.offset.x = t * .045; });
-      const ball = new T.Mesh(new T.IcosahedronGeometry(1.85, 2), std('#e4f1ff', .15, .7, { emissive: '#bcd8ff', emissiveIntensity: .25, flatShading: true }));
-      ball.position.set(otsLot.x, otsLot.h + 9, otsLot.z); ball.name = 'Times Square ball'; S.add(ball);
-      A.cyl('#6b737a', otsLot.x, otsLot.h + 4, otsLot.z, .18, 8, A.M.metal);
-    }
-
-    // ---------------------------------------------------------------- Duffy Square: TKTS red steps, Father Duffy, George M. Cohan
-    const TKc = at2(TK.e, TK.u), steps = 27, rise = 4.9 / steps, tread = (TK.l - 3.2) / steps;
-    A.at(TKc[0], 0, TKc[1], UPT, () => {   // local +z = uptown; the steps rise to the north and face south down the square
-      const z0 = -TK.l / 2;
-      for (let i = 0; i < steps; i++) {
-        const y = (i + 1) * rise, z = z0 + (i + .5) * tread;
-        A.box('#c41018', 0, y - rise / 2, z, TK.w, rise, tread, A.M.redglass);
-        A.box('#ff3a30', 0, y - rise + .01, z - tread / 2 + .01, TK.w - .1, rise - .02, .02, A.M.lit);   // lit riser
-      }
-      const zt = z0 + steps * tread;
-      A.box('#b50e16', 0, 4.9 - .1, zt + 1.6, TK.w, .2, 3.2, A.M.redglass);                // top landing
-      for (const sx of [-1, 1]) {
-        A.box('#cfe3ea', sx * (TK.w / 2 + .03), 2.9, 0, .05, 1.0, TK.l - .2, A.M.clear);     // glass balustrade
-        A.box('#cfe3ea', sx * (TK.w / 2 + .03), 2.45 + .5, 0, .05, 5.9, .05, A.M.clear);
-        A.rod('#c9ced2', [sx * (TK.w / 2 + .03), rise + 1.05, z0], [sx * (TK.w / 2 + .03), 4.9 + 1.05, zt], .03, A.M.metal);
-      }
-      A.box('#9b0c12', 0, 2.4, zt + 1.5, TK.w - .2, 4.8, 3.0, A.M.paint);                // ticket booth under the top
-      for (let k = -3; k <= 3; k++) A.box('#14202a', k * 1.35, 1.75, zt + 3.02, 1.05, 1.3, .04, A.M.glass);
-      A.box('#ffffff', 0, 3.35, zt + 3.03, 4.2, .55, .03, A.M.lit);
-      // Father Duffy: bronze on a granite plinth in front of the tall Celtic cross, just north of the booth
-      A.box('#7f7a73', 0, .8, zt + 6.2, 2.2, 1.6, 1.8, A.M.matte); A.box('#8a857d', 0, 4.4, zt + 7.2, .7, 8.8, .6, A.M.matte);
-      A.box('#8a857d', 0, 7.0, zt + 7.2, 2.6, .6, .6, A.M.matte); A.cyl('#8a857d', 0, 7.0, zt + 7.2, .95, .35, A.M.matte, PI / 2);
-      // George M. Cohan at the south tip, facing 46th Street
-      A.box('#7f7a73', 0, 1.0, z0 - 7.5, 1.6, 2.0, 1.6, A.M.matte);
-    });
-    const bronze = '#5b4a33';
-    const duffy = at2(TK.e, TK.u + TK.l / 2 + 6.2 + 0), cohan = at2(TK.e, TK.u - TK.l / 2 - 7.5);
-    for (const [p, y, ry, sc] of [[duffy, 1.6, DOWN, 1.28], [cohan, 2.0, DOWN, 1.3]]) {
-      const f = CH.figure(S, 'civilian', p[0], p[1], { y, ry, scale: sc, outfit: 'tailored' });
-      f.traverse(o => { if (o.isMesh) o.material = A.M.metal.clone(); });
-      const bm = std(bronze, .45, .75); f.traverse(o => { if (o.isMesh) o.material = bm; });
-      POSE.rest(f);
-    }
-    // plaza furniture of the 2009-11 pedestrian plazas: tables, chairs, big steel planters
-    for (let k = 0; k < 70; k++) {
-      const e = -46 + R() * 44, u = -20 + R() * 150, [x, z] = at2(e, u);
-      if (!open(x, z) || ST.road(x, z) || Math.hypot(e - TK.e, u - TK.u) < 15) continue;
-      if (Math.hypot(x - H[0], z - H[1]) < 12) continue;
-      if (k % 5 === 0) { A.at(x, 0, z, GRID, () => { A.box('#56595c', 0, .45, 0, 1.3, .9, 3.6, A.M.metal); A.ball('#3e6a2e', 0, 1.05, 0, .75, .45, 1.7); }); continue; }
-      A.at(x, 0, z, R() * 6, () => {
-        A.cyl('#b9bcbe', 0, .72, 0, .38, .03, A.M.metal); A.cyl('#8d9094', 0, .36, 0, .03, .72, A.M.metal);
-        for (let j = 0; j < 3; j++) { const a = j * 2.1; A.at(Math.sin(a) * .75, 0, Math.cos(a) * .75, a + PI, () => { A.box('#a7aaad', 0, .45, 0, .42, .03, .42, A.M.metal); A.box('#a7aaad', 0, .7, -.2, .42, .5, .03, A.M.metal); for (const s of [-1, 1]) A.box('#7c8084', s * .18, .22, 0, .03, .45, .03, A.M.metal); }); }
-      });
-    }
+    const TKc = at2(TK.e, TK.u), steps = TK.steps || 27, rise = TK.rise || 4.9 / steps, tread = TK.tread || (TK.l - 3.2) / steps;
 
     // ---------------------------------------------------------------- traffic: stopped dead around him
     const SUV = [   // e, u, heading (rad), open doors — six black Suburbans box him in at the 47th Street crossing
@@ -677,10 +400,9 @@
     S.label('Steve Rogers', H[0], 2.6, H[1]);
     S.labelObj('Nick Fury', fury, 2.3);
     const s0 = suvs[2]; S.label('S.H.I.E.L.D. SUVs', s0.x, 3.2, s0.z);
-    S.label('TKTS red steps', TKc[0], 7.5, TKc[1]);
-    if (otsLot) S.label('One Times Square', otsLot.x, otsLot.h + 14, otsLot.z);
+    for (const [name, x, y, z] of TS.anchors.labels || []) { const q = TS.at([x, y, z]); S.label(name, q[0], q[1], q[2]); }
     { const p = at2(HE, HU - 120); S.label('Seventh Avenue', p[0], 3, p[1]); }
-    S.stats = { dbg, ads: nAds, crowd: people.length + close.length + seated.length, crowdTris: Math.round(crowdTris) };
+    S.stats = { ads: TS.anchors.signs, crowd: people.length + close.length + seated.length, crowdTris: Math.round(crowdTris) };
 
     // ---------------------------------------------------------------- camera: wide, push in, circle him, Fury, pull back
     S.near = .3;
