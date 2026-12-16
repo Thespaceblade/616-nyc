@@ -196,7 +196,7 @@
     const sandTex = near ? sandMap() : null;
     {
       const step = near ? 4 : 20, xs = []; for (let x = X0; x <= X1; x += step) xs.push(x);
-      const NA = near ? 38 : 9, NB = near ? 6 : 3, NR = NA + NB, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color('#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a');
+      const NA = near ? 38 : 9, NB = near ? 6 : 3, NR = NA + NB, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color(ctx.map ? (near ? '#fff4dc' : '#d6caaa') : '#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a');
       xs.forEach(x => {
         const zw = walkZ(x) + 10, zc = coastZ(x), out = DEEP / FALL / NB + .4;
         for (let r = 0; r <= NR; r++) {
@@ -816,7 +816,7 @@
         k.box(Mt.metal, '#3a3f44', x, 30.5, z, 6, 3, .5, 0, ry, 0);
         if (near) { for (let r = 0; r < 4; r++) { const m = new T.Mesh(ringG, new T.MeshBasicMaterial({ color: night ? ['#ff4fa0', '#ffd23a', '#3ad0ff', '#7dff6a'][(i + r) % 4] : ['#c9628f', '#c9b05a', '#5aa9c4', '#7dbd72'][(i + r) % 4] })); m.rotation.x = pi / 2; m.position.set(x, 12 + r * 3.6, z); G.add(m); } }
       });
-      anchors.ballpark = [pc[0], 0, pc[1]]; labels.push(['Maimonides Park', pc[0], 26, pc[1]]);
+      anchors.ballpark = [pc[0], 0, pc[1]]; labels.push(['Brooklyn Cyclones ballpark', pc[0], 26, pc[1]]);
     }
     // Stillwell Avenue terminal: the terracotta headhouse on Surf Avenue (1919 facade, rebuilt 2005) and the
     // triple-vaulted solar shed over eight tracks, with the elevated lines swinging out east and north.
