@@ -173,7 +173,7 @@
   })();
 
   // ---------- the dome
-  const VS = `// drawn at the far plane; engine.js leaves it alone because it names logdepthbuf_vertex
+  const VS = `// drawn first, at the far plane
     varying vec3 v;
     void main() { v = position; gl_Position = ( projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. ) ).xyww; }`;
   const FS = `
@@ -341,7 +341,7 @@
     if (FULL && !env) defines.SHAFTS = 1;
     if (env) defines.ENV_SKY = 1;
     return new T.ShaderMaterial({ uniforms: skyUniforms(o), vertexShader: VS, fragmentShader: FS, defines,
-      side: T.BackSide, depthWrite: false, depthTest: true, depthFunc: T.LessEqualDepth, fog: false });
+      side: T.BackSide, depthWrite: false, depthTest: false, fog: false });
   }
   // ---------- clouds, baked.
   // The layer is marched properly (many steps, light marched toward the sun) but only once, into a panorama of
@@ -639,7 +639,7 @@
     const mat = skyMaterial(o, false), u = mat.uniforms;
     if (scene.fog) u.mist.value.copy(scene.fog.color);
     const dome = add(new T.Mesh(domeGeo(), mat));
-    dome.renderOrder = 1000;   // after the city, so the clouds are only shaded where sky shows
+    dome.renderOrder = -1000;  // first, behind everything: some scenes lay water and backdrops over the sky without writing depth
     S.skyMesh = dome; S.skyKey = 'sky:' + JSON.stringify(preset || {});
 
     // set the shared haze values as this scene starts to draw, and clear them when it is done
