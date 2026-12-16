@@ -385,7 +385,7 @@ window.SC = (() => {
   // =============================================================== Staten Island Ferry
   function ferry(S, D) {
     const lib = ll(D, 40.68925, -74.04450);
-    const B = base(S, D, 'night', { shadow: 300, cut: [[lib[0], lib[1], 110]] }); L.liberty(S, lib[0], lib[1], 1, { ry: -.9 });
+    const B = base(S, D, 'night', { shadow: 300, cut: [[lib[0], lib[1], 320]] }); L.liberty(S, lib[0], lib[1], 1, { ry: -.9 });
     const wtc = ll(D, 40.71274, -74.01338), wl = B.ix.near(wtc[0], wtc[1]);
     if (wl) { const sp = cyl(1.2, 2.5, 124, std('#cfd6dc', .3, .9), 8); sp.position.set(wl.x, wl.h + 62, wl.z); S.add(sp); glow(S, '#fff', 20, wl.x, wl.h + 124, wl.z, .9); }
     const g = new T.Group(); g.rotation.y = -.75; S.add(g);
@@ -541,7 +541,7 @@ window.SC = (() => {
 
   // =============================================================== Statue of Liberty, 2024
   function liberty(S, D, copper) {
-    const B = base(S, D, 'night', { shadow: 220, cut: [[0, 0, 110]] });
+    const B = base(S, D, 'night', { shadow: 220, cut: [[0, 0, 320]] });
     const ry = -2.4;
     const st = L.liberty(S, 0, 0, 1, { ry, copper });
     const wtc = ll(D, 40.71274, -74.01338), wl = B.ix.near(wtc[0], wtc[1]);
