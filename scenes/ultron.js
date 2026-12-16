@@ -573,7 +573,7 @@
     // Natasha: black, red shoulder-length hair; squaring up.
     person(S, root, 'civilian', [25.2, FL, 10.8], face(25.2, 10.8) + .3, { pose: 'fight', outfit: 'mj', phase: .7 }, { '#282b39': '#16161a', '#161922': '#121216', '#301c19': '#8a2f1b', ...skinMap('#efc4a6') });
     // Clint: down behind the bar.
-    person(S, root, 'civilian', [CUT.x + 1.45, FL, -12.6], pi / 2 + .3, { pose: 'crouch', outfit: 'casual' }, { '#e4e0d8': '#2e2c2b', '#161922': '#2f3440', '#af8049': '#5c4433', ...skinMap('#d9a07c') });
+    person(S, root, 'civilian', [CUT.x + 1.45, FL, -12.6], pi / 2 + .3, { pose: 'crouch', outfit: 'casual' }, { '#e4e0d8': '#2e2c2b', '#161922': '#2f3440', '#3d5577': '#2f3440', '#af8049': '#5c4433', ...skinMap('#d9a07c') });
     // Bruce: lavender shirt, turning to look.
     person(S, root, 'civilian', [17.4, FL, 12], face(17.4, 12), { pose: 'gesture' }, { '#ac5237': '#7c6f93', '#c59949': '#7c6f93', '#58848b': '#7c6f93', '#43556f': '#7c6f93', '#927593': '#7c6f93', '#383b40': '#7c6f93', '#161922': '#3b3833', '#513227': '#3a2e28', ...skinMap('#cf9b7a') });
     // Rhodey: dark suit, in the pit, braced.

@@ -328,7 +328,7 @@
     // Bucky Barnes: dark leather jacket and trousers, the black-and-gold metal left arm thrown up over a woman.
     const buck = fig('civilian', -86, 61, south + .35, { pose: 'fight', outfit: 'casual' });
     if (buck) {
-      restyle(buck, { 'e4e0d8': '#1d1c1e', '161922': '#22242a', 'af8049': '#3a2a20', '15171c': '#141416' }, '#dba27e');
+      restyle(buck, { 'e4e0d8': '#1d1c1e', '161922': '#22242a', '3d5577': '#22242a', 'af8049': '#3a2a20', '15171c': '#141416' }, '#dba27e');
       const r = buck.rig, metal = std('#16171a', .28, .85), goldM = std('#c99a4a', .3, .9);
       const armMesh = [r.arms[1].fore, r.hands[1]];
       armMesh.forEach(gp => gp.traverse(o => { if (o.isMesh) o.material = metal; }));
@@ -347,7 +347,7 @@
     // Red Guardian (Alexei): red suit with the white star, black belt, beard; holding a fallen slab off a man.
     const alexei = fig('civilian', -100, 56.5, north + .25, { pose: 'fight', outfit: 'casual', scale: 1.05 });
     if (alexei) {
-      restyle(alexei, { 'e4e0d8': '#9c1d24', '161922': '#8a1a21', 'af8049': '#4a3527', '15171c': '#151517' }, '#d9a07d');
+      restyle(alexei, { 'e4e0d8': '#9c1d24', '161922': '#8a1a21', '3d5577': '#8a1a21', 'af8049': '#4a3527', '15171c': '#151517' }, '#d9a07d');
       const r = alexei.rig; r.body.scale.x *= 1.22; r.body.scale.z *= 1.18;
       const white = std('#e2ded4', .5, .1);
       star(r.trunk, white, 0, .42, .17, .115);
@@ -370,7 +370,7 @@
     // John Walker (U.S. Agent): black suit with red and white stripes and a white star, his own shield held overhead.
     const walker = fig('civilian', -93, 58.5, south - .2, { pose: 'crouch', outfit: 'casual', scale: 1.02 });
     if (walker) {
-      restyle(walker, { 'e4e0d8': '#1a1d25', '161922': '#1a1d25', 'af8049': '#8c6c43', '15171c': '#111214' }, '#e0ab88');
+      restyle(walker, { 'e4e0d8': '#1a1d25', '161922': '#1a1d25', '3d5577': '#1a1d25', 'af8049': '#8c6c43', '15171c': '#111214' }, '#e0ab88');
       const r = walker.rig, white = std('#ecebe6', .5), redM = std('#b31e2b', .5);
       star(r.trunk, white, 0, .45, .168, .065);
       for (let i = -3; i <= 3; i++) part(r.trunk, BOX, i % 2 ? white : redM, [i * .03, .25, .131 + .012 * (1 - Math.abs(i) / 3)], [.026, .22, .015]);

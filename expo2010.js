@@ -1291,11 +1291,15 @@
       for (const p of people) { if (p.k >= 0) cap[p.k]++; else for (let f2 = 0; f2 < NF; f2++) cap[p.v * NF + f2]++; }
       const mk = (geo, n, l) => { const m = new T.InstancedMesh(geo, mat0, Math.max(1, n)); m.count = 0; m.frustumCulled = false; m.castShadow = l === 0; m.receiveShadow = true; m.setColorAt(0, WHITE); S.add(m); return m; };
       for (let v = 0; v < NV; v++) for (let f2 = 0; f2 < NF; f2++) {
-        const [sh, lg, hr, sx, sz] = OUTFITS[v], g = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual' }, f2 / NF * TAU / 7, { e4e0d8: sh, '161922': lg, '704834': hr });
-        LOD.forEach(([c], l) => { banksC[l][v * NF + f2] = mk(thin(g, c), cap[v * NF + f2], l); });
-        g.dispose();
+        const [sh, lg, hr, sx, sz] = OUTFITS[v], map = { e4e0d8: sh, '161922': lg, '3d5577': lg, '704834': hr }, ph = f2 / NF * TAU / 7;
+        // Near level from the full figure, far levels from its light build.
+        const g = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 0 }, ph, map), gl = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 1 }, ph, map);
+        LOD.forEach(([c], l) => { banksC[l][v * NF + f2] = mk(thin(l ? gl : g, c), cap[v * NF + f2], l); });
+        g.dispose(); gl.dispose();
       }
-      STILL.forEach((pose, s) => { const g = bakeFig('civilian', 7 + s * 13, 5 + s * 3, { pose, outfit: 'casual' }, .4, { e4e0d8: ['#a8323a', '#e0dcd2', '#2b3f5c'][s], '161922': ['#24314c', '#1c1d21', '#6b6150'][s] }); LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(g, c), cap[NV * NF + s], l); }); g.dispose(); });
+      STILL.forEach((pose, s) => { const lg = ['#24314c', '#1c1d21', '#6b6150'][s], map = { e4e0d8: ['#a8323a', '#e0dcd2', '#2b3f5c'][s], '161922': lg, '3d5577': lg }, at = [7 + s * 13, 5 + s * 3];
+        const g = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 0 }, .4, map), gl = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 1 }, .4, map);
+        LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(l ? gl : g, c), cap[NV * NF + s], l); }); g.dispose(); gl.dispose(); });
       const all = banksC.flat(), cm = new T.Matrix4(), cc = new T.Color();
       let camP = V(ux, 60, uz + 200);
       const crowd = (t, cam) => {
