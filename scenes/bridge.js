@@ -12,7 +12,7 @@
   const { base, cam, inLand } = SC._h;
   const pi = Math.PI, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), lerp = (a, b, u) => a + (b - a) * u, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const ZE = 1200, WY = -32;        // the Harlem River, 31 m (103 ft) under the arch crown; shared ground (the bluffs) at 0
+  const ZE = 600, WY = -32;         // the Harlem River, 31 m (103 ft) under the arch crown; shared ground (the bluffs) at 0
   const DY = 4;          // the roadway: about 36 m over the water
   const HALF = 19.6;     // half the deck: 8 lanes, shoulders, median, parapets (widened 30 ft in 2009-13)
   const SPAN = 169;      // main arch, 555 ft between skewbacks
@@ -417,6 +417,7 @@
       const u = sm(d / sl), n = (noise(x * .09, z * .09) * 1.4 + noise(x * .31, z * .31) * .5) * Math.sin(pi * Math.min(1, d / sl));
       let y = TER * u + n * 2.2;
       if (dW < 4.5) y = lerp(WY + .4, y, sm(dW / 4.5));
+      y *= sm((ZE - Math.abs(z)) / 160);   // the gorge eases back up to the city's ground toward the band ends, far off in the haze
       if (info) { info.man = man; info.dW = dW; info.d = d; info.slope = d < sl; }
       return Math.min(0, y);
     }
