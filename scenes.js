@@ -380,6 +380,9 @@ window.SC = (() => {
     S.label('The Window of Worlds', s0[0] + Math.sin(ry) * 11, 13.2, s0[1] + Math.cos(ry) * 11);
     const fd = today ? 70 : 150, cp = [s0[0] + Math.sin(ry + .5) * fd, s0[1] + Math.cos(ry + .5) * fd];
     S.cam = cam([cp[0], today ? 16 : 34, cp[1]], [s0[0], today ? 10 : 60, s0[1]], today ? 44 : 54);
+    // Today the street wall is the Greenwich Village district's, which the camera lift does not know: stand on Bleecker itself,
+    // by the far kerb and up the street, looking back at the door.
+    if (today && F.registry && K.districts && K.districts.get('greenwich')) { const o = 11.5, a = 40; S.cam = cam([s0[0] + Math.sin(ry) * (o + 7) + Math.cos(ry) * a, 6.5, s0[1] + Math.cos(ry) * (o + 7) - Math.sin(ry) * a], [s0[0], 10, s0[1]], 48); S.camPlanned = true; }
   }
 
   // =============================================================== Staten Island Ferry

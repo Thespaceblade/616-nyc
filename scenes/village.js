@@ -156,8 +156,12 @@
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     const BEAM = 196, FRONT = 150; // beam landing and the heroes' line, metres along Bleecker
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34]];
-    const B = base(S, D, 'village18', { filter: (x, z) => Sx.keep(x, z), shadow: 330, at: st(150, 0, 0) });
-    SANCTUM.block(S, D, Sx, { lit: .15, shops: 'village', damage: 1, carFilter: (u) => u < 120 || u > 228 });
+    const B = base(S, D, 'village18', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 330, at: st(150, 0, 0) });
+    // Bleecker Street and Washington Square are the city's own (districts/greenwich.js); the stretch under the ship is left
+    // clear for this scene's wrecks. The Sanctum comes from the MCU registry.
+    const under = st(172, 0, 0);
+    K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60]] });
+    Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
 
     // --- the Q-ship, upright, its axis down Bleecker so the street looks into the ring

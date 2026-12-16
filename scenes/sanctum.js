@@ -54,8 +54,10 @@
     S.camPlanned = true;
     const Sx = SANCTUM.site(D), st = Sx.st, su = (Sx.su0 + Sx.su1) / 2, SAN = SANCTUM.SAN;
     S.streetCut = [[...st(su, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6]];
-    base(S, D, 'sanctum16', { filter: (x, z) => Sx.keep(x, z), shadow: 220, at: [Sx.x, 0, Sx.z] });
-    SANCTUM.block(S, D, Sx, { lit: .45, shops: 'sanctum', open: true, windowGlow: .06, seed: 2016 });
+    base(S, D, 'sanctum16', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 220, at: [Sx.x, 0, Sx.z] });
+    // Bleecker Street is the city's own (districts/greenwich.js); the Sanctum comes from the MCU registry, doors open.
+    const GV = K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'] });
+    Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .45, open: true, windowGlow: .06 }) || {}).windowDisc;
 
     // --- the Mirror Dimension: a strip of the Village either side of Bleecker, copied five times round
     // an axis high over the street, so the city closes overhead into a hexagonal tunnel. Each copy is
@@ -66,7 +68,10 @@
     const cuts = [-420, -170, -40, 80, 230, 480];
     for (let c = 0; c < cuts.length - 1; c++) {
       const { group } = K.realCity(S, D, { seed: 7 + c, lit: .3, filter: (x, z, h) => { const [u, v] = Sx.uv(x, z); return h < 62 && Math.abs(v - Sx.frontN + 9) < HW && u >= cuts[c] && u < cuts[c + 1]; } });
-      group.parent.remove(group); chunks.push(group);
+      group.parent.remove(group);
+      // the district's street wall for the same stretch, so the folded copies carry Bleecker's own fronts
+      if (GV && GV.anchors.streetWall) { const wall = GV.anchors.streetWall((x, z) => { const p = GV.at([x, 0, z]), [u, v] = Sx.uv(p[0], p[2]); return Math.abs(v - Sx.frontN + 9) < HW && u >= cuts[c] && u < cuts[c + 1]; }); wall.position.copy(GV.group.position); wall.scale.copy(GV.group.scale); group.add(wall); }
+      chunks.push(group);
     }
     K.detail = det;
     // pivot frame: origin on the axis over the middle of the street, x along Bleecker
