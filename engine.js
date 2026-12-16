@@ -105,7 +105,7 @@
     return cache[id];
   }
   async function fetchData(id, onBytes) {
-    const res = await fetch(id.endsWith('.bin') || id.endsWith('.json') ? id : `data/s/${id}.json`);
+    const url = id.endsWith('.bin') || id.endsWith('.json') ? id : `data/s/${id}.json`, res = await fetch(window.V616 && V616.d ? url + '?v=' + V616.d : url);
     if (!res.ok) throw new Error(id + " HTTP " + res.status);
     const total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onBytes && onBytes(got, total); }
