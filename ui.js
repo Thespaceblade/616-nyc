@@ -475,13 +475,13 @@ window.UI = (() => {
     if (fig) {
       const clip = (d, k) => `<clipPath id="${id}${k}"><path d="${d}"/></clipPath>`;
       const CLOAK = 'M-44,20C-66,28-86,50-100,104L100,104C86,50 66,28 44,20Z';
-      const HOOD = 'M-57,36C-68,-14-58,-66-12,-72Q0,-74.5 12,-72C58,-66 68,-14 57,36C37,24-37,24-57,36Z';
+      const HOOD = 'M-58,40C-53,16-49.6,4-49.4,-22C-49.4,-54-32,-74.6 0,-75.4C32,-74.6 49.4,-54 49.4,-22C49.6,4 53,16 58,40C38,28-38,28-58,40Z';
       const TUNIC = 'M-29,24L29,24L33,104L-33,104Z';
       const PL = 'M-66,58C-63,36-48,22-29,22L-25,46C-39,46-53,50-66,58Z';
       const cloak = sheet(23), hood = sheet(29), tunic = sheet(31), plate = sheet(37);
       // Light falls from behind his left shoulder: the cloak brightens toward the upper left.
       // Hood and cloak in long pieces down the folds: ridges catch the light, valleys fall darker.
-      const hl = [[-8, -80, -88, -30, -76, 48], [-4, -78, -64, -44, -55, 44], [-1, -77, -40, -54, -36, 40], [0, -77, -8, -46, -8, 36]]
+      const hl = [[-10, -82, -66, -44, -68, 50], [-5, -80, -52, -52, -54, 46], [-1, -79, -38, -60, -42, 42], [0, -79, -8, -52, -8, 38]]
         .map(([a, b, c, d, e, f]) => qb([a, b], [c, d], [e, f]));
       folds(hood, [...hl, ...mirrorLines(hl)], (cx, cy, i) => ramp(EMER, .76 - cx / 150 - (cy + 74) / 520 + (i % 2 ? .1 : -.07) + (r() - .5) * .06));
       const cl = [[-29, 22, -29, 108], [-38, 21, -42, 108], [-46, 23, -55, 108], [-54, 27, -68, 108], [-62, 33, -81, 108], [-71, 40, -94, 108], [-84, 48, -108, 108], [-104, 58, -126, 108]]
@@ -529,18 +529,18 @@ window.UI = (() => {
         `<path d="M-33,66H33V75H-33Z" fill="${SLATE[3]}"/><path d="M-6.5,64H6.5V77H-6.5Z" fill="none" stroke="${SLATE[8]}" stroke-width="1.8"/>` +
         `<g clip-path="url(#${id}h)">${hood.out(1.1)}</g>` +
                 // The cowl's lip, a lit fold around the face.
-        `<path d="M-36.8,29.7C-43.7,-7.1-36.8,-55.4 0,-62.3C36.8,-55.4 43.7,-7.1 36.8,29.7" fill="none" stroke="${EMER[5]}" stroke-width="7"/>` +
-        `<g transform="translate(0,-14) scale(1.13) translate(0,14)">${lead('M-36.8,29.7C-43.7,-7.1-36.8,-55.4 0,-62.3C36.8,-55.4 43.7,-7.1 36.8,29.7', 1.6)}</g>` +
-        `<clipPath id="${id}a"><path d="M-36.8,29.7C-43.7,-7.1-36.8,-55.4 0,-62.3C36.8,-55.4 43.7,-7.1 36.8,29.7C19.5,23.9 -19.5,23.9 -36.8,29.7Z"/></clipPath><g clip-path="url(#${id}a)">${inner.out(1.2)}</g>` +
+        `<path d="M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31" fill="none" stroke="${EMER[5]}" stroke-width="5"/>` +
+        `<g transform="translate(0,-14) scale(1.1) translate(0,14)">${lead('M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31', 1.6)}</g>` +
+        `<clipPath id="${id}a"><path d="M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31C22,26 -22,26 -39,31Z"/></clipPath><g clip-path="url(#${id}a)">${inner.out(1.2)}</g>` +
         // Shoulder roundels, one with a star, one with a ring; the chain between them.
         `<path d="${circ(-41, 36, 8.5)}${circ(41, 36, 8.5)}" fill="${SLATE[7]}"/><path d="${circ(41, 36, 4.2)}" fill="${SLATE[5]}"/>` +
         lead('M-41,30.5L-39.4,34.2L-35.6,34.5L-38.6,37L-37.6,40.8L-41,38.7L-44.4,40.8L-43.4,37L-46.4,34.5L-42.6,34.2Z', 1.1) + lead('M41,31.8V40.2M36.8,36H45.2', 1.1) +
         `<path d="M-33,39Q0,53 33,39" fill="none" stroke="${SLATE[6]}" stroke-width="2.2" stroke-dasharray="3 1.6"/>` +
         // Lead: outlines, hood folds, the mask's seams.
         lead(CLOAK, 2.6) + lead(TUNIC, 2.2) + lead(PL + 'M66,58C63,36 48,22 29,22L25,46C39,46 53,50 66,58Z', 2.2) + lead('M-33,66H33M-33,75H33', 2) +
-        lead(HOOD, 2.8) + lead('M-36.8,29.7C-43.7,-7.1-36.8,-55.4 0,-62.3C36.8,-55.4 43.7,-7.1 36.8,29.7', 2.6) +
+        lead(HOOD, 2.8) + lead('M-39,31C-40.4,4-40.6,-32-38.6,-46C-36,-57.6-21,-60.6 0,-60.6C21,-60.6 36,-57.6 38.6,-46C40.6,-32 40.4,4 39,31', 2.6) +
         lead(circ(-41, 36, 8.5) + circ(41, 36, 8.5) + circ(41, 36, 4.2), 1.6) +
-        `<g transform="translate(0,-14) scale(1.15) translate(0,14)">` + M.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('') +
+        `<g transform="translate(0,-14) scale(1.4) translate(0,14)">` + M.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join('') +
         lead(seams, 1.1) + lead(grille, 1) + lead(OUT, 2.2) + `<path d="${rivets}" fill="#1c231d"/>` +
         `<path d="M-13,-38C-9.4,-40-5,-40.9-1.8,-41" fill="none" stroke="#f4f8f0" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/>` +
         `<path d="M-22.6,-30.2H-1.6" stroke="#f4f8f0" stroke-opacity=".35" stroke-width=".7"/></g></g>`;
