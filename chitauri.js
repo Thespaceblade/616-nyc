@@ -513,12 +513,17 @@ window.CHI = (function () {
     const tr = [], mid = [], far = [], face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z), hero = o.hero || [...mg(gct, 0, -50)], hx = hero[0], hz = hero.length > 2 ? hero[2] : hero[1], poses = ['aim', 'aim', 'crouch', 'run'];
     const put = (e, u, y, lst = tr) => { const q = mg(gct, e, u), d = Math.hypot(q[0] - hx, q[1] - hz); if (d < 9 && y > 8) return; lst.push([q[0], y, q[1], face(q[0], q[1], hx, hz) + (R() - .5) * .5, poses[Math.floor(R() * 4)]]); };
     const nv = heist ? 10 : 24;
-    for (let i = 0; i < nv * 1.5; i++) { const a = R() * 6.283, r = 9.5 + R() * 13, e = Math.cos(a) * r * 1.4, u = -50 + Math.sin(a) * r * .7; if (u > -37.5 || u < -62) continue; put(e, u, 9.47); }   // closing in on the Avengers (clear of the camera's circle)
-    for (let i = 0; i < nv; i++) { const e = (R() < .5 ? -1 : 1) * (10 + R() * 50); put(e, -34.5 - R() * 11, 9.42, Math.abs(e) < 28 ? tr : mid); }   // cross deck
-    for (let i = 0; i < nv * .7; i++) { const u = -64 - R() * 50; put((R() - .5) * 13, u, 5.2 - (-u - 90) * .149, mid); }     // ramp
+    // o.gc is the terminal as the city has it (districts/gct.js), in metres uptown of its middle: { front: the plane of its
+    // 42nd Street facade, cols: the face of its columns, edge: the parapet of the roadway before it, bridge: { x0, x1, flat } the
+    // viaduct from Pershing Square }. Without it, the measures of the old stand-in model.
+    const gc = o.gc, hu = (hx - gct[0]) * U[0] + (hz - gct[1]) * U[1];
+    const onDeck = gc ? (e, u) => (u < gc.cols - .6 && u > gc.edge + .5) || (e > gc.bridge.x0 + 1 && e < gc.bridge.x1 - 1 && u <= gc.edge + .5 && u > -gc.bridge.flat) : (e, u) => u <= -37.5 && u >= -62;
+    for (let i = 0; i < nv * 1.5; i++) { const a = R() * 6.283, r = 9.5 + R() * 13, e = Math.cos(a) * r * 1.4, u = hu + Math.sin(a) * r * .7; if (!onDeck(e, u)) continue; put(e, u, 9.47); }   // closing in on the Avengers (clear of the camera's circle)
+    for (let i = 0; i < nv; i++) { const e = (R() < .5 ? -1 : 1) * (10 + R() * 50); put(e, gc ? gc.cols - .8 - R() * (gc.cols - gc.edge - 1.6) : -34.5 - R() * 11, 9.42, Math.abs(e) < 28 ? tr : mid); }   // cross deck
+    for (let i = 0; i < nv * .7; i++) { const u = (gc ? gc.edge - 3 : -64) - R() * 50; if (gc) put((gc.bridge.x0 + gc.bridge.x1) / 2 + (R() - .5) * (gc.bridge.x1 - gc.bridge.x0 - 3), u, 9.47, mid); else put((R() - .5) * 13, u, 5.2 - (-u - 90) * .149, mid); }     // ramp
     for (let i = 0; i < (heist ? 8 : 22); i++) {                                                                    // facade climbers
-      const hi = R() < .4, lx = hi ? (R() - .5) * 90 : [-41, -13, 13, 41][Math.floor(R() * 4)] + (R() - .5) * 6, q = mg(gct, lx, -38.35);
-      mid.push([q[0], hi ? 36 + R() * 6 : 11 + R() * 24, q[1], K.GRID + PI + (R() - .5) * .3, 'climb']);
+      const hi = R() < .4, lx = gc ? (hi ? (R() - .5) * 64 : [-30.2, -10.6, 10.6, 30.2][Math.floor(R() * 4)] + (R() < .5 ? -1.9 : 1.9)) : hi ? (R() - .5) * 90 : [-41, -13, 13, 41][Math.floor(R() * 4)] + (R() - .5) * 6, q = mg(gct, lx, gc ? (hi ? gc.front : gc.cols) - .3 : -38.35);
+      mid.push([q[0], gc ? (hi ? 33.4 + R() * 2 : 12 + R() * 15) : hi ? 36 + R() * 6 : 11 + R() * 24, q[1], K.GRID + PI + (R() - .5) * .3, 'climb']);
     }
     (o.spots || []).forEach(([x, z], i) => { if (heist && i % 3) return; const n = 2 + Math.floor(R() * 3), a0 = R() * 6.283, d = Math.hypot(x - hx, z - hz); for (let j = 0; j < n; j++) { const a = a0 + j * 2.2, px = x + Math.cos(a) * 1.3, pz = z + Math.sin(a) * 1.3; (d < 110 ? mid : far).push([px, 0, pz, face(px, pz, hx, hz) + (R() - .5) * 1.2, poses[Math.floor(R() * 4)]]); } });
     troops(S, tr); troops(S, mid, { lod: 1 }); troops(S, far, { lod: 2, shadow: false });

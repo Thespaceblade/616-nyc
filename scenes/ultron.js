@@ -674,11 +674,11 @@
   // ---------------------------------------------------------------- build
   SC.ultron.build = function (S, D) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, 'night', { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 140, at: [met[0], 210, met[1]] });
+    const B = base(S, D, 'night', { cut: [[met[0], met[1], 48]], shadow: 140, at: [met[0], 210, met[1]] });
     const ry = GRID + pi;
     const tower = L.tower(S, met[0], met[1], { ry, variant: 'avengers', logo: true, lit: B.lit + .6 });
-    const gc = L.grandCentral(S, gct[0], gct[1]); gc.rotation.y = GRID;
-    const ch = L.chrysler(S, chr[0], chr[1], B.lit + .3); ch.rotation.y = GRID;
+    // Grand Central, the viaduct and the Chrysler Building below are the city's own (districts/gct.js)
+    K.districts.use(S, D, 'gct', { without: ['crowd'] });
 
     const root = new T.Group(); root.position.set(met[0], 0, met[1]); root.rotation.y = ry; S.add(root);
     const toW = p => v(p).applyAxisAngle(v(0, 1, 0), ry).add(v(met[0], 0, met[1])).toArray();

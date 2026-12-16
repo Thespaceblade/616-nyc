@@ -16,8 +16,12 @@
     S.camPlanned = true;
     const Sx = SANCTUM.site(D), st = Sx.st, su = (Sx.su0 + Sx.su1) / 2, SAN = SANCTUM.SAN;
     S.streetCut = [[...st(su, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6]];
-    base(S, D, 'thor17', { filter: (x, z) => Sx.keep(x, z), shadow: 240, at: [Sx.x, 0, Sx.z] });
-    SANCTUM.block(S, D, Sx, { lit: .3, shops: 'sanctum', open: true, windowGlow: .03, skip: (u, side) => side < 0 && u > su - 14 && u < su + 9 });
+    base(S, D, 'thor17', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 240, at: [Sx.x, 0, Sx.z] });
+    // Bleecker Street is the city's own (districts/greenwich.js); the kerb across from the door is left clear for the camera.
+    // The Sanctum comes from the MCU registry, here with its doors open.
+    const kerb = st(su - 2.5, 0, Sx.frontS + 1.6);
+    K.districts.use(S, D, 'greenwich', { without: ['crowd'], clear: [[kerb[0], kerb[2], 12]] });
+    Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .3, open: true, windowGlow: .03 }) || {}).windowDisc;
 
     const face = (a, b) => Math.atan2(b[0] - a[0], b[2] - a[2]);
     if (window.CH) {

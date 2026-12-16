@@ -117,13 +117,13 @@
     // Clear afternoon: the film's finale is in daylight, and the dark belongs to the Void alone.
     H.P.voidDay = H.P.voidDay || { sky: { top: '#52779d', mid: '#cfd6d8', bot: '#8d9596', sun: [-.45, .55, .5], sunCol: '#fff0d6', fog: '#bcc5c9', near: 420, far: 3200 }, li: { sky: '#d6e0ea', ground: '#4a453d', hemi: 1.1, sunCol: '#fff0d8', sun: 2.5, dir: [-.45, .7, .5] }, lit: .12, exp: 1 };
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = H.base(S, D, 'voidDay', { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = H.base(S, D, 'voidDay', { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
     const ix = B.ix;
     const tower = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: null, variant: 'watchtower', lit: B.lit + .6 });
     // The tower keeps its edge and some window light inside the dark, so it still reads as the Watchtower.
     if (tower) { const own = new Map(); tower.traverse(o => { if (!o.isMesh) return; const m0 = o.material; if (!m0 || !m0.isMeshStandardMaterial) return; let m = own.get(m0); if (!m) { m = m0.clone(); m.userData.voidRim = true; own.set(m0, m); } o.material = m; }); }
-    const gc = L.grandCentral(S, gct[0], gct[1]); if (gc) gc.rotation.y = GRID;
-    const ch = L.chrysler(S, chr[0], chr[1], B.lit + .3); if (ch) ch.rotation.y = GRID;
+    // Grand Central, the viaduct and the Chrysler Building are the city's own (districts/gct.js); the stopped traffic and the crowd are this scene's
+    K.districts.use(S, D, 'gct', { without: ['traffic', 'crowd'] });
     const P2 = (e, u) => mg(met, e, u), W3 = (e, y, u) => { const q = P2(e, u); return new T.Vector3(q[0], y, q[1]); };
     const faceTo = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 

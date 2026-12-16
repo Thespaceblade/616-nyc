@@ -51,7 +51,7 @@ window.MCU = (() => {
       if (out.length >= 3) A.prism('brick', '#7a4234', out.map(([u, v]) => [F.x + F.t[0] * u + F.n[0] * v, F.z + F.t[1] * u + F.n[1] * v]), 0, 13.4, '#77736e');
     }
     let win = null;
-    A.at(F.x, 0, F.z, F.ry, () => SANCTUM.model(A, { W: F.W, depth: F.depth, lit, night: o.night, far: !!o.far, onWindow: (disc, mat, r) => { win = { disc, mat, r }; } }));
+    A.at(F.x, 0, F.z, F.ry, () => SANCTUM.model(A, { W: F.W, depth: F.depth, lit, night: o.night, open: o.open, far: !!o.far, onWindow: (disc, mat, r) => { win = { disc, mat, r }; } }));
     // The kit's instanced parts take their bounds from one unit shape at the origin: away from a scene's
     // centre they would be culled while in view.
     for (const mesh of A.finish(o.shadow !== false)) if (mesh.isInstancedMesh) mesh.frustumCulled = false;
@@ -59,6 +59,7 @@ window.MCU = (() => {
       const m = win.mat.clone(); m.emissiveIntensity = o.windowGlow ?? .12;
       const disc = new T.Mesh(win.disc, m), p = F.out(.43); disc.scale.setScalar(SANCTUM.SAN.winR);
       disc.position.set(p[0], SANCTUM.SAN.win[1], p[1]); disc.rotation.y = F.ry; S.add(disc);
+      F.windowDisc = disc;
     }
     return F;
   }
