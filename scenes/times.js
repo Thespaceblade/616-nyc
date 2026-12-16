@@ -148,7 +148,8 @@
   // Bake a posed CH figure into one vertex-coloured geometry; `cell` > 0 clusters vertices (crowd LOD).
   function bake(kind, o, cell) {
     const holder = new T.Group(), S0 = { add: x => holder.add(x), up() {} };
-    const f = CH.figure(S0, kind, o.seed || 0, o.seed2 || 0, { pose: o.pose || 'stand', outfit: o.outfit || '', phase: o.phase || 0 });
+    // Clustered (far) crowd variants start from the figure's light build.
+    const f = CH.figure(S0, kind, o.seed || 0, o.seed2 || 0, { pose: o.pose || 'stand', outfit: o.outfit || '', phase: o.phase || 0, lod: cell ? 1 : 0 });
     f.position.set(0, 0, 0); f.rotation.set(0, 0, 0);
     if (o.after) o.after(f);
     holder.updateMatrixWorld(true);
@@ -575,19 +576,20 @@
     // Steve Rogers, mid-stop, in his own clothes from the staged room: a tight white crew-neck T-shirt with short sleeves,
     // high-waisted pleated khaki trousers, a brown belt and brown shoes; dark-blond hair cut short at the back and sides,
     // longer on top and parted on his left, combed over (a 1940s cut).
-    const steve = CH.figure(S, 'civilian', H[0], H[1], { ry: DOWN - .5, outfit: 'casual' }); steve.name = 'steve';
+    const steve = CH.figure(S, 'civilian', H[0], H[1], { ry: DOWN - .5, outfit: 'casual', build: 'heroic', hair: 'side' }); steve.name = 'steve';
     const SKIN_S = '#d9a27f', TEE = '#f3f1ea', KHAKI = '#a08c62', HAIR = '#9c7440';
-    recolor(steve, h => h === '161922' ? KHAKI : h === '15171c' ? '#3c2617' : h === 'e4e0d8' ? TEE : isSkin(h) ? SKIN_S : null);
+    recolor(steve, h => h === '161922' || h === '3d5577' ? KHAKI : h === '15171c' ? '#3c2617' : h === 'e4e0d8' ? TEE : isSkin(h) ? SKIN_S : null);
     limbsTo(steve, SKIN_S, 'fore'); limbsTo(steve, SKIN_S, 'upper');      // bare arms below the short sleeves
     { const r = steve.rig;
       r.trunk.scale.x *= 1.09; r.trunk.scale.z *= 1.04;                     // the serum build: broad chest and shoulders
       const tee = std(TEE, .78), kh = std(KHAKI, .82), hairM = std(HAIR, .62), belt = std('#4a2e1b', .45, .1), brass = std('#b89a4e', .3, .8);
       const mesh = (g, m, parent, p, sc, rot) => { const o = new T.Mesh(g, m); o.position.set(...p); if (sc) o.scale.set(...sc); if (rot) o.rotation.set(...rot); o.castShadow = true; parent.add(o); return o; };
-      const ball = new T.SphereGeometry(1, 20, 14), tube = new T.CylinderGeometry(1, 1, 1, 18, 1, true);
-      // short sleeves: open tubes round the top of each upper arm (rest-pose shoulder -> elbow axis in the arm's frame)
+      const ball = new T.SphereGeometry(1, 20, 14), tube = new T.CylinderGeometry(.96, 1.04, 1, 18, 1, false);
+      // short sleeves: closed tubes round the top of each upper arm (rest-pose shoulder -> elbow axis in the arm's frame)
       r.arms.forEach((arm, i) => {
-        const s = i ? 1 : -1, A0 = new T.Vector3(s * .27, .54, 0), E0 = new T.Vector3(s * .31, .24, .035), d = E0.clone().sub(A0);
-        const c = A0.clone().addScaledVector(d, .26), o = mesh(tube, tee, arm.upper, c.toArray(), [.083, d.length() * .5, .083]);
+        const s = i ? 1 : -1, wide = r.build ? r.build.wide : .27;
+        const A0 = new T.Vector3(s * wide, .518, 0), E0 = arm.bindE ? new T.Vector3(...arm.bindE) : new T.Vector3(s * .31, .24, .035), d = E0.clone().sub(A0);
+        const c = A0.clone().addScaledVector(d, .1), o = mesh(tube, tee, arm.upper, c.toArray(), [.097, d.length() * .6, .097]);
         o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()); o.material.side = T.DoubleSide;
       });
       // crew neck and the tucked-in hem
@@ -596,13 +598,10 @@
       mesh(new T.CylinderGeometry(.176, .18, .1, 24), kh, r.trunk, [0, .045, 0], [1, 1, .74]);
       mesh(new T.CylinderGeometry(.18, .182, .035, 24), belt, r.trunk, [0, .075, 0], [1, 1, .75]);
       mesh(new T.BoxGeometry(.045, .032, .012), brass, r.trunk, [0, .075, .136]);
-      // hair: hide the stock cap and build the cut
-      r.head.children.forEach(o => { if (o.isMesh && o.material.color.getHexString() === 'af8049') o.visible = false; });
-      mesh(ball, hairM, r.head, [.004, .108, -.012], [.13, .085, .158]);                 // crown, longer on top
-      mesh(ball, hairM, r.head, [-.03, .158, .052], [.085, .036, .07], [.15, -.3, .12]);  // combed-over front swept to his right
-      mesh(ball, hairM, r.head, [.06, .148, .03], [.055, .03, .07], [0, 0, -.25]);        // the parting side, lower
-      for (const sx of [-1, 1]) mesh(ball, hairM, r.head, [sx * .118, .045, -.03], [.022, .072, .098]);   // short sides
-      mesh(ball, hairM, r.head, [0, .05, -.118], [.112, .095, .05]);                      // tapered back
+      // his own belt and buckle replace the stock ones
+      r.trunk.children.forEach(o => { if (o.isMesh && ['2a211c', 'acbdc9'].includes(o.material.color.getHexString())) o.visible = false; });
+      // hair: the figure's side-parted cut (short back and sides, longer on top), in his colour
+      r.head.children.forEach(o => { if (o.isMesh && o.material.color.getHexString() === 'af8049') o.material = hairM; });
     }
     legs(steve, [-.52, .72, .3, .12], .06);
     steve.rig.trunk.rotation.x = .16;
@@ -638,7 +637,7 @@
     const variant = i => near => bake('civilian', {
       seed: 3 + i * 7, seed2: 11 + i * 13, outfit: outfits[i][0], pose: 'stand',
       after: f => POSE[poses[i]](f, i % 2 ? 1 : -1),
-      map: h => h === '161922' ? ['#22262e', '#3a3f4a', '#5b4b3a', '#2f3e57', '#111'][i % 5] : (['ac5237', 'c59949', '58848b', '43556f', '927593', '383b40', '747b89', 'e4e0d8', '282b39', '323541', 'be6e1f'].includes(h) ? tints[i] : null),
+      map: h => h === '161922' || h === '3d5577' ? ['#22262e', '#3a3f4a', '#5b4b3a', '#2f3e57', '#111'][i % 5] : (['ac5237', 'c59949', '58848b', '43556f', '927593', '383b40', '747b89', 'e4e0d8', '282b39', '323541', 'be6e1f'].includes(h) ? tints[i] : null),
     }, near === true ? 0 : near || CELL);
     const variants = outfits.map((_, i) => variant(i));
     const seatCols = ['#3b6fb0', '#c2463e', '#e9e4d8', '#2a2c31', '#5d7d3c', '#d68a2e'];
