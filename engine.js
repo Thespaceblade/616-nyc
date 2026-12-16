@@ -11,6 +11,37 @@
   const fmt = n => n.toLocaleString('en-US');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---------- scene code, fetched when a scene is about to be built
+  // The pages load the shared kit (city, landmarks, districts, the scene registry in scenes.js). Each scene's
+  // own files, and the figure kit every scene builder uses, are loaded here first, in this order. A scene
+  // file must be listed in NEED (with any scene file it borrows from) or it is never loaded; a key only its
+  // own file registers (SC.key = {...}) is listed in OWN so the pages know it before the file arrives.
+  const KIT = ['characters.js', 'chitauri.js'];
+  const NEED = {
+    rebirth: ['rebirth43.js'], liberty: ['liberty2024.js'], expo: ['expo2010.js'],
+    sanctum: ['scenes/sanctum.js'], village: ['scenes/village.js'], ferry: ['scenes/ferry.js'], coney: ['scenes/coney.js'],
+    reveal: ['scenes/reveal.js'], bridge: ['scenes/bridge.js'], times: ['scenes/times.js'], harlem: ['scenes/times.js', 'scenes/harlem.js'],
+    rockefeller: ['scenes/rockefeller.js'], gargantos: ['scenes/gargantos.js'], ultron: ['scenes/ultron.js'], void: ['scenes/void.js'],
+    grc: ['scenes/grc.js'], kitchen: ['scenes/kitchen.js'], josie: ['scenes/kitchen.js', 'scenes/josie.js'],
+    incursion: ['scenes/incursion.js'], roosevelt: ['scenes/roosevelt.js'], dodc: ['scenes/roosevelt.js', 'scenes/dodc.js'],
+  };
+  const OWN = ['incursion', 'roosevelt', 'dodc'];
+  if (window.SC) for (const k of OWN) if (!SC[k]) SC[k] = { lazy: true, build() { throw new Error(k + ' is not loaded'); } };
+  // Deploys stamp each file's content hash into V616 (tools/stamp.mjs), so cached copies are never stale.
+  const ver = p => { const h = window.V616 && V616.f && V616.f[p]; return h ? p + '?v=' + h : p; };
+  const scripts = new Map();
+  function script(src) {
+    if (!scripts.has(src)) scripts.set(src, [...document.scripts].some(s => s.getAttribute('src')?.split('?')[0] === src) ? Promise.resolve() : new Promise((ok, no) => {
+      const s = document.createElement('script'); s.src = ver(src); s.async = false;   // run in the order asked
+      s.onload = ok; s.onerror = () => { scripts.delete(src); s.remove(); no(new Error(src + ' did not load')); };
+      document.head.appendChild(s);
+    }));
+    return scripts.get(src);
+  }
+  // Fetched into the cache without running, for a scene that may come next (the next event in line).
+  const soon = key => { if (key === 'today' || !SC[key] && !NEED[key]) return; for (const src of KIT.concat(NEED[key] || [])) if (!scripts.has(src) && !document.querySelector(`link[data-src="${src}"]`)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = ver(src); l.dataset.src = src; document.head.appendChild(l); } };
+  const need = key => key === 'today' || !SC[key] && !NEED[key] ? Promise.resolve() : Promise.all(KIT.concat(NEED[key] || []).map(script));
+
   // ---------- views
   const views = [];
   const built = new Map(); // key -> finished scene, shared by every view that shows it
@@ -196,6 +227,7 @@
     (function wait() { if (!views.some(v => v.trip && v.trip.leg && v.trip.speed > .15) || performance.now() - t0 > 5000) r(); else setTimeout(wait, 30); })();
   });
   async function buildScene(key) {
+    await need(key);
     const def = SC[key];
     if (!def) throw new Error('No scene ' + key);
     // The shared city (city.js): the detail tiles around the scene's origin, cached across scenes.
@@ -935,5 +967,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { renderer, makeView, show, travel, warm,  has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, travel, warm, need: key => need(key).catch(() => {}), soon, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
