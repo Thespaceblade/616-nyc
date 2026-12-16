@@ -80,6 +80,16 @@
   // One city: every event is a place in it, and going to one is a flight there (engine.js travel).
   // An event with no scene of its own yet stays over the city, at its pin.
   const travel = id => UI.hasScene(id) ? N.travel(view, id) : N.travel(view, 'today', { pin: id });
+  // A pointer resting on an event is about to go there: build that scene and draw its first frames out of
+  // sight now, so the flight has nothing left to wait for.
+  let intent = 0;
+  const lean = ev => {
+    const a = ev.target.closest && ev.target.closest('[data-id], [data-href], a[href^="#"]'); clearTimeout(intent);
+    const id = a && (a.dataset.id || a.dataset.href || a.getAttribute('href').slice(1));
+    if (id && id !== view.key && UI.hasScene(id)) intent = setTimeout(() => N.warm(id, true), ev.type === 'pointerdown' ? 0 : 180);
+  };
+  if (matchMedia('(hover: hover)').matches) document.addEventListener('pointerover', lean);
+  document.addEventListener('pointerdown', lean);
   function route() {
     const id = location.hash.slice(1), e = E.find(x => x.id === id);
     strip.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.id === id));
