@@ -151,7 +151,11 @@
       if (v.key === key && v.state === 'loading') {
         // Everything the scene will draw, also what its story reveals later, is drawn once behind the loading
         // notice: nothing is left to build in the first frame or in the middle of the story.
-        try { while (!S.drawn && v.key === key && v.state === 'loading') { prime(S, 14); if (!S.drawn) await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); } } catch (e) { console.warn(e); }
+        try {
+          prime(S, 1);   // starts the programs on the driver's threads, where it can
+          while (S.warm && S.warm.kick && !S.warm.kick.done() && v.key === key && v.state === 'loading') await new Promise(r => setTimeout(r, 30));
+          while (!S.drawn) prime(S, 1e9);
+        } catch (e) { console.warn(e); if (S.warm) unprime(S); }
         if (v.key !== key || v.state !== 'loading') return;
         finish(v, S);
       }
