@@ -180,17 +180,17 @@
     const A = poly(), B = poly();             // A: buildings and structures. B: ground-level surfaces (no shadow casting)
     const bulbs = [], lamps = [];             // [x, y, z, colour, size] glow points; lamps are the warm white ones
     const labels = [], anchors = {};
-    const sea = ctx.sea, lift = ctx.map ? .3 : 0, padY = ctx.map ? .06 : .03;
+    const sea = ctx.sea, lift = ctx.map ? .3 : 0, padY = ctx.map ? .1 : .03;
     const flat = (m, col, x, y, z, w, d, ry = 0) => k.box(m, col, x, y, z, w, .06, d, 0, ry, 0);
     const plane = (w, h, mat, x, y, z, ry, two) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); if (two) { const b = m.clone(); b.rotation.y = ry + pi; G.add(b); } return m; };
 
     // ---- the beach: one sand surface from under the boardwalk to under the surf
     const ripple = (x, z) => Math.sin(x * .31 + z * .07) * Math.sin(z * .23 - x * .05) + .5 * Math.sin(x * .9 + z * 1.3);
     const mound = (x, z) => Math.max(0, Math.sin(x * .021 + 1.3) * Math.sin(x * .047 + z * .03));
-    const DEEP = -sea + .65;
+    const DEEP = -sea + .65, FALL = ctx.map ? .3 : .078;
     const sandY = (x, z) => {
       const zw = walkZ(x) + 10, zc = coastZ(x), v = Math.max(0, (z - zw) / (zc + 24 - zw));
-      if (v > 1) return .05 + lift * Math.max(0, 1 - (z - zc - 24) / 6) - Math.min(DEEP, (z - zc - 24) * .078);
+      if (v > 1) return .05 + lift * Math.max(0, 1 - (z - zc - 24) / 6) - Math.min(DEEP, (z - zc - 24) * FALL);
       return .05 + lift + .42 * Math.pow(1 - v, 1.6) + ripple(x, z) * .035 * (v < .86 ? 1 : 0) + mound(x, z) * Math.pow(Math.max(0, 1 - v * 1.8), 2) * .5;
     };
     const sandTex = near ? sandMap() : null;
@@ -198,7 +198,7 @@
       const step = near ? 4 : 20, xs = []; for (let x = X0; x <= X1; x += step) xs.push(x);
       const NA = near ? 38 : 9, NB = near ? 6 : 3, NR = NA + NB, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color('#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a');
       xs.forEach(x => {
-        const zw = walkZ(x) + 10, zc = coastZ(x), out = DEEP / .078 / NB + .4;
+        const zw = walkZ(x) + 10, zc = coastZ(x), out = DEEP / FALL / NB + .4;
         for (let r = 0; r <= NR; r++) {
           const z = r <= NA ? zw + (zc + 24 - zw) * (r / NA) ** .9 : zc + 24 + (r - NA) * out, v = (z - zw) / (zc + 24 - zw);
           P.push(x, sandY(x, z), z); UV.push(x / 44, z / 44);
@@ -232,7 +232,7 @@
     }
     // the rock groynes, at their surveyed lines, stepping out into the surf
     for (const gr of DATA.groynes.map(pts)) {
-      if (!near) { A.ribbon(gr.map(([x, z]) => [x, Math.max(sandY(x, z), sea) + .5, z]), 5, '#45433f'); continue; }
+      A.ribbon(gr.map(([x, z]) => [x, Math.max(sandY(x, z), sea) + (near ? .12 : .5), z]), near ? 9 : 5, near ? '#3a3835' : '#45433f'); if (!near) continue;
       for (let s = 0; s < gr.length - 1; s++) {
         const [ax, az] = gr[s], [bx, bz] = gr[s + 1], n = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 1.3));
         for (let i = 0; i < n; i++) for (const off of [-1.5, 0, 1.5]) {
@@ -251,7 +251,7 @@
       for (let i = 0; i < walk.length - 1; i++) {
         const a = walk[i], b = walk[i + 1], na = wn[i], nb = wn[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u1 = u + L / 16;
         const al = [a[0] - na[0] * HALF, a[1] - na[1] * HALF], ar = [a[0] + na[0] * HALF, a[1] + na[1] * HALF], bl = [b[0] - nb[0] * HALF, b[1] - nb[1] * HALF], br = [b[0] + nb[0] * HALF, b[1] + nb[1] * HALF];
-        D.quad([ar[0], DECK, ar[1]], [br[0], DECK, br[1]], [bl[0], DECK, bl[1]], [al[0], DECK, al[1]], near ? '#ffffff' : '#8a7358', [[u, 0], [u1, 0], [u1, 1.5], [u, 1.5]]);
+        D.quad([ar[0], DECK, ar[1]], [br[0], DECK, br[1]], [bl[0], DECK, bl[1]], [al[0], DECK, al[1]], near ? '#b3a58f' : '#8a7358', [[u, 0], [u1, 0], [u1, 1.5], [u, 1.5]]);
         A.quad([br[0], .2, br[1]], [br[0], DECK, br[1]], [ar[0], DECK, ar[1]], [ar[0], .2, ar[1]], '#5b4631');      // seaward fascia
         A.quad([al[0], 0, al[1]], [al[0], DECK, al[1]], [bl[0], DECK, bl[1]], [bl[0], 0, bl[1]], '#6a5a48');       // landward wall
         u = u1;
@@ -285,13 +285,13 @@
         const ry = Math.atan2(-(walkZ(x + 1) - walkZ(x - 1)), 2);
         kn.at(x, DECK, z, ry, () => { kn.box(Mt.wood, '#6b5236', 0, .45, 0, 1.9, .07, .5); kn.box(Mt.wood, '#6b5236', 0, .78, -.26, 1.9, .42, .06, -.15); for (const sx of [-.8, .8]) kn.box(Mt.metal, '#2c3134', sx, .22, 0, .06, .44, .46); });
       }
-      for (let s = 30; s < LEN; s += 54) { const p = onWalk(s, HALF - 1.4); kn.cyl(Mt.metal, '#3f6b4a', p.x, DECK + .45, p.z, .3, .9); }
+      for (let s = 30; s < LEN; s += 54) { const p = onWalk(s, HALF - 1.4); kn.cyl(Mt.paint, '#2f5a3c', p.x, DECK + .45, p.z, .3, .9); }
       // on the sand: lifeguard chairs at the water's edge side, wire litter baskets in a line
       for (let x = X0 + 60; x < X1; x += 95) {
         const z = walkZ(x) + 12 + .62 * (coastZ(x) - walkZ(x) - 12), y = sandY(x, z);
         kn.at(x, y, z, 0, () => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) kn.box(Mt.wood, '#e8e2d6', sx * .8, 1.4, sz * .7, .14, 2.8, .14, sz * .12, 0, -sx * .1); kn.box(Mt.wood, '#e8e2d6', 0, 2.9, 0, 1.5, .1, 1.2); kn.box(Mt.wood, '#d9622b', 0, 3.5, -.55, 1.5, 1.1, .1); for (const sx of [-.7, .7]) kn.box(Mt.wood, '#e8e2d6', sx, 3.3, 0, .1, .7, 1.1); });
       }
-      for (let x = X0 + 20; x < X1; x += 30) { const z = walkZ(x) + 26 + 4 * Math.sin(x); kn.cyl(Mt.metal, x % 60 ? '#4a6f52' : '#c86a2e', x, sandY(x, z) + .45, z, .32, .9); }
+      for (let x = X0 + 20; x < X1; x += 30) { const z = walkZ(x) + 26 + 4 * Math.sin(x); kn.cyl(Mt.paint, x % 60 ? '#3d6248' : '#c86a2e', x, sandY(x, z) + .45, z, .32, .9); }
     }
     // ramps up from the streets that end at the boardwalk
     for (const x of [-520, -350, -172, -86, 6, 111, 258, 372, 520]) {
@@ -628,20 +628,35 @@
       }
       return best;
     }
+    const SIGN_BG = ['#b3262a', '#1d3f7a', '#1f6a45', '#161616', '#c9741a', '#6a2f8a', '#0f6f7a'];
+    // The public face of a building: shop bays under awnings along the front, sign boards over them, windows above.
+    // text: one sign for the whole front; o.words: a list, one board per bay.
     function storefront(ring, cx, cz, h, text, o = {}) {
       const f = frontOf(ring, cx, cz); if (!f || !near) return f;
-      const { a, b, L, n } = f, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, y0 = o.y0 || 0;
-      const w = Math.min(L * .86, o.max || 14), at = (u, y, off) => [mx + ux * u + n[0] * off, y, mz + uz * u + n[1] * off];
-      if (h - y0 > 3.2) {
-        shop.quad(at(-w / 2, y0 + .5, .06), at(w / 2, y0 + .5, .06), at(w / 2, y0 + 2.5, .06), at(-w / 2, y0 + 2.5, .06), o.dark ? '#3b3a38' : '#ffffff');
-        const aw = o.awning || pal[(o.i || 0) % 8];
-        A.quad(at(-w / 2 - .3, y0 + 2.9, .05), at(w / 2 + .3, y0 + 2.9, .05), at(w / 2 + .3, y0 + 2.45, 1.5), at(-w / 2 - .3, y0 + 2.45, 1.5), aw);
-        A.quad(at(-w / 2 - .3, y0 + 2.45, 1.5), at(w / 2 + .3, y0 + 2.45, 1.5), at(w / 2 + .3, y0 + 2.15, 1.5), at(-w / 2 - .3, y0 + 2.15, 1.5), '#f3eee2');
-      }
-      if (text) {
-        const sw = Math.min(w, o.sw || 11), sh = Math.min(o.sh || 1.5, sw / 5.3), p = at(0, Math.max(y0 + 3.4, h - .1) + (o.rise ?? sh * .35), .12);
-        const m = new T.Mesh(new T.PlaneGeometry(sw, sh), sign(text, o.fg || '#fff', o.bg || pal[((o.i || 0) + 2) % 8], { bulbs: o.bulbs })); m.position.set(...p); m.rotation.y = Math.atan2(n[0], n[1]); G.add(m);
-        if (o.bulbs !== 0 && night) for (let u = -sw / 2; u <= sw / 2; u += 1.1) bulbs.push([...at(u, p[1] + sh / 2 + .12, .2), '#ffe2a8', .55]);
+      const { a, b, L, n } = f, sgn = area2(ring) > 0 ? -1 : 1, ux = (b[0] - a[0]) / L * sgn, uz = (b[1] - a[1]) / L * sgn, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, y0 = o.y0 || 0, i = o.i || 0;
+      const at = (u, y, off) => [mx + ux * u + n[0] * off, y, mz + uz * u + n[1] * off], ry = Math.atan2(n[0], n[1]);
+      const W = Math.min(L - .6, o.max || 1e3), nb = Math.max(1, Math.round(W / (o.bay || 6.5))), bw = W / nb, tall = h - y0 > 6.6;
+      for (let q = 0; q < nb; q++) {
+        const u = -W / 2 + (q + .5) * bw, w = bw - .9;
+        if (h - y0 > 3.2) {
+          shop.quad(at(u - w / 2, y0 + .5, .06), at(u + w / 2, y0 + .5, .06), at(u + w / 2, y0 + 2.55, .06), at(u - w / 2, y0 + 2.55, .06), night ? (o.dark || (i + q) % 5 === 4 ? '#3a3632' : '#ffffff') : '#46545c');
+          A.quad(at(u - w / 2, y0, .05), at(u + w / 2, y0, .05), at(u + w / 2, y0 + .5, .05), at(u - w / 2, y0 + .5, .05), '#5a5650');
+          const aw = o.awning || pal[(i + q * 3) % 8];
+          A.quad(at(u - w / 2 - .2, y0 + 2.5, 1.4), at(u + w / 2 + .2, y0 + 2.5, 1.4), at(u + w / 2 + .2, y0 + 3.05, .05), at(u - w / 2 - .2, y0 + 3.05, .05), aw);
+          A.quad(at(u - w / 2 - .2, y0 + 2.2, 1.4), at(u + w / 2 + .2, y0 + 2.2, 1.4), at(u + w / 2 + .2, y0 + 2.5, 1.4), at(u - w / 2 - .2, y0 + 2.5, 1.4), '#f3eee2');
+        }
+        const word = o.words ? o.words[(i * 5 + q * 3 + 2) % o.words.length] : (q === (nb >> 1) ? text : null);
+        if (word) {
+          const sw = Math.min(o.words ? bw - .8 : W, o.sw || 10), sh = Math.min(o.sh || 1.25, sw / 4.6), uu = o.words || nb % 2 ? u : u - bw / 2;
+          const y = o.signY ?? (tall ? y0 + 3.85 : Math.max(y0 + 3.3, h - .2) + sh * .15), bg = o.bg || SIGN_BG[(i + q * 2) % SIGN_BG.length];
+          const m = new T.Mesh(new T.PlaneGeometry(sw, sh), sign(word, o.fg || (bg === '#161616' || (i + q) % 2 ? '#f6d23a' : '#fff3d8'), bg, { bulbs: o.bulbs ?? (sw > 6) })); m.position.set(...at(uu, y, .14)); m.rotation.y = ry; G.add(m);
+          if (!tall) k.box(Mt.matte, '#2b2826', ...at(uu, y, .05), sw + .2, sh + .2, .12, 0, ry, 0);
+        }
+        // upper floors: a row of windows to each storey
+        if (tall) for (let yy = y0 + 4.9; yy < h - 2.4; yy += 3.3) for (let v = -w / 2 + 1; v < w / 2 - .6; v += 2.6) {
+          const lit = night && ((i * 7 + q * 3 + Math.round(v * 3) + Math.round(yy)) % 5 < 2);
+          shop.quad(at(u + v, yy, .05), at(u + v + 1.3, yy, .05), at(u + v + 1.3, yy + 1.7, .05), at(u + v, yy + 1.7, .05), night ? (lit ? '#f2e2c0' : '#2a2c30') : '#46545c');
+        }
       }
       return f;
     }
@@ -674,10 +689,23 @@
       }
       if (kind === 'carousel' || (a < 80 && ring.length > 14)) { if (near) RIDES.canopy(x, z, { r: Math.sqrt(a / pi) * .9, i }); return; }
       if (kind === 'ticket' || a < 12) { A.prism(ring, y0, y0 + h, pal[i % 8], '#f3eee2'); if (near) k.tip(Mt.paint, pal[(i + 1) % 8], x, y0 + h + .5, z, Math.sqrt(a) * .8, 1); return; }
-      const wall = wallPal[(i * 7 + 3) % wallPal.length], band = pal[(i * 3 + 1) % 8], roof = ['#8f8c86', '#6f6c68', '#a7a39b', '#5d5a57'][i % 4];
+      const roof = ['#8f8c86', '#6f6c68', '#a7a39b', '#5d5a57'][i % 4];
+      if (h > 10.5 && !onDeck) {
+        // an ordinary city building among the amusements: brick, a stone cornice, windows on every side
+        const brick = ['#8a5a44', '#9c6b50', '#b3a38c', '#7d6a5c', '#a3907c'][i % 5];
+        A.walls(ring, 0, h - .7, brick); A.walls(ring, h - .7, h, '#d8cfbd'); A.cap(ring, h - .15, roof);
+        if (near) { const cw = area2(ring) > 0; ring.forEach((p, q) => {
+          const c = ring[(q + 1) % ring.length], L = Math.hypot(c[0] - p[0], c[1] - p[1]); if (L < 5) return;
+          const ux = (c[0] - p[0]) / L, uz = (c[1] - p[1]) / L, nx = cw ? uz : -uz, nz = cw ? -ux : ux, at = (u, y) => [p[0] + ux * u + nx * .05, y, p[1] + uz * u + nz * .05];
+          for (let yy = 4.6; yy < h - 2.6; yy += 3.3) for (let u = 1.2; u < L - 2.2; u += 2.7) { const lit = night && ((i * 7 + q * 3 + Math.round(u * 3) + Math.round(yy)) % 5 < 2); const A0 = at(u, yy), A1 = at(u + 1.4, yy), A2 = at(u + 1.4, yy + 1.8), A3 = at(u, yy + 1.8); cw ? shop.quad(A1, A0, A3, A2, night ? (lit ? '#f2e2c0' : '#2a2c30') : '#46545c') : shop.quad(A0, A1, A2, A3, night ? (lit ? '#f2e2c0' : '#2a2c30') : '#46545c'); }
+        }); }
+        storefront(ring, x, z, 4.2, null, { i, words: WORDS.b });
+        return;
+      }
+      const wall = wallPal[(i * 7 + 3) % wallPal.length], band = pal[(i * 3 + 1) % 8];
       A.walls(ring, y0, y0 + h - 1.1, wall); A.walls(ring, y0 + h - 1.1, y0 + h, band); A.cap(ring, y0 + h - .15, roof);
       const words = WORDS[kind] || WORDS.b;
-      const f = storefront(ring, x, z, y0 + h, a > 28 ? words[(i * 5 + 2) % words.length] : null, { i, y0, rise: -.95, sh: .85, bulbs: 0, bg: band === '#f0c53a' ? '#c5352f' : band, fg: band === '#f0c53a' ? '#fff' : '#fff6d8' });
+      const f = storefront(ring, x, z, y0 + h, null, { i, y0, words: a > 28 ? (kind === 'b' && a > 320 ? WORDS.b.concat(WORDS.food) : words) : null });
       if (f && night && near && a > 200 && lightAt.length < 40) lightAt.push([(f.a[0] + f.b[0]) / 2 + f.n[0] * 3, y0 + 3.2, (f.a[1] + f.b[1]) / 2 + f.n[1] * 3, '#ffd9a0', a > 500 ? 1 : .6]);
       if (near && a > 150 && R() < .5) k.box(Mt.metal, '#9a9ea2', x, y0 + h + .5, z, 2.2, 1, 1.6, 0, R() * 3, 0);   // rooftop unit
     }
@@ -707,7 +735,7 @@
     function sideshow(b) {
       const { ring, x, z } = b, h = b.h || 9.5;
       A.walls(ring, 0, h - .9, '#ece6d6'); A.walls(ring, h - .9, h, '#c9bfa6'); A.cap(ring, h - .15, '#7a7772');
-      const f = storefront(ring, x, z, h, 'SIDESHOWS BY THE SEASHORE', { i: 0, sw: 15, sh: 1.5, rise: -3.4, fg: '#f6d23a', bg: '#b3262a', bulbs: 1, awning: '#b3262a' });
+      const f = storefront(ring, x, z, h, 'SIDESHOWS BY THE SEASHORE', { i: 0, sw: 15, sh: 1.5, signY: 7.4, fg: '#f6d23a', bg: '#b3262a', bulbs: 1, awning: '#b3262a' });
       if (f && near) {
         const { a, b: c, L, n } = f, ry = Math.atan2(n[0], n[1]), words = ['FIRE EATER', 'SWORD SWALLOWER', 'SNAKE CHARMER', 'THE BLOCKHEAD', 'ILLUSIONS', 'MUSEUM'];
         const cols = ['#1f5fae', '#d9a514', '#2f8f55', '#7a3fa0', '#c5352f', '#27a3a3'], N = Math.min(6, Math.floor(L / 3.2));
@@ -796,7 +824,7 @@
       const hb = BUILD.find(b => b.sp === 'terminal'), sb = BUILD.find(b => b.sp === 'shed'), RAIL = { 2: 7.4, 3: 13.4 }, steel = '#31403a';
       if (hb) {
         const h = hb.h || 13.4; A.walls(hb.ring, 0, 4.2, '#b9a98a'); A.walls(hb.ring, 4.2, h - 1.4, '#e2d6b8'); A.walls(hb.ring, h - 1.4, h - .7, '#3f7a62'); A.walls(hb.ring, h - .7, h, '#e2d6b8'); A.cap(hb.ring, h - .2, '#6f6c68');
-        storefront(hb.ring, hb.x, hb.z, h, 'SUBWAY · STILLWELL AVENUE TERMINAL', { sw: 22, sh: 1.5, rise: -3.1, fg: '#f3ecd6', bg: '#2f5f4c', bulbs: 0, awning: '#2f5f4c', max: 26, dark: !night });
+        storefront(hb.ring, hb.x, hb.z, h, 'SUBWAY · STILLWELL AVENUE TERMINAL', { sw: 22, sh: 1.5, signY: h - 2.6, fg: '#f3ecd6', bg: '#2f5f4c', bulbs: false, awning: '#2f5f4c', max: 30 });
         if (night && near) lightAt.push([hb.x, 5, hb.z + 22, '#ffe6c0', 1]);
         anchors.terminal = [hb.x, 0, hb.z]; labels.push(['Stillwell Avenue terminal', hb.x, 26, hb.z - 60]);
       }
@@ -875,7 +903,7 @@
       // flagpoles, beach showers, splash pads, as surveyed
       for (const [x, z] of pts(DATA.flags)) { kn.cyl(Mt.metal, '#d8d8d4', x, 5, z, .06, 10); kn.box(Mt.paint, (x * 7 | 0) % 3 ? '#b3262a' : '#2f5fa8', x + .75, 9.2, z, 1.5, .9, .03); }
       for (const [x, z] of pts(DATA.showers)) { const y = z > walkZ(x) + HALF ? sandY(x, z) : z > walkZ(x) - HALF ? DECK : 0; kn.cyl(Mt.metal, '#9aa4a8', x, y + 1.1, z, .06, 2.2); kn.box(Mt.metal, '#9aa4a8', x + .2, y + 2.15, z, .45, .06, .06); }
-      for (const [x, z] of pts(DATA.splash)) kn.cyl(Mt.paint, '#3f8fb0', x, (z > walkZ(x) - HALF ? DECK : 0) + .06, z, 5, .08, 0, 0, 0, disc);
+      for (const [x, z] of pts(DATA.splash)) kn.cyl(Mt.paint, '#3f8fb0', x, (z > walkZ(x) + HALF ? sandY(x, z) : z > walkZ(x) - HALF ? DECK : 0) + .06, z, 2.6, .08, 0, 0, 0, disc);
       // Surf Avenue and the side streets: cobra-head lamps where they are surveyed, and the amusement-area trees
       for (const [x, z] of pts(DATA.lamps)) {
         if (Math.abs(z - walkZ(x)) < HALF + 2 || x < -700 || x > 450) continue;
@@ -902,7 +930,7 @@
     // ---- meshes
     const mA = A.mesh(std('#fff', .82, .02, { vertexColors: true }), true); mA.name = 'Coney Island buildings'; G.add(mA);
     const mB = B.mesh(std('#fff', .92, 0, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false); mB.name = 'Coney Island ground'; G.add(mB);
-    if (shop.n) G.add(shop.mesh(night ? new T.MeshBasicMaterial({ vertexColors: true, color: '#e8b56a' }) : std('#27323a', .15, .5, { vertexColors: false }), false));
+    if (shop.n) G.add(shop.mesh(night ? new T.MeshBasicMaterial({ vertexColors: true, color: '#e0a860' }) : std('#fff', .15, .5, { vertexColors: true }), false));
     k.finish(G, near); kn.finish(G, false);
     if (night && near) {
       const cloud = (list, size, op) => {
@@ -916,7 +944,7 @@
       // a few real lights where the crowd would be: local pools only
       const spots = [[157, 9, 12, '#ffd9a0', 1.5], [205, 9, -20, '#ffc890', 1.5], [135, 7, 48, '#ffd9a0', 1.2], [20, DECK + 6, 100, '#ffe6c0', 1.2], [-95, 7, 86, '#ffd0a0', 1.2], [30, 8, 22, '#ffc8a0', 1.2], [275, 9, -60, '#ffe2b0', 1.2]]
         .concat(lightAt.sort((a, b) => b[4] - a[4]).slice(0, ctx.phone ? 2 : 7));
-      for (const [x, y, z, col, s] of spots.slice(0, ctx.phone ? 6 : 14)) { const l = new T.PointLight(col, 26 * s, 70, 1.7); l.position.set(x, y, z); G.add(l); }
+      for (const [x, y, z, col, s] of spots.slice(0, ctx.phone ? 6 : 14)) { const l = new T.PointLight(col, 5 * s, 60, 1.6); l.position.set(x, y, z); G.add(l); }
     }
 
     // ---- what event code can stand on
