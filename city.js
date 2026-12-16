@@ -65,8 +65,8 @@ window.K.city = (() => {
   // near city and the model to the scene. Everywhere else the real lots go, in every layer, and the model stands.
   let registry = null;
   function sites(year) {
-    const out = { remove: [], rising: [], place: [], late: [] };
-    for (const src of [period, registry]) {
+    const out = { remove: [], rising: [], place: [], late: [], cover: [] };
+    for (const src of [period, registry, window.K.districts?.sites]) { // districts.js: built areas of the city
       const s = src && src(year); if (!s) continue;
       for (const k in out) if (s[k]) out[k].push(...s[k]);
     }
@@ -273,7 +273,7 @@ window.K.city = (() => {
     const ids = new Set(act.flatMap(a => a.ids || []));
     return {
       place: s.place, late,
-      removed: (px, pz) => ids.has(px * 65536 + pz) || remove.some(([x, z, r2]) => (px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2),
+      removed: (px, pz) => ids.has(px * 65536 + pz) || remove.some(([x, z, r2]) => (px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2) || s.cover.some(f => f(px, pz)),
       rise: (px, pz) => { for (const [x, z, r2, h] of rising) if ((px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2) return h; return 0; },
     };
   }
@@ -405,6 +405,7 @@ window.K.city = (() => {
       return (on(u) && on(v) && Math.abs(u - v) < .3) || (on(p) && on(q) && Math.abs(p - q) < .3);
     };
     D.hot = hot(lat, lon);
+    window.K.districts?.claim(D, year);
     return D;
   }
 
