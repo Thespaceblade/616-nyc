@@ -51,7 +51,7 @@ window.MCU = (() => {
       if (out.length >= 3) A.prism('brick', '#7a4234', out.map(([u, v]) => [F.x + F.t[0] * u + F.n[0] * v, F.z + F.t[1] * u + F.n[1] * v]), 0, 13.4, '#77736e');
     }
     let win = null;
-    A.at(F.x, 0, F.z, F.ry, () => SANCTUM.model(A, { W: F.W, depth: F.depth, lit, night: o.night, onWindow: (disc, mat, r) => { win = { disc, mat, r }; } }));
+    A.at(F.x, 0, F.z, F.ry, () => SANCTUM.model(A, { W: F.W, depth: F.depth, lit, night: o.night, far: !!o.far, onWindow: (disc, mat, r) => { win = { disc, mat, r }; } }));
     // The kit's instanced parts take their bounds from one unit shape at the origin: away from a scene's
     // centre they would be culled while in view.
     for (const mesh of A.finish(o.shadow !== false)) if (mesh.isInstancedMesh) mesh.frustumCulled = false;
@@ -92,7 +92,8 @@ window.MCU = (() => {
     { key: 'sanctum', name: 'Sanctum Sanctorum', at: SANCTUM_SITE.front, from: 2000, to: TODAY, range: 1500,
       ids: [2126804465, 2127263221],
       owned: (S, D) => !!D._bleecker,
-      place: (S, D, ctx) => placeSanctum(S, D, { lit: ctx.lit }) },
+      // beyond a scene's near ring (and never on the map, which flies in close) the light version
+      place: (S, D, ctx) => { const p = K.ll(D, ...SANCTUM_SITE.front); placeSanctum(S, D, { lit: ctx.lit, far: !ctx.full && Math.hypot(p[0], p[1]) > (ctx.near || 600) }); } },
     { key: 'park200', name: '200 Park Avenue', at: PARK200, from: 2012, to: TODAY, range: 9500,
       remove: [[PARK200[0], PARK200[1], 48]],
       place: (S, D, ctx) => { const p = K.ll(D, ...PARK200); if (Math.hypot(p[0], p[1]) <= (ctx.reach || 1e9)) placeTower(S, D, { lit: ctx.lit, year: ctx.year, full: ctx.full, reach: ctx.reach }); } },
