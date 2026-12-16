@@ -3,7 +3,7 @@
 // lands on the sand east of the Steeplechase Pier, skids east ploughing a burning furrow, breaks its back and throws
 // its crates. The Vulture rises out of the wreck in his Mark 2 wings, slashes at Peter, takes the crate of arc
 // reactors; Peter hauls him back on two web lines, the unstable wings blow, and Peter drags Toomes out of the fire
-// and webs him to the crate for the police. Beach, boardwalk, groynes and coastline surveyed (OpenStreetMap).
+// and webs him to the crate for the police. The place is the Coney Island district (districts/coney.js).
 // Metres. Beach-local axes: +x east along the beach, +z out to sea.
 (() => {
   'use strict';
@@ -12,9 +12,6 @@
   const pi = Math.PI, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   const BEACH = .147;   // the shore runs a little north of east here (Riegelmann Boardwalk, OSM)
 
-  // Surveyed lines (OpenStreetMap): the boardwalk's centreline and the high-water coastline, west to east.
-  const WALK = [[40.57158, -73.99255], [40.57174, -73.99046], [40.57202, -73.98929], [40.5725, -73.98735], [40.57255, -73.98519], [40.57263, -73.98448], [40.57274, -73.98355], [40.5729, -73.98215], [40.57304, -73.98095], [40.57317, -73.97978], [40.5733, -73.97856], [40.57345, -73.97723], [40.57359, -73.97581], [40.57391, -73.97293], [40.57414, -73.97129], [40.57455, -73.96906]];
-  const COAST = [[40.57022, -73.99296], [40.57045, -73.99077], [40.57066, -73.98938], [40.57084, -73.98793], [40.57103, -73.98646], [40.57123, -73.98499], [40.57134, -73.98423], [40.57148, -73.9835], [40.57159, -73.98276], [40.5718, -73.98141], [40.57189, -73.98055], [40.57201, -73.97927], [40.57206, -73.97848], [40.57205, -73.97707], [40.57217, -73.97624], [40.5723, -73.97493], [40.5724, -73.97405], [40.57252, -73.97277], [40.57262, -73.97149], [40.5728, -73.9708], [40.57291, -73.96957], [40.57319, -73.96819]];
 
   // ------------------------------------------------------------------ instanced workshop
   const cube = new T.BoxGeometry(), drum = new T.CylinderGeometry(1, 1, 1, 14), egg = new T.SphereGeometry(1, 16, 11),
@@ -283,103 +280,6 @@
     return { g, body };
   }
 
-  // Parachute Jump (1939, landmark): open steel tower 80 m to the top, a twelve-armed canopy frame at the crown.
-  // Since 2006 it carries an LED light show at night; here the colours wash slowly round the frame.
-  function parachuteJump(S, x, z, lights) {
-    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = BEACH; S.add(g);
-    const k = kit(), red = '#b8352a', legs = [];
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) legs.push([V(sx * 7.5, 0, sz * 7.5), V(sx * 2.2, 62, sz * 2.2)]);
-    legs.forEach(([a, b]) => k.rod(Mt.paint, red, a.toArray(), b.toArray(), .42));
-    for (let y = 0; y < 62; y += 5.2) {
-      const u0 = y / 62, u1 = Math.min(1, (y + 5.2) / 62);
-      for (let i = 0; i < 4; i++) {
-        const a0 = legs[i][0].clone().lerp(legs[i][1], u0), b0 = legs[(i + 1) % 4][0].clone().lerp(legs[(i + 1) % 4][1], u0);
-        const a1 = legs[i][0].clone().lerp(legs[i][1], u1), b1 = legs[(i + 1) % 4][0].clone().lerp(legs[(i + 1) % 4][1], u1);
-        k.rod(Mt.paint, red, a0.toArray(), b0.toArray(), .16); k.rod(Mt.paint, red, a0.toArray(), b1.toArray(), .1); k.rod(Mt.paint, red, b0.toArray(), a1.toArray(), .1);
-        if (i < 2) lights.push([x, a0, b0, 'leg']);
-      }
-    }
-    k.rod(Mt.paint, red, [0, 0, 0], [0, 80, 0], .7);
-    for (let y = 8; y < 62; y += 10) k.cyl(Mt.paint, '#9a2c24', 0, y, 0, 1.4, 1.2);
-    const ring = new T.Mesh(new T.TorusGeometry(18.5, .32, 6, 72), std(red, .5, .12)); ring.rotation.x = pi / 2; ring.position.y = 64; g.add(ring);
-    const ring2 = new T.Mesh(new T.TorusGeometry(9, .22, 6, 48), std(red, .5, .12)); ring2.rotation.x = pi / 2; ring2.position.y = 70; g.add(ring2);
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * pi * 2, c = Math.cos(a), s = Math.sin(a);
-      k.rod(Mt.paint, red, [0, 76, 0], [c * 18.5, 64, s * 18.5], .24); k.rod(Mt.paint, red, [c * 2.2, 62, s * 2.2], [c * 18.5, 64, s * 18.5], .16);
-      k.rod(Mt.paint, red, [c * 18.5, 64, s * 18.5], [c * 18.5, 58, s * 18.5], .06);
-    }
-    // base pavilion
-    k.box(Mt.paint, '#d9d1c2', 0, 1.5, 0, 16, 3, 16); k.box(Mt.paint, '#2a2622', 0, 3.1, 0, 16.6, .3, 16.6);
-    k.finish(g, true);
-    // LED points on the crown and up the legs
-    const pts = [];
-    for (let i = 0; i < 12; i++) { const a = i / 12 * pi * 2; for (let u = 0; u <= 1; u += .1) pts.push(V(Math.cos(a) * 18.5 * u, 76 - 12 * u, Math.sin(a) * 18.5 * u)); }
-    for (let i = 0; i < 96; i++) { const a = i / 96 * pi * 2; pts.push(V(Math.cos(a) * 18.5, 64, Math.sin(a) * 18.5)); }
-    for (const [a, b] of legs) for (let u = 0; u <= 1; u += .04) pts.push(a.clone().lerp(b, u));
-    const p = points(pts.length, 1.6, '#ffffff', K.glowTex, true, .95);
-    pts.forEach((q, i) => p.pos.set([q.x, q.y, q.z], i * 3)); g.add(p.o);
-    const c = new T.Color();
-    S.up(t => { pts.forEach((q, i) => { c.setHSL(((q.y / 80) * .5 + t * .03) % 1, .85, .6); p.col.set([c.r, c.g, c.b], i * 3); }); p.g.attributes.color.needsUpdate = true; });
-    return g;
-  }
-  // Deno's Wonder Wheel (1920): 150 ft, 24 cars, 16 of them sliding on serpentine rails inside the rim.
-  function wonderWheel(S, x, z) {
-    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = BEACH; S.add(g);
-    const wheel = new T.Group(); wheel.position.y = 24; g.add(wheel);
-    const wk = kit(), white = '#e8e2d4';
-    for (const zz of [-1.6, 1.6]) { const t = new T.Mesh(new T.TorusGeometry(21.5, .3, 6, 120), std(white, .6)); t.position.z = zz; wheel.add(t); const t2 = new T.Mesh(new T.TorusGeometry(13, .2, 6, 90), std(white, .6)); t2.position.z = zz; wheel.add(t2); }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * pi * 2, c = Math.cos(a), s = Math.sin(a); for (const zz of [-1.6, 1.6]) { wk.rod(Mt.paint, white, [0, 0, zz * .4], [c * 21.5, s * 21.5, zz], .16); wk.rod(Mt.paint, white, [c * 13, s * 13, zz], [Math.cos(a + .39) * 21.5, Math.sin(a + .39) * 21.5, zz], .1); } }
-    wk.cyl(Mt.metal, '#6a6e72', 0, 0, 0, 1.1, 4.2, pi / 2, 0, 0);
-    wk.finish(wheel, false);
-    const lk = kit();
-    for (const s of [-1, 1]) { lk.rod(Mt.paint, white, [s * 15, 0, -5], [0, 24, -2.2], .55); lk.rod(Mt.paint, white, [s * 15, 0, 5], [0, 24, 2.2], .55); lk.rod(Mt.paint, white, [s * 15, 0, -5], [s * 15, 0, 5], .4); }
-    lk.box(Mt.paint, '#b52a2a', 0, 2.5, 6, 12, 5, 3); lk.box(Mt.lit, '#ffd27a', 0, 5.6, 7.6, 10, 1.1, .1);
-    lk.finish(g, true);
-    const cars = [], cols = ['#c8262b', '#1f5fae', '#f2c318', '#2c8a45'];
-    for (let i = 0; i < 24; i++) { const ck = kit(), c = new T.Group(); ck.box(Mt.paint, cols[i % 4], 0, -1.6, 0, 2.2, 2.2, 2.6); ck.box(Mt.paint, '#f0eadc', 0, -.35, 0, 2.4, .25, 2.8); ck.box(Mt.lit, '#ffe9b0', 0, -1.4, 1.31, 1.6, .9, .02); ck.box(Mt.lit, '#ffe9b0', 0, -1.4, -1.31, 1.6, .9, .02); ck.finish(c, false); g.add(c); cars.push([c, i % 3 !== 0]); }
-    const bulbs = [];
-    for (let i = 0; i < 160; i++) { const a = i / 160 * pi * 2; bulbs.push(V(Math.cos(a) * 21.5, Math.sin(a) * 21.5, 1.8)); }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * pi * 2; for (let u = .1; u < 1; u += .08) bulbs.push(V(Math.cos(a) * 21.5 * u, Math.sin(a) * 21.5 * u, 1.75)); }
-    const p = points(bulbs.length, 1.1, '#ffd690', K.glowTex, true, .9); bulbs.forEach((q, i) => p.pos.set([q.x, q.y, q.z], i * 3)); wheel.add(p.o);
-    S.up(t => {
-      wheel.rotation.z = t * .04;
-      cars.forEach(([c, slide], i) => { const a = i / 24 * pi * 2 + t * .04, r = slide ? 17 + 3.6 * Math.sin(a * 2 + i) : 21.5; c.position.set(Math.cos(a) * r, 24 + Math.sin(a) * r, 0); });
-    });
-    return g;
-  }
-  // The Cyclone (1927): white-painted timber lattice under a twisting out-and-back track.
-  function cyclone(S, x, z) {
-    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = BEACH; S.add(g);
-    const cp = [[-50, 2, 12], [-34, 12, 12], [-20, 25.9, 12], [-12, 22, 12], [-4, 3, 10], [8, 14, 8], [22, 19, 4], [36, 16, -2], [46, 14, -10], [42, 12, -18], [28, 6, -20], [14, 14, -20], [0, 4, -18], [-14, 12, -16], [-28, 6, -12], [-40, 9, -4], [-50, 6, 4]];
-    const c = new T.CatmullRomCurve3(cp.map(p => V(...p)), true, 'centripetal');
-    g.add(new T.Mesh(new T.TubeGeometry(c, 500, .45, 6, true), std('#3a2a22', .7)));
-    const k = kit(), tmp = V(), tan = V();
-    for (let i = 0; i < 220; i++) {
-      c.getPointAt(i / 220, tmp); c.getTangentAt(i / 220, tan);
-      const n = V(-tan.z, 0, tan.x).normalize();
-      for (const s of [-1.6, 1.6]) { const p = tmp.clone().addScaledVector(n, s); k.box(Mt.wood, '#e9e4d8', p.x, p.y / 2, p.z, .28, p.y, .28); }
-      if (i % 2 === 0) for (let y = 3; y < tmp.y; y += 3.2) k.box(Mt.wood, '#e9e4d8', tmp.x, y, tmp.z, .12, .12, 3.4, 0, Math.atan2(n.x, n.z) + pi / 2, 0);
-      if (i % 3 === 0) k.box(Mt.paint, '#b8262a', tmp.x, tmp.y + .55, tmp.z, .9, .12, .9);
-    }
-    k.finish(g, false);
-    const bulbs = []; for (let i = 0; i < 260; i++) { c.getPointAt(i / 260, tmp); bulbs.push(tmp.clone().add(V(0, .9, 0))); }
-    const p = points(bulbs.length, .9, '#ffe2a8', K.glowTex, true, .8); bulbs.forEach((q, i) => p.pos.set([q.x, q.y, q.z], i * 3)); g.add(p.o);
-    return g;
-  }
-  // The Thunderbolt (2014): a vertical lift, a beyond-vertical drop and a loop, steel track on white columns.
-  function thunderbolt(S, x, z) {
-    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = BEACH + .1; S.add(g);
-    const cp = [[-30, 2, 0], [-26, 2, 0], [-24, 35, 0], [-21, 36, 0], [-17, 18, 0], [-12, 3, 0], [0, 6, 0], [6, 20, 0], [0, 30, .5], [-6, 20, 1], [0, 6, 2], [14, 8, 3], [24, 14, 0], [32, 5, -6], [26, 3, -14], [10, 9, -14], [-8, 4, -12], [-24, 3, -6]];
-    const c = new T.CatmullRomCurve3(cp.map(p => V(...p)), true, 'centripetal');
-    const red = std('#d8452a', .45, .3);
-    for (const off of [-.55, .55]) { const pts = c.getSpacedPoints(400).map(p => p.clone().add(V(0, 0, off))); g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 600, .16, 6, true), red)); }
-    g.add(new T.Mesh(new T.TubeGeometry(c, 600, .3, 6, true), std('#9a9ea2', .4, .6)));
-    const k = kit(), tmp = V();
-    for (let i = 0; i < 60; i++) { c.getPointAt(i / 60, tmp); if (tmp.y > 2.5) k.cyl(Mt.paint, '#e8e8e4', tmp.x, tmp.y / 2, tmp.z - .8, .35, tmp.y); }
-    k.finish(g, false);
-    return g;
-  }
-
   // ------------------------------------------------------------------ the crash and the fight, one 60 s loop
   // Old-frame (the wreck group, mirrored so the jet travels east): +x is back along the furrow, nose toward -x.
   const TOT = 60, TA = 6, V0 = 55, SD = 150, AC = V0 * V0 / (2 * SD), TS = 2 * SD / V0, TD = TA, TR = TA + TS;
@@ -388,123 +288,21 @@
   const skidS = t => t < TD ? SD : t > TR ? 0 : SD - (V0 * (t - TD) - .5 * AC * (t - TD) ** 2);
   const speed = t => t < TD ? 75 : t > TR ? 0 : V0 - AC * (t - TD);
   const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-  const GROYNES = [[[40.57166, -73.98213], [40.57128, -73.98159]], [[40.5718, -73.97996], [40.57126, -73.97938]], [[40.57205, -73.97779], [40.57121, -73.97806]], [[40.5722, -73.97559], [40.57142, -73.97545]], [[40.57244, -73.97343], [40.57169, -73.97327]], [[40.57273, -73.97153], [40.57199, -73.97117]], [[40.57304, -73.96963], [40.57233, -73.96925]], [[40.57102, -73.98872], [40.57069, -73.98866]], [[40.57122, -73.98655], [40.57101, -73.98648]], [[40.57151, -73.98433], [40.57124, -73.98426]], [[40.57073, -73.99088], [40.57028, -73.99076]]];
 
   SC.coney.build = function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
     const W0 = ll(40.5721, -73.9817);
     const root = new T.Group(); root.position.set(W0[0], 0, W0[1]); root.rotation.y = BEACH;
     const toW = p => V(...p).applyAxisAngle(V(0, 1, 0), BEACH).add(V(W0[0], 0, W0[1])).toArray();
-    const toL = ([x, z]) => { const v = V(x - W0[0], 0, z - W0[1]).applyAxisAngle(V(0, 1, 0), -BEACH); return [v.x, v.z]; };
-    const B = base(S, D, 'night', { shadow: 90, at: toW([-20, 0, 10]), land: { park: '#28301f' } });
+    base(S, D, 'night', { shadow: 90, at: toW([-20, 0, 10]), land: { park: '#28301f' } });
     S.near = .2; S.add(root);
     const R = rng(77);
     const q = new URLSearchParams(location.search), pin = q.has('bt') ? +q.get('bt') : null;
     const clock = () => pin != null ? (pin < 0 ? 56 : pin) : S.t % TOT;
 
-    // ---- the beach: one surveyed sand surface from the boardwalk to under the surf
-    const walk = WALK.map(p => ll(...p)), coast = COAST.map(p => ll(...p));
-    const wL = walk.map(toL).sort((a, b) => a[0] - b[0]), cL = coast.map(toL).sort((a, b) => a[0] - b[0]);
-    const at = (pl, x) => { if (x <= pl[0][0]) return pl[0][1]; for (let i = 1; i < pl.length; i++) if (x <= pl[i][0]) { const [a, A] = pl[i - 1], [b, Bv] = pl[i]; return A + (Bv - A) * (x - a) / (b - a); } return pl[pl.length - 1][1]; };
-    const sandTex = tex(cv(1024, 1024, g => {
-      const Rs = rng(31); g.fillStyle = '#c9b996'; g.fillRect(0, 0, 1024, 1024);
-      for (let i = 0; i < 26000; i++) { const v = Rs(); g.fillStyle = v < .5 ? `rgba(92,78,58,${.05 + Rs() * .1})` : `rgba(246,238,215,${.05 + Rs() * .1})`; g.fillRect(Rs() * 1024, Rs() * 1024, 1 + Rs() * 2.5, 1 + Rs() * 2); }
-      g.strokeStyle = 'rgba(120,104,80,.13)'; g.lineWidth = 2; for (let y = 0; y < 1024; y += 13) { g.beginPath(); g.moveTo(0, y + Rs() * 2); for (let x = 0; x <= 1024; x += 64) g.lineTo(x, y + Math.sin(x * .01 + y) * 2); g.stroke(); }   // rake lines
-      for (let k = 0; k < 3; k++) {   // beach-cleaner tyre tracks with their treads
-        const y0 = 120 + k * 330 + Rs() * 60, amp = 30 + Rs() * 60, ph = Rs() * 6;
-        for (const off of [0, 58]) for (let x = 0; x < 1024; x += 3) { const y = y0 + off + Math.sin(x / 1024 * pi * 2 + ph) * amp; g.fillStyle = 'rgba(88,74,54,.08)'; g.fillRect(x, y, 3, 16); if (x % 9 === 0) { g.fillStyle = 'rgba(70,58,42,.1)'; g.fillRect(x, y + 2, 2, 12); } }
-      }
-      for (let i = 0; i < 260; i++) { const x = Rs() * 1024, y = Rs() * 1024; g.fillStyle = 'rgba(96,80,60,.18)'; g.beginPath(); g.ellipse(x, y, 4, 7, Rs() * 3, 0, pi * 2); g.fill(); }  // footprints
-    }));
-    sandTex.wrapS = sandTex.wrapT = T.RepeatWrapping; sandTex.anisotropy = 8;
-    const ripple = (x, z) => Math.sin(x * .31 + z * .07) * Math.sin(z * .23 - x * .05) + .5 * Math.sin(x * .9 + z * 1.3);
-    const mound = (x, z) => Math.max(0, Math.sin(x * .021 + 1.3) * Math.sin(x * .047 + z * .03));
-    const sandY = (x, z) => { const zw = at(wL, x) + 10, zc = at(cL, x), v = (z - zw) / (zc + 24 - zw);
-      if (v > 1) return .05 - Math.min(1.85, (z - zc - 24) * .078);
-      return .05 + .42 * Math.pow(Math.max(0, 1 - v), 1.6) + ripple(x, z) * .035 * (v < .86 ? 1 : 0) + mound(x, z) * Math.pow(Math.max(0, 1 - v * 1.8), 2) * .5; };
-    {
-      const xs = []; for (let x = -480; x <= 480; x += 4) xs.push(x);
-      const NR = 44, P = [], C = [], UV = [], I = [], c = new T.Color(), dry = new T.Color('#c3b291'), damp = new T.Color('#9a8a6c'), wet = new T.Color('#5f5444'), deep = new T.Color('#3a342a');
-      xs.forEach(x => { const zw = at(wL, x) + 10, zc = at(cL, x);
-        for (let r = 0; r <= NR; r++) { const z = r <= 38 ? zw + (zc + 24 - zw) * (r / 38) ** .9 : zc + 24 + (r - 38) * 4.5, v = (z - zw) / (zc + 24 - zw);
-          P.push(x, sandY(x, z), z); UV.push(x / 44, z / 44);
-          if (v < .72) c.copy(dry).lerp(damp, Math.max(0, (v - .55) / .17) * .5); else if (v < .9) c.copy(dry).lerp(damp, .5).lerp(wet, (v - .72) / .18); else c.copy(wet).lerp(deep, Math.min(1, (v - .9) / .3));
-          const n = .95 + .1 * Math.sin(x * .13 + z * .11); C.push(c.r * n, c.g * n, c.b * n); } });
-      for (let i = 0; i < xs.length - 1; i++) for (let r = 0; r < NR; r++) { const a = i * (NR + 1) + r, b = a + NR + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();
-      const m = new T.Mesh(g, std('#ffffff', .96, 0, { map: sandTex, vertexColors: true })); m.receiveShadow = true; root.add(m);
-      // the glassy band where the swash has just drained back
-      const P2 = [], C2 = [], I2 = [];
-      xs.forEach(x => { const zc = at(cL, x); [[4, 0], [12, .55], [20, .8], [27, .85]].forEach(([o, a]) => { const z = zc + o; P2.push(x, sandY(x, z) + .012, z); C2.push(.24, .21, .17, a); }); });
-      for (let i = 0; i < xs.length - 1; i++) for (let r = 0; r < 3; r++) { const a = i * 4 + r, b = a + 4; I2.push(a, a + 1, b, b, a + 1, b + 1); }
-      const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(P2, 3)); g2.setAttribute('color', new T.Float32BufferAttribute(C2, 4)); g2.setIndex(I2); g2.computeVertexNormals();
-      root.add(new T.Mesh(g2, std('#ffffff', .18, .1, { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, envMapIntensity: 1.5 })));
-      // foam: the swash sliding up and back, and broken lines of surf rolling in
-      const foamTex = tex(cv(512, 128, g => { const Rf = rng(8); g.clearRect(0, 0, 512, 128); for (let i = 0; i < 420; i++) { const x = Rf() * 512, y = 20 + Rf() * 88 * Rf(), w = 6 + Rf() * 60; g.fillStyle = `rgba(255,255,255,${.2 + Rf() * .6})`; g.fillRect(x, y, w, 1 + Rf() * 3); } g.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 0; x < 512; x += 2) g.fillRect(x, 14 + Math.sin(x * .05) * 4 + Math.sin(x * .21) * 2, 2, 5); }));
-      foamTex.wrapS = T.RepeatWrapping;
-      const strip = (w, op) => { const n = xs.length, P3 = new Float32Array(n * 2 * 3), U3 = [], I3 = []; for (let i = 0; i < n; i++) U3.push(i * .14, 1, i * .14, 0);
-        for (let i = 0; i < n - 1; i++) { const a = i * 2; I3.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-        const g3 = new T.BufferGeometry(); g3.setAttribute('position', new T.BufferAttribute(P3, 3)); g3.setAttribute('uv', new T.Float32BufferAttribute(U3, 2)); g3.setIndex(I3);
-        const o = new T.Mesh(g3, new T.MeshBasicMaterial({ map: foamTex, color: '#dfe8ea', transparent: true, opacity: op, depthWrite: false, fog: true })); o.frustumCulled = false; root.add(o);
-        return { o, set(off, y = null) { const p = g3.attributes.position.array; xs.forEach((x, i) => { const zc = at(cL, x) + off + 1.5 * Math.sin(x * .05 + off * .3), yy = y ?? sandY(x, zc) + .03; p.set([x, yy, zc, x, yy, zc + w], i * 6); }); g3.attributes.position.needsUpdate = true; g3.computeBoundingSphere(); } }; };
-      const swash = strip(5, .55), surf = [0, 1, 2, 3].map(() => strip(4, .5));
-      S.up(t => {
-        const sw = Math.sin(t * .62); swash.set(17 - 6 * sw); swash.o.material.opacity = .35 + .25 * Math.max(0, -sw);
-        surf.forEach((f, j) => { const u = ((t / 9 + j / 4) % 1); f.set(80 - u * 54, -1.12); f.o.material.opacity = Math.sin(u * pi) * .55; });
-      });
-    }
-
-    // ---- boardwalk, pier, lifeguard chairs, groynes, rides
-    // Riegelmann Boardwalk: timber deck on piles, rail, lamps, benches, ramps to the sand
-    const bk = kit(), lampPts = [];
-    for (let i = 0; i < walk.length - 1; i++) {
-      const [ax, az] = walk[i], [bx, bz] = walk[i + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
-      bk.at((ax + bx) / 2, 0, (az + bz) / 2, ry, () => {
-        bk.box(Mt.wood, '#6d5236', 0, 2.2, 0, L + .1, .25, 24);
-        for (let u = -L / 2; u < L / 2; u += 1.2) bk.box(Mt.wood, '#5a422b', u, 2.34, 0, .05, .02, 24);
-        for (let u = -L / 2 + 2; u < L / 2; u += 6) for (const zz of [-10, -3, 3, 10]) bk.box(Mt.wood, '#3f3223', u, 1.05, zz, .35, 2.1, .35);
-        for (let u = -L / 2; u < L / 2; u += 2.5) { bk.box(Mt.metal, '#2c3a34', u, 2.9, 12, .07, 1.1, .07); }
-        bk.box(Mt.metal, '#2c3a34', 0, 3.4, 12, L, .08, .08); bk.box(Mt.metal, '#2c3a34', 0, 2.9, 12, L, .05, .05);
-        for (let u = -L / 2 + 9; u < L / 2; u += 18) {
-          bk.cyl(Mt.metal, '#20262a', u, 4.6, 11.3, .1, 4.6); bk.ball(Mt.lit, '#fff1d2', u, 7.1, 11.3, .35, .35, .35);
-          lampPts.push([u, ry, (ax + bx) / 2, (az + bz) / 2]);
-          bk.box(Mt.wood, '#4a3a2a', u + 4, 2.75, 9.5, 2.2, .1, .6); bk.box(Mt.wood, '#4a3a2a', u + 4, 3.1, 9.8, 2.2, .5, .08);
-        }
-      });
-    }
-    // lamp glows (world positions)
-    const lg = [];
-    lampPts.forEach(([u, ry, cx, cz]) => { const x = cx + Math.cos(ry) * u + Math.sin(ry) * 11.3, z = cz - Math.sin(ry) * u + Math.cos(ry) * 11.3; lg.push([x, 7.1, z]); });
-    { const p = points(lg.length, 3.2, '#ffdca8', K.glowTex, true, .6); lg.forEach((q, i) => p.pos.set(q, i * 3)); S.add(p.o); }
-    // Steeplechase Pier (1904, rebuilt 1992), out over the surf
-    const p0 = ll(40.57263, -73.98400), p1 = ll(40.57014, -73.98343);
-    { const dx = p1[0] - p0[0], dz = p1[1] - p0[1], L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
-      bk.at((p0[0] + p1[0]) / 2, 0, (p0[1] + p1[1]) / 2, ry, () => {
-        bk.box(Mt.wood, '#6d5236', 0, 2.4, 0, L, .3, 10);
-        for (let u = -L / 2; u < L / 2; u += 6) for (const zz of [-4, 0, 4]) bk.box(Mt.wood, '#3a2e22', u, .5, zz, .4, 4, .4);
-        for (const zz of [-5, 5]) { bk.box(Mt.metal, '#2c3a34', 0, 3.5, zz, L, .07, .07); for (let u = -L / 2; u < L / 2; u += 15) { bk.cyl(Mt.metal, '#20262a', u, 4.8, zz, .09, 4.6); bk.ball(Mt.lit, '#fff1d2', u, 7.2, zz, .3, .3, .3); } }
-      });
-    }
-    // Lifeguard chairs and a rock jetty east of the wreck
-    for (const lx of [-160, -60, 95, 190, 290]) {
-      const p = toW([lx, 0, 32]);
-      bk.at(p[0], 0, p[2], -BEACH, () => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) bk.box(Mt.wood, '#e8e2d6', sx * .8, 1.4, sz * .7, .14, 2.8, .14, sz * .12, 0, -sx * .1); bk.box(Mt.wood, '#e8e2d6', 0, 2.9, 0, 1.4, .1, 1.1); bk.box(Mt.wood, '#e8e2d6', 0, 3.5, -.5, 1.4, 1.1, .1); });
-    }
-    // the rock groynes, surveyed (OpenStreetMap man_made=groyne), stepping out into the surf
-    for (const [a, b] of GROYNES) { const A = ll(...a), Bq = ll(...b), n = Math.max(6, Math.round(Math.hypot(Bq[0] - A[0], Bq[1] - A[1]) / 1.5)); for (let i = 0; i <= n; i++) { const u = i / n; bk.stone(R() < .5 ? '#3e3c38' : '#4b4842', A[0] + (Bq[0] - A[0]) * u + (R() - .5) * 2, -.3 + R() * .5 - u * .6, A[1] + (Bq[1] - A[1]) * u + (R() - .5) * 2, 1.1 + R() * .9, R() * 6); } }
-    bk.finish(S.scene ? { add: o => S.add(o) } : root, true);
-
-    // Behind the boardwalk: the rides, lit
-    const lights = [];
-    parachuteJump(S, ...ll(40.57298, -73.9844), lights);
-    wonderWheel(S, ...ll(40.57404, -73.97915));
-    cyclone(S, ...ll(40.57459, -73.97772));
-    thunderbolt(S, ...ll(40.57418, -73.98229));
-    // Luna Park and the arcades: strings of coloured bulbs over the rides between the boardwalk and Surf Avenue
-    { const pts = [], cols = []; const c = new T.Color(), RL = rng(5);
-      for (let i = 0; i < 700; i++) { const x = -150 + RL() * 450, z = -150 - RL() * 60, p = toW([x, 0, z]); if (B.ix.inside(p[0], p[2])) continue; pts.push([p[0], 2 + RL() * 9, p[2]]); c.setHSL(RL(), .8, .6); cols.push(c.r, c.g, c.b); }
-      const p = points(pts.length, 1.1, '#ffffff', K.glowTex, true, .85); pts.forEach((q, i) => p.pos.set(q, i * 3)); p.col.set(cols); S.add(p.o);
-      S.up(t => { p.m.opacity = .7 + .15 * Math.sin(t * 3); }); }
+    // ---- the place: Coney Island is a district of the shared city (districts/coney.js). The beach, the surf, the
+    // boardwalk, the pier, the groynes and the rides are its; this scene only brings the crash.
+    const CI = K.districts.use(S, D, 'coney', { night: true }), sandTex = CI.anchors.sandTex;
 
     // ---- the wreck group: mirrored old frame so the jet comes in from the west and ploughs east
     const wreck = new T.Group(); wreck.scale.x = -1; root.add(wreck);
@@ -723,8 +521,7 @@
     S.label('Stark cargo jet', ...wW([0, 14, 0]));
     S.labelObj('Vulture', vul.g, 3);
     if (sPull && sPull.f) S.labelObj('Spider-Man', sPull.f, 2.2);
-    const pj = ll(40.57298, -73.9844), ww = ll(40.57404, -73.97915), cy = ll(40.57459, -73.97772);
-    S.label('Parachute Jump', pj[0], 86, pj[1]); S.label('Wonder Wheel', ww[0], 52, ww[1]); S.label('Cyclone', cy[0], 30, cy[1]);
+    for (const [t, x, y, z] of CI.anchors.labels.filter(l => /Jump|Wheel|Cyclone/.test(l[0]))) S.label(t, ...CI.at([x, y, z]));
     S.cam = cam(toW([92, 30, 62]), toW([-24, 8, -14]), 48); S.camPlanned = true; S.swing = 1e-6;
     S.anchors.jet = root; S.anchors.vulture = vul.g;
   };
