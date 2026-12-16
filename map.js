@@ -22,12 +22,11 @@
   }
 
   const cover = [panel, back, flyRow, document.querySelector('header .mark'), ctl, stripNav];
-  let pending = null; // an event with no scene of its own, waiting for the city to fly to its pin
-  const flyPending = () => { if (pending && view.key === 'today' && view.state === 'ready') { N.flyToEvent(view, pending); pending = null; } };
   const view = N.makeView(document.getElementById('map-stage'), 'today', {
     wheel: true,
     onPick: id => { location.hash = id; },
-    onReady: () => flyPending(),
+    // Opened straight on an event: fetch the map behind it, so the flight out has somewhere to go.
+    onReady: v => { if (v.key !== 'today') setTimeout(() => N.warm('today'), 2500); },
     // Keep the subject out from under the event panel: beside it on wide screens, above it on narrow ones.
     inset: r => {
       if (panel.hidden) return null;
@@ -78,18 +77,9 @@
     narrow.addEventListener('change', () => setOpen(open));
   }
 
-  // From the city, fly down to the pin first, then cut to the event.
-  // If the city is still loading, go straight to the event instead of waiting for 12 MB of buildings.
-  let timer = 0;
-  function travel(id) {
-    clearTimeout(timer);
-    // No scene for this event yet: stay over the city and fly to its pin.
-    if (!UI.hasScene(id)) { pending = id; if (view.key !== 'today') N.show(view, 'today'); flyPending(); return; }
-    pending = null;
-    if (view.key === 'today' && view.state === 'ready' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      N.flyToEvent(view, id); timer = setTimeout(() => location.hash.slice(1) === id && N.show(view, id), 1500);
-    } else N.show(view, id);
-  }
+  // One city: every event is a place in it, and going to one is a flight there (engine.js travel).
+  // An event with no scene of its own yet stays over the city, at its pin.
+  const travel = id => UI.hasScene(id) ? N.travel(view, id) : N.travel(view, 'today', { pin: id });
   function route() {
     const id = location.hash.slice(1), e = E.find(x => x.id === id);
     strip.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.id === id));
@@ -98,9 +88,8 @@
       travel(id);
       strip.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
     } else {
-      clearTimeout(timer); pending = null;
       panel.hidden = true; back.hidden = true; flyRow.hidden = false;
-      if (view.key !== 'today') N.show(view, 'today'); else N.fly(view, 'city');
+      N.travel(view, 'today');
       setFly('city');
     }
   }
