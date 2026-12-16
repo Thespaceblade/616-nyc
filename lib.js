@@ -237,6 +237,197 @@ window.K = (() => {
     }
   }
 
+
+  // ---------- static batching
+  // Opaque meshes that hold still are drawn merged: one mesh per material (and shadow flags, layers, draw order,
+  // vertex layout) and per neighbourhood of the scene, or, inside something that moves (a figure's limb, a car),
+  // per moving part, hanging from that part. K.batch(S, root) only registers a root. Once the scene is on
+  // screen its nodes are watched for a few seconds of its own clock; then every mesh whose path to its moving
+  // part (or to the scene) never changed is merged, a few groups a frame. The originals stay where they were in
+  // the graph, so everything that finds, measures or animates them still can; they are only taken off every
+  // layer, so neither the camera nor the shadow pass draws them. The watcher (run as the scene is drawn, after
+  // its matrices are updated) keeps the merged copy honest from then on: a member that is hidden has its
+  // vertices folded to a point, and one that moves, is moved elsewhere, changes material, geometry or shadow
+  // flags is handed back to its original for good. No new shader programs: a merged mesh is a plain mesh with
+  // the member's own material. Opt out with userData.keep or userData.dynamic on an object or any parent.
+  const PROTO_BR = T.Object3D.prototype.onBeforeRender, PROTO_AR = T.Object3D.prototype.onAfterRender;
+  const OBS_T = 2.5, OBS_EVERY = 4, CELL = 240, MAXV = 20000, BUDGET = 3;
+  const safeMat = new WeakMap();
+  // Patches that read object-space position or normals would see the baked vertices.
+  function batchable(m) {
+    let ok = safeMat.get(m); if (ok !== undefined) return ok;
+    ok = !!m && !Array.isArray(m) && !m.isShaderMaterial && !m.transparent && !m.displacementMap && !m.userData.keep;
+    if (ok && m.onBeforeCompile && m.onBeforeCompile !== T.Material.prototype.onBeforeCompile) {
+      const src = String(m.onBeforeCompile);
+      if (/\.call\(|\.apply\(/.test(src) || !/^\s*(function\s*)?\(?\s*\w+\s*\)?\s*(=>)?\s*\{/.test(src)) ok = false;
+      else if (/vertexShader/.test(src)) {
+        const rest = src.replace(/modelMatrix\s*\*\s*vec4\(\s*transformed\s*,\s*1\.?0*\s*\)/g, '');
+        if (/\btransformed\b|\bposition\b|objectNormal|\bmodelMatrix\b|instanceMatrix|\bnormal\b/.test(rest)) ok = false;
+      }
+    }
+    safeMat.set(m, ok); return ok;
+  }
+  const stop = x => x.userData.keep || x.userData.dynamic || x.userData.batch || x.isInstancedMesh || x.isSkinnedMesh || x.isPoints || x.isLine || x.isSprite || x.isLight || x.isCamera;
+  function candidate(x) {
+    const g = x.geometry, pos = g && g.attributes.position;
+    if (!x.isMesh || !pos || pos.isInterleavedBufferAttribute || pos.count > MAXV || !batchable(x.material) || g.morphAttributes.position || g.attributes.tangent) return false;
+    for (const n in g.attributes) if (g.attributes[n].isInterleavedBufferAttribute) return false;
+    return g.drawRange.start === 0 && g.drawRange.count === Infinity && x.onBeforeRender === PROTO_BR && x.onAfterRender === PROTO_AR && !!x.layers.mask && !x.morphTargetInfluences;
+  }
+  const sigOf = g => { let k = ''; for (const n of Object.keys(g.attributes).sort()) { const a = g.attributes[n]; k += n + a.itemSize + a.array.constructor.name + (a.normalized ? 'n' : '') + ';'; } return k; };
+  const sameM = (e, w, o) => { for (let k = 0; k < 16; k++) if (e[k] !== w[o + k]) return false; return true; };
+  const isIdentity = m => { const e = m.elements; for (let k = 0; k < 16; k++) if (e[k] !== (k % 5 ? 0 : 1)) return false; return true; };
+  // 1 visible, 0 hidden, -1 no longer under its frame. Visibility of the frame itself is the merged mesh's own.
+  function under(o, frame) { let hid = false; for (let p = o; p; p = p.parent) { if (p === frame) return hid ? 0 : 1; if (!p.visible) hid = true; } return -1; }
+  function attached(o, scene) { for (let p = o; p; p = p.parent) { if (p === scene) return true; if (!p.visible) return false; } return false; }
+
+  batch.ok = batchable; batch.candidate = candidate;
+  function batch(S, root = S.scene) {
+    const B = S._bt || (S._bt = { roots: [], batches: [], queue: [], stats: { merged: 0, into: 0, ejected: 0 } });
+    B.roots.push({ root, t0: null, n: 0 });
+    S.batchStats = B.stats;
+    if (!S._watch) {
+      S._watch = true;
+      const scene = S.scene; let user = scene.onBeforeRender;
+      const run = function (r, sc, cam, rt) { if (!S.warm) watch(S); user.call(this, r, sc, cam, rt); };
+      Object.defineProperty(scene, 'onBeforeRender', { configurable: true, get: () => run, set: f => { user = f || PROTO_BR; } });
+    }
+    return B.stats;
+  }
+  // Watch a root's nodes for a few seconds of the scene's clock.
+  function observe(S, R) {
+    const scene = S.scene;
+    if (R.t0 == null) {
+      if (!attached(R.root, scene) && R.root !== scene) return false;
+      R.t0 = S.t; R.nodes = [];
+      const walk = x => { if (stop(x)) return; R.nodes.push(x); for (const c of x.children) walk(c); };
+      walk(R.root);
+      R.snap = new Float64Array(R.nodes.length * 16); R.moved = new Uint8Array(R.nodes.length);
+      R.nodes.forEach((x, i) => R.snap.set(x.matrix.elements, i * 16));
+      return false;
+    }
+    if (++R.n % OBS_EVERY === 0) R.nodes.forEach((x, i) => { if (!R.moved[i] && !sameM(x.matrix.elements, R.snap, i * 16)) R.moved[i] = 1; });
+    return S.t - R.t0 >= OBS_T && R.n >= OBS_EVERY * 4 || R.n > 600;
+  }
+  // Group what held still by frame (nearest moving ancestor, else the root's top-level node) and material.
+  function plan(S, R) {
+    const scene = S.scene, B = S._bt, moved = new Set(), groups = new Map(), box = new T.Box3(), cen = new T.Vector3();
+    R.nodes.forEach((x, i) => { if (R.moved[i]) moved.add(x); });
+    let top0 = R.root; while (top0.parent && top0.parent !== scene) top0 = top0.parent;
+    const base = R.root === scene ? scene : top0;
+    const walk = (x, frame, chain) => {
+      if (stop(x)) return;
+      if (x.parent === scene && base === scene && !x.isMesh) frame = x, chain = [];
+      if (x !== frame && !moved.has(x) && candidate(x)) {
+        const g = x.geometry, m = x.material, world = !(frame.parent && moved.has(frame)) && frame !== x;
+        let where = 'f' + frame.id;
+        if (world) { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(x.matrixWorld).getCenter(cen); where += ':' + Math.floor(cen.x / CELL) + ',' + Math.floor(cen.z / CELL); }
+        const key = m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow +
+          '|' + x.renderOrder + '|' + x.layers.mask + '|' + +x.frustumCulled + '|' + where + '|' + sigOf(g);
+        let L = groups.get(key); if (!L) { groups.set(key, L = []); L.frame = frame; } L.push([x, chain]);
+      }
+      const nextFrame = moved.has(x) ? x : frame, nextChain = moved.has(x) ? [] : x === frame ? chain : chain.concat(x);
+      for (const c of x.children) walk(c, nextFrame, nextChain);
+    };
+    walk(R.root, base, []);
+    for (const L of groups.values()) if (L.length > 1) B.queue.push(L);
+    R.nodes = R.snap = R.moved = null;
+  }
+  const nm3 = new T.Matrix3(), bm4 = new T.Matrix4(), bm5 = new T.Matrix4(), binv = new T.Matrix4(), bv = new T.Vector3();
+  function merge(S, L) {
+    const B = S._bt, frame = L.frame;
+    if (!frame.parent && frame !== S.scene) return;
+    const inv = frame === S.scene || isIdentity(frame.matrixWorld) ? null : binv.copy(frame.matrixWorld).invert();
+    const x0 = L[0][0], g0 = x0.geometry, names = Object.keys(g0.attributes);
+    let nv = 0, ni = 0;
+    for (const [x] of L) { const g = x.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const geo = new T.BufferGeometry(), arrs = {};
+    for (const n of names) { const a = g0.attributes[n]; arrs[n] = new a.array.constructor(nv * a.itemSize); geo.setAttribute(n, new T.BufferAttribute(arrs[n], a.itemSize, a.normalized)); }
+    const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const b = { mesh: null, frame, members: [], arrs, nodes: [], nsnap: null, bad: null, lo: Infinity, hi: -1 }, nodeIx = new Map();
+    let v0 = 0, i0 = 0;
+    for (const [x, chain] of L) {
+      const g = x.geometry, n = g.attributes.position.count;
+      const M = inv ? bm4.multiplyMatrices(inv, x.matrixWorld) : x.matrixWorld, flip = M.determinant() < 0;
+      for (const nm of names) if (nm !== 'position' && nm !== 'normal') { const a = g.attributes[nm]; arrs[nm].set(a.array.subarray(0, n * a.itemSize), v0 * a.itemSize); }
+      const ch = chain.map(c => { let i = nodeIx.get(c); if (i == null) { nodeIx.set(c, i = b.nodes.length); b.nodes.push(c); } return i; });
+      const mem = { o: x, v0, n, ch, mw: new Float64Array(x.matrix.elements), bm: new Float32Array(M.elements), mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
+      bake(arrs, mem);
+      if (g.index) { const s = g.index.array; for (let k = 0; k < s.length; k += 3) { index[i0 + k] = s[k] + v0; index[i0 + k + 1] = s[flip ? k + 2 : k + 1] + v0; index[i0 + k + 2] = s[flip ? k + 1 : k + 2] + v0; } i0 += s.length; }
+      else { for (let k = 0; k < n; k += 3) { index[i0 + k] = v0 + k; index[i0 + k + 1] = v0 + (flip ? k + 2 : k + 1); index[i0 + k + 2] = v0 + (flip ? k + 1 : k + 2); } i0 += n; }
+      b.members.push(mem); v0 += n;
+    }
+    b.nsnap = new Float64Array(b.nodes.length * 16); b.nodes.forEach((c, i) => b.nsnap.set(c.matrix.elements, i * 16)); b.bad = new Uint8Array(b.nodes.length);
+    geo.setIndex(new T.BufferAttribute(index, 1));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const mesh = b.mesh = new T.Mesh(geo, x0.material);
+    mesh.name = 'Batch'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
+    mesh.frustumCulled = x0.frustumCulled; mesh.userData.batch = true; mesh.userData.noContact = true;
+    if (x0.customDepthMaterial) mesh.customDepthMaterial = x0.customDepthMaterial;
+    if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
+    for (const m of b.members) { m.o.layers.mask = 0; if (under(m.o, frame) !== 1) { m.vis = false; fold(b, m); } }
+    b.lo = Infinity; b.hi = -1;
+    frame.add(mesh); mesh.updateMatrixWorld(true);
+    S.own?.(geo); B.batches.push(b);
+    B.stats.merged += L.length; B.stats.into++;
+  }
+  // Write a member's vertices into the merged arrays, in its frame.
+  function bake(arrs, mem) {
+    const g = mem.geo, n = mem.n, P = g.attributes.position.array, N = g.attributes.normal && g.attributes.normal.array, op = arrs.position, on = arrs.normal, e = mem.bm;
+    for (let k = 0; k < n; k++) {
+      const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2], j = (mem.v0 + k) * 3;
+      op[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; op[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; op[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    }
+    if (N && on) {
+      const m = nm3.getNormalMatrix(bm5.fromArray(e)).elements;
+      for (let k = 0; k < n; k++) {
+        const x = N[k * 3], y = N[k * 3 + 1], z = N[k * 3 + 2], j = (mem.v0 + k) * 3;
+        bv.set(m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z).normalize();
+        on[j] = bv.x; on[j + 1] = bv.y; on[j + 2] = bv.z;
+      }
+    }
+  }
+  function fold(b, mem) {
+    const p = b.arrs.position, a = mem.v0 * 3, x = p[a], y = p[a + 1], z = p[a + 2];
+    for (let j = a + 3, e = (mem.v0 + mem.n) * 3; j < e; j += 3) { p[j] = x; p[j + 1] = y; p[j + 2] = z; }
+    b.lo = Math.min(b.lo, mem.v0); b.hi = Math.max(b.hi, mem.v0 + mem.n);
+  }
+  function watch(S) {
+    const B = S._bt, scene = S.scene;
+    if (B.roots.length) {
+      B.roots = B.roots.filter(R => { if (!observe(S, R)) return true; plan(S, R); return false; });
+    }
+    if (B.queue.length) { const t0 = performance.now(); while (B.queue.length && performance.now() - t0 < BUDGET) merge(S, B.queue.shift()); }
+    for (const b of B.batches) {
+      if (!attached(b.mesh, scene)) continue;   // not drawn: catch up when it is
+      const ms = b.members, nodes = b.nodes, bad = b.bad;
+      for (let j = 0; j < nodes.length; j++) bad[j] = sameM(nodes[j].matrix.elements, b.nsnap, j * 16) ? 0 : 1;
+      for (let i = 0; i < ms.length; i++) {
+        const m = ms[i]; if (m.gone) continue;
+        const o = m.o; if (o._vis !== undefined) continue;   // being drawn out of sight (engine.js prime/stage)
+        let moved = o.material !== m.mat || o.geometry !== m.geo || o.castShadow !== m.cs || o.receiveShadow !== m.rs || m.geo.attributes.position.version !== m.pv || o.layers.mask !== 0 || !sameM(o.matrix.elements, m.mw, 0);
+        if (!moved) for (const j of m.ch) if (bad[j]) { moved = true; break; }
+        const vis = moved ? 0 : under(o, b.frame);
+        if (moved || vis < 0) {
+          if (window.BATCH_DEBUG) (S._ejects || (S._ejects = [])).push([vis < 0 ? 'parent' : o.material !== m.mat ? 'mat' : o.geometry !== m.geo ? 'geo' : o.layers.mask ? 'layers' : 'moved', o.name || o.geometry.type, o.parent && (o.parent.name || o.parent.type), +S.t.toFixed(2)]);
+          m.gone = true; if (m.vis) fold(b, m);
+          if (o.layers.mask === 0) o.layers.mask = m.mask;
+          B.stats.ejected++;
+          continue;
+        }
+        if (!!vis !== m.vis) {
+          m.vis = !!vis;
+          if (vis) { bake(b.arrs, m); b.lo = Math.min(b.lo, m.v0); b.hi = Math.max(b.hi, m.v0 + m.n); } else fold(b, m);
+        }
+      }
+      if (b.hi >= 0) {
+        const g = b.mesh.geometry;
+        for (const n of ['position', 'normal']) { const a = g.attributes[n]; if (!a) continue; a.updateRange.offset = b.lo * 3; a.updateRange.count = (b.hi - b.lo) * 3; a.needsUpdate = true; }
+        b.lo = Infinity; b.hi = -1;
+      }
+    }
+  }
+
   // ---------- scene context
   const glowTex = tex(cv(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
   const dotTex = tex(cv(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
@@ -265,6 +456,7 @@ window.K = (() => {
         }
       }
     }
+    S.own = r => retain(r);
     S.add = (...m) => { m.forEach(x => { scene.add(x); x.traverse(record); }); return m[0]; };
     // Some builders attach empty groups first, then populate them. Finish
     // tracking once after construction and again on eviction for late additions.
@@ -1298,5 +1490,5 @@ window.K = (() => {
   const mg = (o, east, up) => [o[0] + EAST[0] * east + UP[0] * up, o[1] + EAST[1] * east + UP[1] * up];
 
   return { realCity, lotLook, streets, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
-    T, rng, cv, tex, C, OUT, shared, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
+    T, rng, cv, tex, C, OUT, shared, batch, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
 })();
