@@ -244,7 +244,12 @@ window.LOOK = (() => {
     r.hemi.intensity = w.hemi; r.hemi.color.copy(w.sky); r.hemi.groundColor.copy(w.ground);
     S.exposure = w.exposure; if (S._fit) S._fit.dir.copy(w.keyDir);
     if (S.scene.fog) S.scene.fog.color.copy(w.fog);
-    if (sky && sky.a) {
+    // sky.js draws the sky, clouds, haze and weather for this same hour (and gives the reflections); without it, the gradient below.
+    if (window.K && K.sky && K.sky.fromWorld && !S.skyOwn) {
+      const p = K.sky.fromWorld(w);
+      if (S._sky) S._sky.set(p, env); else S._sky = K.sky.apply(S, p);
+      if (env && renderer) S.scene.environment = S._sky.env(renderer);
+    } else if (sky && sky.a) {
       sky.a.value.copy(w.top); sky.b.value.copy(w.mid); sky.c.value.copy(w.bot); sky.mist.value.copy(w.fog);
       sky.sd.value.copy(w.keyDir); sky.sc.value.copy(w.disc); if (sky.st) sky.st.value = w.stars;
       // Reflections come from the same sky.
