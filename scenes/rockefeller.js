@@ -600,10 +600,7 @@
     const chan = new T.PointLight('#fff0d0', 1.4, 70, 1.5); chan.position.set(75, 5, AX); root.add(chan);
     K.glow({ add: o => root.add(o) }, '#ffcf8a', 30, TREE[0], 12, TREE[1], .16);
 
-    // snow falling, heavier close to the plaza
-    const sc = toW(30, AX);
-    K.precip(S, { box: [sc[0] - 70, sc[0] + 70, sc[1] - 70, sc[1] + 70, 60], n: 9000, size: .16, speed: 1.3, drift: .9, op: .85 });
-    K.precip(S, { box: [sc[0] - 260, sc[0] + 260, sc[1] - 260, sc[1] + 260, 160], n: 5000, size: .5, speed: 1.6, drift: 1.2, op: .5 });
+    // snow comes from the shared weather (look.js: rockefeller is 'snow')
 
     A.finish(); Afar.finish();
 
