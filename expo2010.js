@@ -143,7 +143,7 @@
     const g = root.children[0], trunk = g.children[0], legs = [g.children[1], g.children[2]];
     const groups = trunk.children.filter(c => c.isGroup);
     const head = groups.find(c => Math.abs(c.position.y - .792) < .02);
-    const hands = groups.filter(c => c !== head && Math.abs(c.position.x) > .18 && c.position.y < .62).sort((a, b) => a.position.x - b.position.x).filter((c, i, l) => i === 0 || i === l.length - 1);
+    const hands = root.rig ? root.rig.hands.slice() : groups.filter(c => c !== head && Math.abs(c.position.x) > .18 && c.position.y < .62).sort((a, b) => a.position.x - b.position.x).filter((c, i, l) => i === 0 || i === l.length - 1);
     return { g, trunk, legs, head, hands };
   }
   function marker(parent, x, y, z) { const o = new T.Object3D(); o.position.set(x, y, z); parent.add(o); return o; }
@@ -157,8 +157,16 @@
     return SM;
   }
   function suit(baseFig, S, kind, x, z, o = {}) {
-    const fly = o.pose === 'fly', pose = fly ? 'stand' : o.pose || 'stand';
+    const fly = o.pose === 'fly', blast = o.pose === 'blast', pose = fly ? 'stand' : blast ? 'fight' : o.pose || 'stand';
     const root = baseFig(S, 'ironman', x, z, { ...o, pose });
+    if (blast && root.rig) {
+      // repulsor stance: braced legs, left arm locked straight out with the palm flat to the target
+      // (fingers up, palm forward), right fist drawn back by the hip
+      const r = root.rig; r.trunk.rotation.y = -.32;
+      r.arms[1].reach(.37, .54, .57, 1, -1, -.48); r.hands[1].rotation.set(-.1, .32, 0);   // straight ahead of the hips despite the twist
+      r.arms[0].reach(-.3, .3, -.12); r.hands[0].rotation.set(.4, 0, 0);
+      r.head.rotation.y = .3;
+    }
     root.name = kind;
     const { g, trunk, legs, head, hands } = suitParts(root);
     const wm = kind === 'warmachine', whip = kind === 'whiplash', mk6 = kind === 'ironman-mk6', M_ = suitMats();
@@ -198,6 +206,7 @@
       g.scale.x *= 1.12; g.scale.z *= 1.1; root.scale.multiplyScalar(1.03);
       // M134-style rotary gun on the right shoulder (figure's right is -x), missile pod on the left.
       const mount = new T.Group(); mount.position.set(-.21, .66, -.06); mount.scale.setScalar(1.6); trunk.add(mount);
+      if (fly) mount.rotation.x = -PI / 2;   // in flight the gun swings up to fire along the line of travel
       const add = (geo, m, x, y, z, sx, sy, sz, rx = 0) => { const k = new T.Mesh(geo, m); k.position.set(x, y, z); k.scale.set(sx, sy, sz); k.rotation.x = rx; mount.add(k); return k; };
       add(BOX, M_.gunmetal, 0, .02, -.02, .12, .1, .26);
       add(BOX, M_.plate, 0, .085, -.06, .1, .05, .16);
@@ -205,7 +214,7 @@
       barrels = new T.Group(); barrels.position.set(0, .07, .15); mount.add(barrels);
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, b = new T.Mesh(CYL(6), M_.darkSteel); b.scale.set(.011, .38, .011); b.rotation.x = PI / 2; b.position.set(Math.cos(a) * .03, Math.sin(a) * .03, .19); barrels.add(b); }
       for (const zz of [.12, .36]) { const r = new T.Mesh(CYL(12), M_.gunmetal); r.scale.set(.046, .02, .046); r.rotation.x = PI / 2; r.position.z = zz; barrels.add(r); }
-      const pod = new T.Group(); pod.position.set(.2, .66, -.06); trunk.add(pod);
+      const pod = new T.Group(); pod.position.set(.2, .66, -.06); trunk.add(pod); if (fly) pod.rotation.x = -PI / 2;
       const pb = new T.Mesh(BOX, M_.gunmetal); pb.scale.set(.13, .11, .24); pod.add(pb);
       for (let i = 0; i < 4; i++) { const t = new T.Mesh(CYL(8), std('#111316', .6, .3)); t.scale.set(.018, .01, .018); t.rotation.x = PI / 2; t.position.set((i % 2 - .5) * .055, ((i >> 1) - .5) * .05, .12); pod.add(t); }
       // forearm guns and the backpack
@@ -215,7 +224,7 @@
     // markers for thrusters, repulsors and the gun muzzle (world positions read each frame)
     const mk = {
       feet: legs.map((l, i) => marker(l, (i ? 1 : -1) * .145, -.9 + .002, .05)),
-      hands: hands.map(h => marker(h, 0, 0, .07)),
+      hands: hands.map(h => marker(h, 0, 0, .075)),
       chest: marker(trunk, 0, .45, .22),
       muzzle: barrels ? marker(barrels, 0, 0, .4) : null,
     };
@@ -275,76 +284,128 @@
   // One shared base (ILM reported 70-80% common parts) with per-service hardware: Army, an anti-aircraft gun
   // on its back; Navy, surface-to-air rockets on the shoulders; Air Force, a jet pack for speed; Marines, the
   // only camouflage scheme, heavier arms. About 2.3 m tall; a single glowing eye slit and a chest light.
+  // Hammer drones (Iron Man 2): Vanko's rebuild of Hammer's failed suits as unmanned soldiers, about 2.3 m.
+  // Sleek armoured humanoids with a barrel chest and a lit chest unit, a rounded helmet with one glowing eye
+  // slit, layered pauldrons, segmented abdomen, gauntlets with forearm guns, armoured boots. Four branches
+  // share most parts (CGW): Army olive drab with the anti-aircraft gun on the back, Navy dark blue-grey with
+  // shoulder missile pods, Air Force light grey built for speed (wings and a jet pack), Marines in camouflage
+  // with heavier double plating.
   const DRONE_T = {
-    army: { a: '#5f6447', b: '#3c4030' },
-    navy: { a: '#465469', b: '#2a3342' },
-    air: { a: '#8c959e', b: '#525a63' },
-    marine: { a: '#6b6646', b: '#3d3b2c', camo: ['#6d6747', '#47452f', '#827a59', '#34332a', '#5a5b3f'] },
+    army: { a: '#5c6243', b: '#3f4431', c: '#7a7f62' },
+    navy: { a: '#45526a', b: '#2b3443', c: '#66748c' },
+    air: { a: '#a3abb4', b: '#5e6670', c: '#c3c9cf' },
+    marine: { a: '#6b6646', b: '#3d3b2c', c: '#8a8462', camo: ['#6d6747', '#47452f', '#827a59', '#34332a', '#5a5b3f'] },
   };
-  const SPH8 = new T.SphereGeometry(1, 10, 7), CUT = 1.3;
+  const SPH8 = new T.SphereGeometry(1, 10, 7), CUT = 1.52;
+  // rounded (bevelled) box, unit size, corner radius r; UVs per face so the panel texture outlines each plate
+  const rbCache = new Map();
+  function RBOX(r = .2, seg = 2) {
+    const k = r + ':' + seg; if (rbCache.has(k)) return rbCache.get(k);
+    const g = new T.BoxGeometry(1, 1, 1, seg, seg, seg), p = g.attributes.position, h = .5 - r, v = V(), c = V();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.set(clamp(v.x, -h, h), clamp(v.y, -h, h), clamp(v.z, -h, h)); v.sub(c); if (v.lengthSq() > 1e-9) v.setLength(r); p.setXYZ(i, c.x + v.x, c.y + v.y, c.z + v.z); }
+    g.computeVertexNormals(); rbCache.set(k, g); return g;
+  }
+  // lathe from a [radius, y] profile, 14 sides
+  const lcache = new Map();
+  function LATHE(key, prof, seg = 11) { if (!lcache.has(key)) { const g = new T.LatheGeometry(prof.map(([r, y]) => new T.Vector2(r, y)), seg); g.computeVertexNormals(); lcache.set(key, g); } return lcache.get(key); }
+  const CHEST = LATHE('chest', [[0, -.5], [.62, -.5], [.8, -.32], [.97, -.05], [1, .14], [.9, .36], [.66, .5], [0, .52]]);
+  const LIMB = LATHE('limb', [[0, -.5], [.72, -.5], [.95, -.38], [1, -.1], [.93, .25], [.78, .45], [0, .5]]);
+  const HELM = LATHE('helm', [[0, -.48], [.78, -.46], [.97, -.2], [1, .05], [.9, .3], [.62, .47], [0, .52]], 16);
+  const SHELL = new T.SphereGeometry(1, 10, 4, 0, TAU, 0, PI / 2);   // pauldron cap
+  const TORUS = new T.TorusGeometry(1, .18, 6, 16);
+  // ragged laser cut: a torn, jagged disc with bent-up shards; the rim is the hottest
+  const RAGGED = (() => {
+    const Rr = rng(77), n = 18, pos = [], col = [], rim = [];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, r = .72 + Rr() * .38; rim.push([Math.cos(a) * r, (Rr() - .5) * .9, Math.sin(a) * r]); }
+    for (let i = 0; i < n; i++) { const A = rim[i], B = rim[(i + 1) % n]; pos.push(0, 0, 0, ...B, ...A); col.push(.55, .5, .45, 1, 1, 1, 1, 1, 1); }
+    for (let i = 0; i < n; i += 3) { const A = rim[i], B = rim[(i + 1) % n], tip = [A[0] * 1.15 + B[0] * .1, 1.6 + Rr() * 1.4, A[2] * 1.15 + B[2] * .1]; pos.push(...A, ...B, ...tip, ...B, ...A, ...tip); col.push(1, 1, 1, 1, 1, 1, .8, .7, .6, 1, 1, 1, 1, 1, 1, .8, .7, .6); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  })();
+  // panel lines, rivets and grime, multiplied over the vertex colours; also used as a bump map
+  const PANEL = (() => {
+    const draw = (g, line, base) => {
+      g.fillStyle = base; g.fillRect(0, 0, 256, 256); const Rn = rng(5);
+      for (let i = 0; i < 90; i++) { g.fillStyle = Rn() < .5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.03)'; g.fillRect(Rn() * 256, Rn() * 256, 10 + Rn() * 40, 4 + Rn() * 12); }
+      g.strokeStyle = line; g.lineWidth = 2.5; g.strokeRect(1.5, 1.5, 253, 253);
+      g.lineWidth = 1.6; g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 92); g.moveTo(0, 170); g.lineTo(256, 170); g.moveTo(64, 170); g.lineTo(64, 256); g.moveTo(192, 92); g.lineTo(256, 92); g.moveTo(0, 60); g.lineTo(60, 60); g.stroke();
+      g.fillStyle = line; for (const [x, y] of [[10, 10], [246, 10], [10, 246], [246, 246], [118, 160], [138, 160]]) { g.beginPath(); g.arc(x, y, 2.2, 0, TAU); g.fill(); }
+    };
+    const map = tex(cv(256, 256, g => draw(g, 'rgba(20,20,22,.5)', '#ffffff'))), bump = tex(cv(256, 256, g => draw(g, '#3a3a3a', '#bdbdbd')), false);
+    return { map, bump };
+  })();
   function droneGeo(type, pose, part) {
     const t = DRONE_T[type], body = [], lit = [], R = rng(type.length * 13 + (pose === 'fly' ? 7 : 1));
-    const W = type === 'marine' ? 1.12 : type === 'air' ? .94 : 1, joint = '#232528';
-    const pc = c => t.camo && c !== joint ? t.camo[(R() * t.camo.length) | 0] : c;
+    const W = type === 'marine' ? 1.1 : type === 'air' ? .95 : 1, H = type === 'marine' ? 1.1 : 1, joint = '#26282b', dark = '#1b1c1e';
+    const pc = c => t.camo && c !== joint && c !== dark ? t.camo[(R() * t.camo.length) | 0] : c;
     let arm = false;
     const keep = y => !part || ((arm || y >= CUT) ? part === 'hi' : part === 'lo');
-    const B = (geo, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => { const col = new T.Color(pc(c)); if (keep(y)) body.push({ geo, m: M(x, y, z, rx, ry, rz, sx, sy, sz), c: col }); };
-    const Lt = (geo, x, y, z, sx, sy, sz, c, rx = 0) => { if (keep(y)) lit.push({ geo, m: M(x, y, z, rx, 0, 0, sx, sy, sz), c: new T.Color(c) }); };
-    const limb = (a, b, r, r2, c) => { const A = V(...a), Bv = V(...b), d = Bv.clone().sub(A), L = d.length(); Q.setFromUnitVectors(V(0, 1, 0), d.normalize()); const col = new T.Color(pc(c)), mid = A.clone().add(Bv).multiplyScalar(.5); if (keep(mid.y)) body.push({ geo: CYL(8, r2 / r), m: new T.Matrix4().compose(mid, Q, V(r, L, r)), c: col }); };
-    // torso: barrel chest with plated front, tapered waist, armoured pelvis (a cruder Iron Man silhouette)
-    B(SPH8, 0, 1.72, 0, .43 * W, .33, .28, t.a);
-    B(BOX, 0, 1.74, .17, .52 * W, .36, .14, t.a, -.1);
-    B(BOX, 0, 1.97, -.02, .8 * W, .12, .4, t.b);
-    limb([0, 1.24, 0], [0, 1.5, 0], .19 * W, .23 * W, joint);
-    for (let k = 0; k < 3; k++) B(BOX, 0, 1.28 + k * .085, .14, .3 * W, .06, .08, t.b);
-    B(BOX, 0, 1.13, 0, .4 * W, .2, .29, t.b);
-    B(CYL(12), 0, 1.72, .27, .115, .07, .115, joint, PI / 2);
-    Lt(CYL(12), 0, 1.72, .305, .085, .02, .085, '#ffffff', PI / 2);
-    B(BOX, 0, 1.68, -.3, .5 * W, .52, .2, t.b);
-    limb([0, 1.98, 0], [0, 2.1, .01], .08, .08, joint);
-    // small, impersonal robot head: armoured dome, jaw guard, one visor slit
-    B(SPH8, 0, 2.22, .01, .15, .16, .165, t.a);
-    B(BOX, 0, 2.13, .06, .2, .1, .2, t.b);
-    B(BOX, 0, 2.31, 0, .07, .06, .3, t.b);
-    Lt(BOX, 0, 2.23, .16, .2, .04, .02, '#ff3a1e');
+    const P = (geo, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => { if (keep(y)) body.push({ geo, m: M(x, y, z, rx, ry, rz, sx, sy, sz), c: new T.Color(pc(c)) }); };
+    const B = (x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0, r = .22) => P(RBOX(r), x, y, z, sx, sy, sz, c, rx, ry, rz);
+    const Lt = (geo, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => { if (keep(y)) lit.push({ geo, m: M(x, y, z, rx, ry, rz, sx, sy, sz), c: new T.Color(c) }); };
+    const limb = (a, b, r, c, geo = LIMB) => { const A = V(...a), Bv = V(...b), d = Bv.clone().sub(A), L = d.length(); Q.setFromUnitVectors(V(0, 1, 0), d.normalize()); const mid = A.clone().add(Bv).multiplyScalar(.5); if (keep(mid.y)) body.push({ geo, m: new T.Matrix4().compose(mid, Q, V(r, L, r * .92)), c: new T.Color(pc(c)) }); return Q.clone(); };
+    const along = (a, b, q, f, sx, sy, sz, c, r = .3, off = [0, 0, 0]) => { const A = V(...a), Bv = V(...b), m = A.clone().lerp(Bv, f).add(V(...off).applyQuaternion(q)); if (keep(m.y)) body.push({ geo: RBOX(r), m: new T.Matrix4().compose(m, q, V(sx, sy, sz)), c: new T.Color(pc(c)) }); };
+    // pelvis and segmented abdomen
+    B(0, 1.12, 0, .44 * W, .2, .32, t.a, 0, 0, 0, .3);
+    B(0, 1.06, .15, .16, .2, .08, t.b, -.15, 0, 0, .3);
+    for (const s of sides) B(s * .23 * W, 1.03, .02, .12, .22, .26, t.a, 0, 0, s * .12, .3);
+    for (let k = 0; k < 3; k++) { P(CYL(14), 0, 1.25 + k * .085, 0, .2 * W - k * .005, .07, .15, joint); B(0, 1.25 + k * .085, .13, .26 * W, .07, .08, k % 2 ? t.a : t.c, 0, 0, 0, .35); }
+    // barrel chest, pectoral plates, chest unit, collar, back unit
+    P(CHEST, 0, 1.74, -.01, .42 * W, .52, .3, t.a);
+    for (const s of sides) B(s * .17 * W, 1.8, .2, .26 * W, .25, .1, t.c, -.12, s * .25, s * .05, .4);
+    B(0, 1.6, .22, .3 * W, .1, .08, t.b, .25, 0, 0, .4);
+    P(TORUS, 0, 1.76, .3, .1, .1, .12, joint); P(CYL(16), 0, 1.76, .29, .085, .03, .085, dark, PI / 2);
+    Lt(CYL(16), 0, 1.76, .31, .065, .02, .065, '#eaf6ff', PI / 2);
+    P(TORUS, 0, 2.0, -.01, .2, .2, .7, joint, PI / 2);
+    B(0, 1.72, -.3, .46 * W, .5, .2, t.b, .05, 0, 0, .3);
+    for (const s of sides) Lt(CYL(8), s * .14, 1.5, -.4, .05, .02, .05, '#ffcf9a', PI / 2);
+    // helmet: rounded dome, jaw guard, brow, one glowing eye slit
+    P(CYL(10), 0, 2.08, 0, .085, .12, .085, joint);
+    P(HELM, 0, 2.24, -.01, .16, .2, .175, t.a);
+    B(0, 2.15, .08, .2, .1, .14, t.b, .2, 0, 0, .4);
+    B(0, 2.28, .1, .25, .055, .1, t.c, -.25, 0, 0, .45);
+    B(0, 2.235, .15, .21, .045, .05, dark, 0, 0, 0, .45);
+    Lt(RBOX(.45), 0, 2.235, .172, .17, .022, .02, '#ff3a1e');
+    for (const s of sides) P(CYL(10), s * .16, 2.22, 0, .04, .05, .04, t.b, 0, 0, PI / 2);
     for (const s of sides) {
-      const sh = [s * .47 * W, 1.88, 0], el = pose === 'hover' ? [s * .55 * W, 1.48, .06] : [s * .57 * W, 1.46, -.02];
-      const wr = pose === 'hover' ? [s * .5 * W, 1.43, .5] : [s * .58 * W, 1.06, .06];
+      const sh = [s * .46 * W, 1.9, 0], el = pose === 'hover' ? [s * .55 * W, 1.48, .06] : [s * .57 * W, 1.46, -.02];
+      const wr = pose === 'hover' ? [s * .48 * W, 1.43, .5] : [s * .58 * W, 1.06, .06];
       arm = true;
-      B(SPH8, ...sh, .2 * W, .18, .2, t.a);
-      B(BOX, s * .5 * W, 2.02, 0, .34 * (type === 'marine' ? 1.25 : 1), .08, .38, t.a, 0, 0, s * .28);
-      limb(sh, el, .1, .085, t.b);
-      B(SPH8, ...el, .1, .1, .1, joint);
-      limb(el, wr, .12, .095, t.a);
-      B(BOX, ...wr, .13, .14, .14, joint);
-      // forearm gun pod
-      const gx = (el[0] + wr[0]) / 2 + s * .07, gy = (el[1] + wr[1]) / 2 - .02, gz = (el[2] + wr[2]) / 2;
-      if (pose === 'hover') { B(CYL(8), gx, gy - .06, gz + .08, .045, .5, .045, joint, PI / 2); Lt(SPH8, gx, gy - .06, gz + .34, .03, .03, .03, '#ffb060'); }
-      else B(BOX, gx, gy, gz, .07, .32, .09, joint);
+      // layered pauldron: two caps and a trim plate
+      P(SPH8, ...sh, .17 * W, .16, .17, joint);
+      P(SHELL, s * .49 * W, 1.97, 0, .22 * W * H, .17, .23 * H, t.a, 0, 0, s * .45);
+      P(SHELL, s * .54 * W, 1.89, 0, .2 * W * H, .13, .21 * H, t.c, 0, 0, s * .8);
+      // upper arm, elbow, gauntlet
+      const qu = limb(sh, el, .11, t.b); along(sh, el, qu, .55, .16, .2, .17, t.a, .35);
+      P(SPH8, ...el, .1, .1, .1, joint);
+      const qf = limb(el, wr, .1, joint); along(el, wr, qf, .5, .2 * H, .38, .2 * H, t.a, .3); along(el, wr, qf, .5, .21 * H, .1, .21 * H, t.c, .35, [0, -.08, 0]);
+      B(wr[0], wr[1] + (pose === 'hover' ? 0 : -.08), wr[2] + (pose === 'hover' ? .08 : 0), .13, .15, .15, joint, 0, 0, 0, .35);
+      // forearm gun: a short rotary cluster on the outside of the gauntlet
+      const gx = (el[0] + wr[0]) / 2 + s * .11, gy = (el[1] + wr[1]) / 2, gz = (el[2] + wr[2]) / 2;
+      if (pose === 'hover') { P(CYL(10), gx, gy - .05, gz + .05, .06, .44, .06, dark, PI / 2); for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; P(CYL(6), gx + Math.cos(a) * .03, gy - .05 + Math.sin(a) * .03, gz + .3, .014, .2, .014, dark, PI / 2); } Lt(SPH8, gx, gy - .05, gz + .41, .03, .03, .03, '#ffb060'); }
+      else { P(CYL(10), gx, gy, gz, .06, .38, .06, dark, .05); }
       arm = false;
-      const hip = [s * .15 * W, 1.08, 0], kn = [s * .17 * W, .6, .05], an = [s * .17 * W, .15, 0];
-      limb(hip, kn, .14 * W, .11 * W, t.a);
-      B(SPH8, ...kn, .12, .12, .13, joint);
-      B(BOX, kn[0], kn[1] + .02, kn[2] + .1, .14, .16, .06, t.b);
-      limb(kn, an, .12 * W, .09 * W, t.a);
-      B(BOX, an[0], .08, .05, .2, .16, .36, t.b);
-      Lt(CYL(8), an[0], -.005, .03, .08, .02, .08, '#ffffff');
-      if (type === 'navy') {
-        B(BOX, s * .5 * W, 2.22, -.06, .28, .26, .46, t.b);
-        for (let i = 0; i < 4; i++) B(CYL(8), s * .5 * W + ((i % 2) - .5) * .12, 2.22 + ((i >> 1) - .5) * .12, .18, .045, .04, .045, '#121315', PI / 2);
+      // legs: thigh with plate, knee cap, greave, boot
+      const hip = [s * .15 * W, 1.06, 0], kn = [s * .17 * W, .6, .05], an = [s * .17 * W, .15, 0];
+      const qt = limb(hip, kn, .14 * W, t.b); along(hip, kn, qt, .5, .22 * W, .36, .14, t.a, .35, [0, 0, .07]);
+      P(SPH8, ...kn, .12, .12, .12, joint); B(kn[0], kn[1] + .02, kn[2] + .11, .16, .18, .08, t.c, -.1, 0, 0, .4);
+      const qs = limb(kn, an, .12 * W, joint); along(kn, an, qs, .45, .2 * W, .4, .22, t.a, .32, [0, 0, .03]);
+      B(an[0], .1, .06, .2 * W, .18, .38, t.b, 0, 0, 0, .3); B(an[0], .19, .14, .17 * W, .07, .2, t.a, -.2, 0, 0, .4);
+      Lt(CYL(8), an[0], -.005, .03, .07, .02, .07, '#ffffff');
+      if (type === 'navy') {   // shoulder missile pods, four tubes each
+        B(s * .5 * W, 2.2, -.06, .26, .26, .44, t.b, 0, 0, 0, .25);
+        for (let i = 0; i < 4; i++) { P(CYL(8), s * .5 * W + ((i % 2) - .5) * .11, 2.2 + ((i >> 1) - .5) * .11, .17, .04, .03, .04, '#121315', PI / 2); Lt(CYL(8), s * .5 * W + ((i % 2) - .5) * .11, 2.2 + ((i >> 1) - .5) * .11, .18, .025, .01, .025, '#ff9a5a', PI / 2); }
       }
-      if (type === 'air') {
-        limb([s * .14, 1.92, -.44], [s * .14, 1.42, -.44], .1, .09, joint);
-        Lt(CYL(8), s * .14, 1.41, -.44, .075, .02, .075, '#ffffff');
-        B(BOX, s * .5, 1.92, -.44, .9, .035, .26, t.a, 0, s * .35, s * .12);
+      if (type === 'air') {    // swept wings off the back unit and twin jets
+        limb([s * .14, 1.9, -.44], [s * .14, 1.42, -.44], .1, joint);
+        Lt(CYL(8), s * .14, 1.4, -.44, .075, .02, .075, '#ffffff');
+        B(s * .52, 1.9, -.44, .86, .04, .3, t.c, 0, s * .4, s * .14, .45); B(s * .9, 1.96, -.6, .2, .035, .14, t.b, 0, s * .4, s * .14, .45);
       }
-      if (type === 'marine') { B(BOX, wr[0], wr[1], wr[2], .22, .22, .22, t.b); B(BOX, s * .26, 1.75, .2, .22, .3, .1, t.b, 0, s * .2); }
+      if (type === 'marine') { B(s * .27, 1.72, .22, .2, .3, .1, t.b, 0, s * .2, 0, .35); B(s * .3 * W, 1.12, .05, .12, .2, .3, t.b, 0, 0, s * .2, .3); }
     }
-    if (type === 'army') {
-      // anti-aircraft gun on the back, twin barrels over the right shoulder
-      B(BOX, -.18, 2.08, -.34, .3, .24, .36, t.b);
-      for (const dx of [-.11, -.25]) B(CYL(8), dx, 2.32, -.08, .035, 1.0, .035, joint, PI / 2 - .55);
-      limb([.04, 1.95, -.4], [.36, 1.95, -.4], .13, .13, t.b);
+    if (type === 'army') {   // anti-aircraft gun on the back, twin barrels over the right shoulder
+      B(-.18, 2.1, -.36, .32, .26, .38, t.b, 0, 0, 0, .25);
+      for (const dx of [-.11, -.25]) { P(CYL(8), dx, 2.32, -.08, .035, 1.0, .035, dark, PI / 2 - .55); P(CYL(8), dx, 2.6, .34, .045, .1, .045, dark, PI / 2 - .55); }
+      limb([.04, 1.97, -.42], [.36, 1.97, -.42], .13, t.b);
     }
     const fix = pose === 'fly' ? M(0, 0, 0, 1.38, 0, 0).multiply(M(0, -1.25, 0)) : M(0, 0, 0, .06, 0, 0).multiply(M(0, -1.25, 0));
     for (const p of body) p.m.premultiply(fix);
@@ -438,8 +499,6 @@
     const near = (x, z, r) => (x - ux) ** 2 + (z - uz) ** 2 < r * r;
     // ILM rebuilt the fairground digitally: drop the real park buildings inside the Expo and anything built after 2010.
     base(S, D, 'night', { land: { park: '#1b2719' }, shadow: 260, at: [ux, 0, uz + 30], filter: (x, z, h, y) => !near(x, z, 330) && !(y > 2010) });
-    S.exposure = 1.15;
-    const moon = S.sunLight; if (moon) { moon.intensity = .7; moon.color.set('#a9bcff'); }
     const R = rng(2010);
     const pinQ = new URLSearchParams(location.search).get('beat'), PIN = pinQ == null || pinQ === '' ? null : +pinQ;
     const clock = t => PIN != null ? PIN : ((t % PER) + PER) % PER;
@@ -773,11 +832,26 @@
       kit.add(new T.TorusGeometry(DR, .5, 6, 64), conc, M(x, .4, z, PI / 2), '#8a8780');
       // ground: moss and lawn, then the raked gravel court
       kit.cyl(mat({ roughness: .95 }), x, .14, z, DR - .5, .2, '#24341e', { seg: 48 });
-      const gravel = tex(cv(512, 512, g => { g.fillStyle = '#7c7a73'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(40,38,34,.4)'; g.lineWidth = 2; for (let r = 6; r < 260; r += 9) { g.beginPath(); g.arc(256, 256, r, 0, TAU); g.stroke(); } const Rn = rng(9); for (let i = 0; i < 4000; i++) { g.fillStyle = Rn() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'; g.fillRect(Rn() * 512, Rn() * 512, 2, 2); } }));
-      const court = new T.Mesh(new T.CircleGeometry(12.5, 48), new T.MeshStandardMaterial({ map: gravel, roughness: .95 })); court.rotation.x = -PI / 2; court.position.set(GC.x, .26, GC.z); court.receiveShadow = true; S.add(court);
+      // raked gravel (white granite chips, about 15 cm between furrows): concentric round the court, ripples
+      // round the set stones; drawn as ridge/furrow pairs plus grain so it reads as texture, with a bump map
+      const stones = [[3, 9.5, 1.1], [-5, 9, .8], [9.6, -3, .9], [-9, -5, 1.3]];
+      const rake = (g, hi, lo, grain) => {
+        const N = 1024, c = N / 2, px = N / 25;   // 25 m across
+        g.fillStyle = hi; g.fillRect(0, 0, N, N);
+        const furrow = (cx, cy, r0, r1) => { for (let r = r0; r < r1; r += 6) { g.strokeStyle = lo; g.lineWidth = 2.2; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); } };
+        g.save(); g.beginPath(); g.rect(0, 0, N, N); stones.forEach(([dx, dz, sz]) => { g.moveTo(c + dx * px + sz * px * 3.2, c + dz * px); g.arc(c + dx * px, c + dz * px, sz * px * 3.2, 0, TAU, true); }); g.clip('evenodd'); furrow(c, c, 8, c * 1.05); g.restore();
+        stones.forEach(([dx, dz, sz]) => furrow(c + dx * px, c + dz * px, sz * px * 1.5, sz * px * 3.2));
+        const Rn = rng(9); for (let i = 0; i < 26000; i++) { g.fillStyle = Rn() < .5 ? grain[0] : grain[1]; g.fillRect(Rn() * N, Rn() * N, 1 + Rn() * 2, 1 + Rn() * 2); }
+      };
+      const gravel = tex(cv(1024, 1024, g => rake(g, '#68665f', 'rgba(30,28,25,.16)', ['rgba(255,255,255,.06)', 'rgba(0,0,0,.09)'])));
+      const gbump = tex(cv(1024, 1024, g => rake(g, '#9a9a9a', 'rgba(0,0,0,.4)', ['rgba(255,255,255,.2)', 'rgba(0,0,0,.2)'])), false);
+      gravel.wrapS = gravel.wrapT = gbump.wrapS = gbump.wrapT = T.ClampToEdgeWrapping;
+      const cgeo = new T.CircleGeometry(12.5, 64), cu = cgeo.attributes.uv, cp = cgeo.attributes.position;
+      for (let i = 0; i < cu.count; i++) cu.setXY(i, .5 + cp.getX(i) / 25, .5 + cp.getY(i) / 25);
+      const court = new T.Mesh(cgeo, new T.MeshStandardMaterial({ map: gravel, bumpMap: gbump, bumpScale: .07, roughness: .95 })); court.rotation.x = -PI / 2; court.position.set(GC.x, .26, GC.z); court.receiveShadow = true; S.add(court);
       for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; kit.box(conc, GC.x + Math.cos(a) * 12.7, .3, GC.z + Math.sin(a) * 12.7, 2, .22, .5, '#6f6c64', -a + PI / 2); }
       // set stones on the court
-      [[3, 9.5, 1.1], [-5, 9, .8], [9.6, -3, .9], [-9, -5, 1.3]].forEach(([dx, dz, s], k) => kit.ball(conc, GC.x + dx, .35, GC.z + dz, s * 1.3, s * .7, s, '#5c5a54'));
+      stones.forEach(([dx, dz, s], k) => kit.ball(conc, GC.x + dx, .35, GC.z + dz, s * 1.3, s * .7, s, '#5c5a54'));
       // pond and bridge
       const pond = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshStandardMaterial({ color: '#061217', roughness: .04, metalness: .4, envMapIntensity: 1.5 }));
       pond.rotation.x = -PI / 2; pond.scale.set(10, 6.5, 1); pond.rotation.z = Math.atan2(toU.z, toU.x); pond.position.set(POND[0], .3, POND[1]); S.add(pond);
@@ -800,8 +874,10 @@
         kit.add(CONE4, conc, M(lx, 1.85, lz, 0, PI / 4, 0, .62, .4, .62), '#7d786f'); kit.ball(conc, lx, 2.08, lz, .09, .12, .09, '#7d786f');
         glowAt(lx, 1.5, lz, 3, '#ffb35a', .85);
       });
-      const gl = new T.PointLight('#ffc48a', 1.6, 34, 1.5); gl.position.set(GC.x, 9, GC.z); S.add(gl);
-      const gf = new T.PointLight('#9fb8ff', 1.2, 40, 1.4); gf.position.set(GC.x + toU.x * 10, 6, GC.z + toU.z * 10); S.add(gf);
+      // night garden light: warm lantern pool low round the court, and the dome's floods on the frame
+      // shining in from the rim, so the drones' outward faces are not black against the court
+      const gl = new T.PointLight('#ffb36e', 1.1, 26, 1.6); gl.position.set(GC.x, 4.2, GC.z); S.add(gl);
+      [0, 1, 2].forEach(k => { const a = Math.atan2(toU.x, toU.z) + .9 + k * TAU / 3, l = new T.PointLight(k ? '#b9c8ff' : '#d6dcff', 1.25, 34, 1.4); l.position.set(GC.x + Math.sin(a) * 19, 9, GC.z + Math.cos(a) * 19); S.add(l); glowAt(l.position.x, l.position.y, l.position.z, 2.2, '#e6ecff', .8); });
       // tea house (4.5 m), engawa porch, hip roof
       kit.push(DOME[0] + side.x * 18 - toU.x * 4, 0, DOME[1] + side.z * 18 - toU.z * 4, Math.atan2(-side.x, -side.z));
       const wood = mat({ roughness: .7 });
@@ -811,21 +887,78 @@
       for (let k = -3; k <= 3; k++) kit.box(wood, k * 1.1, 1.7, 3.1, .06, 2.2, .06, '#3a2a1e');
       kit.add(CONE4, dark, M(0, 4, 0, 0, PI / 4, 0, 7.2, 1.9, 6), '#2c2a28');
       kit.pop();
-      // trees: Japanese maples (layered red canopies), flowering cherries, cloud-pruned pines; kept off the court and pond
-      const tk = new Kit(), bark = mat({ roughness: .9 }), leaf = mat({ roughness: .8 });
+      // trees: Japanese maples, flowering cherries and cloud-pruned black pines; kept off the court and pond.
+      // Each is a branching skeleton of tapered limbs; foliage is clustered at the branch tips, never one blob.
+      const tk = new Kit(), bark = mat({ roughness: .9 }), leaf = mat({ roughness: .78 });
       const okTree = (tx, tz) => Math.hypot(tx - GC.x, tz - GC.z) > 14.5 && Math.hypot(tx - x, tz - z) < DR - 2.5 && (((tx - POND[0]) * Math.cos(pa) + (tz - POND[1]) * Math.sin(pa)) / 11.5) ** 2 + ((-(tx - POND[0]) * Math.sin(pa) + (tz - POND[1]) * Math.cos(pa)) / 8) ** 2 > 1;
-      const Rt = rng(31); let nt = 0;
-      for (let tries = 0; tries < 400 && nt < 30; tries++) {
-        const a = Rt() * TAU, d = 6 + Rt() * 22, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (!okTree(tx, tz)) continue;
-        const kind = nt % 3, hgt = kind === 2 ? 4.5 + Rt() * 2 : 3.2 + Rt() * 2.2, lean = (Rt() - .5) * .5; nt++;
-        const top = V(tx + Math.sin(lean) * 1.2, hgt * .62, tz + Math.cos(lean) * .8);
-        tk.rod(bark, V(tx, 0, tz), top, .14 + hgt * .02, kind === 2 ? '#3c2f24' : '#4a3a30', 6);
-        if (kind === 2) { // pine: horizontal cloud pads on short branches
-          for (let k = 0; k < 5; k++) { const b = Rt() * TAU, rr = .8 + Rt() * 1.6, y = hgt * (.45 + k * .12); const end = V(top.x + Math.cos(b) * rr, y, top.z + Math.sin(b) * rr); tk.rod(bark, V(top.x, y - .3, top.z), end, .07, '#3c2f24', 5); tk.ball(leaf, end.x, end.y + .15, end.z, 1.1 + Rt() * .5, .38, 1 + Rt() * .5, ['#1e3a22', '#24442a', '#1a3320'][k % 3]); }
-        } else {
-          const cols = kind === 0 ? ['#a8261c', '#c2361d', '#d9531f', '#8f1f18'] : ['#f4b6c2', '#f8c8d2', '#eaa3b4', '#fbd9e0'];
-          for (let k = 0; k < 7; k++) { const b = Rt() * TAU, rr = Rt() * 1.6, y = hgt * (.62 + Rt() * .34); tk.ball(leaf, top.x + Math.cos(b) * rr, y, top.z + Math.sin(b) * rr, 1.1 + Rt() * .8, kind === 0 ? .45 + Rt() * .2 : .7 + Rt() * .3, 1.1 + Rt() * .8, cols[k % cols.length]); }
+      // lumpy low-poly leaf clumps (displacement is a function of position, so shared vertices stay welded)
+      const clumps = [0, 1, 2].map(v => { const g = new T.IcosahedronGeometry(1, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const px = q.getX(i), py = q.getY(i), pz = q.getZ(i), d = 1 + .2 * Math.sin(px * 5.1 + v * 2 + py * 3.3) * Math.cos(pz * 4.7 - px * 2.1 + v) - (py < -.3 ? .25 * (-py - .3) : 0); q.setXYZ(i, px * d, py * d, pz * d); } g.computeVertexNormals(); const nn = g.attributes.normal; for (let i = 0; i < q.count; i++) { const v3 = V(q.getX(i), q.getY(i) * 1.4, q.getZ(i)).normalize(); const fn = V(nn.getX(i), nn.getY(i), nn.getZ(i)); v3.lerp(fn, .3).normalize(); nn.setXYZ(i, v3.x, v3.y, v3.z); } return g; });
+      const Rt = rng(31);
+      const limb = (A, B, r0, r1, col) => { const d = B.clone().sub(A), L = d.length(); Q.setFromUnitVectors(V(0, 1, 0), d.normalize()); tk.add(CYL(6, Math.max(.2, Math.round(r1 / r0 * 10) / 10)), bark, new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), Q, V(r0, L + r1, r0)), col); };
+      const clump = (cx, cy, cz, rx, ry, rz, col) => tk.add(clumps[(Rt() * 3) | 0], leaf, M(cx, cy, cz, 0, Rt() * TAU, 0, rx, ry, rz), col);
+      const dirAt = (az, el) => V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
+      const MAPLE = ['#9e2118', '#b52a1a', '#c9401c', '#d9581f', '#8a1c16', '#e06b26'], CHERRY = ['#f2b3c0', '#f7c6d0', '#e9a0b2', '#fbd8df', '#f0bccb'], PINE = ['#18301c', '#1e3a22', '#24442a'], PINE_TOP = ['#2d5232', '#335a36'];
+      // Japanese maple (Acer palmatum, 4-5 m): short trunk splitting into 3-4 leaders that fan out and fork
+      // into near-horizontal sprays; foliage in layered tiers of small clumps
+      function maple(tx, tz, hgt) {
+        const base = V(tx, 0, tz), fork = V(tx + (Rt() - .5) * .3, .9 + Rt() * .4, tz + (Rt() - .5) * .3), nl = 3 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        limb(base, fork, .19, .15, '#3e2e26');
+        for (let i = 0; i < nl; i++) {
+          const az = az0 + i / nl * TAU + (Rt() - .5) * .5, el = .75 + Rt() * .35, L = hgt * (.35 + Rt() * .1), p1 = fork.clone().addScaledVector(dirAt(az, el), L);
+          limb(fork, p1, .12, .07, '#46352b');
+          for (let j = 0; j < 3; j++) {
+            const az2 = az + (j - 1) * .7 + (Rt() - .5) * .3, el2 = .1 + Rt() * .35, L2 = hgt * (.22 + Rt() * .12), p2 = p1.clone().addScaledVector(dirAt(az2, el2), L2);
+            limb(p1, p2, .06, .03, '#4d3a2e');
+            // a tier: a flattened spray of 4-6 clumps round the twig end, slightly drooping at the rim
+            const n = 7 + (Rt() * 4 | 0);
+            for (let k = 0; k < n; k++) { const b = Rt() * TAU, rr = Rt() * 1.0; clump(p2.x + Math.cos(b) * rr, p2.y + .1 - rr * .2 + Rt() * .15, p2.z + Math.sin(b) * rr, .34 + Rt() * .16, .2 + Rt() * .07, .34 + Rt() * .16, MAPLE[(Rt() * MAPLE.length) | 0]); }
+          }
+          clump(p1.x, p1.y + .35, p1.z, .55, .34, .55, MAPLE[(Rt() * MAPLE.length) | 0]);
         }
+      }
+      // flowering cherry (Prunus serrulata, 5 m, wider than tall): stout trunk, a few big limbs arching out,
+      // blossom in heavy clusters along the outer branches
+      function cherry(tx, tz, hgt) {
+        const base = V(tx, 0, tz), crown = V(tx + (Rt() - .5) * .4, 1.4 + Rt() * .4, tz + (Rt() - .5) * .4), nl = 4 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        limb(base, crown, .22, .17, '#3a2a26');
+        for (let i = 0; i < nl; i++) {
+          const az = az0 + i / nl * TAU + (Rt() - .5) * .4, p1 = crown.clone().addScaledVector(dirAt(az, .55 + Rt() * .25), hgt * .38);
+          limb(crown, p1, .13, .08, '#43312c');
+          for (let j = 0; j < 2; j++) {
+            const az2 = az + (j ? .45 : -.45), p2 = p1.clone().addScaledVector(dirAt(az2, .05 + Rt() * .3), hgt * (.3 + Rt() * .1));
+            limb(p1, p2, .07, .035, '#4a3631');
+            const mid = p1.clone().lerp(p2, .5);
+            for (let k = 0; k < 11; k++) { const q = k < 6 ? p2 : mid, b = Rt() * TAU, rr = .15 + Rt() * .9; clump(q.x + Math.cos(b) * rr, q.y + Rt() * .5 - .15, q.z + Math.sin(b) * rr, .3 + Rt() * .2, .24 + Rt() * .1, .3 + Rt() * .2, CHERRY[(Rt() * CHERRY.length) | 0]); }
+          }
+        }
+      }
+      // Japanese black pine (Pinus thunbergii) in niwaki style, 5-6.5 m: a leaning, twisting trunk; tiers of
+      // near-horizontal branches, each ending in a flat cloud pad (flat underside, domed top), apex pad on top
+      function pine(tx, tz, hgt) {
+        const lean = Rt() * TAU, pts = [V(tx, 0, tz)];
+        for (let k = 1; k <= 4; k++) { const f = k / 4; pts.push(V(tx + Math.cos(lean) * (1.1 * Math.sin(f * 2.4)) + Math.sin(f * 5 + lean) * .25, hgt * .82 * f, tz + Math.sin(lean) * (1.1 * Math.sin(f * 2.4)) + Math.cos(f * 5 + lean) * .25)); }
+        for (let k = 0; k < 4; k++) limb(pts[k], pts[k + 1], .2 - k * .035, .2 - (k + 1) * .035, '#3a2c22');
+        const pad = (c, r) => {   // a cloud pad: ring of clumps on one level, a smaller ring above, flat bottom
+          const n = 6 + (Rt() * 3 | 0);
+          for (let k = 0; k < n; k++) { const b = k / n * TAU + Rt() * .4, rr = r * (.45 + Rt() * .3); clump(c.x + Math.cos(b) * rr, c.y, c.z + Math.sin(b) * rr, r * .42, r * .26, r * .42, PINE[(Rt() * 3) | 0]); }
+          for (let k = 0; k < 3; k++) { const b = Rt() * TAU, rr = r * Rt() * .35; clump(c.x + Math.cos(b) * rr, c.y + r * .2, c.z + Math.sin(b) * rr, r * .45, r * .27, r * .45, PINE_TOP[(Rt() * 2) | 0]); }
+        };
+        const tiers = 5 + (Rt() * 2 | 0), az0 = Rt() * TAU;
+        for (let k = 0; k < tiers; k++) {
+          const f = k / tiers, y = hgt * (.28 + f * .55), seg = Math.min(3, Math.floor(y / (hgt * .82) * 4)), q = (y / (hgt * .82) * 4) - seg;
+          const at = pts[seg].clone().lerp(pts[seg + 1], q), az = az0 + k * 2.4, L = hgt * (.36 - f * .2) + Rt() * .3;
+          const elbow = at.clone().addScaledVector(dirAt(az, -.12), L * .55), tip = elbow.clone().addScaledVector(dirAt(az + (Rt() - .5) * .6, .22), L * .5);
+          limb(at, elbow, .085 - f * .03, .06 - f * .02, '#3a2c22'); limb(elbow, tip, .06 - f * .02, .035, '#3a2c22');
+          pad(tip.clone().setY(tip.y + .12), 1.05 - f * .35 + Rt() * .15);
+          if (Rt() < .5) { const sub = elbow.clone().addScaledVector(dirAt(az + 1.2, .3), L * .35); limb(elbow, sub, .04, .025, '#3a2c22'); pad(sub.clone().setY(sub.y + .1), .6); }
+        }
+        pad(pts[4].clone().setY(pts[4].y + .15), .75);
+      }
+      let nt = 0;
+      for (let tries = 0; tries < 400 && nt < 26; tries++) {
+        const a = Rt() * TAU, d = 6 + Rt() * 22, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (!okTree(tx, tz)) continue;
+        const kind = nt % 3; nt++;
+        if (kind === 0) maple(tx, tz, 4 + Rt() * 1.2); else if (kind === 1) cherry(tx, tz, 4.4 + Rt() * 1.2); else pine(tx, tz, 5 + Rt() * 1.5);
       }
       tk.build(S);
       // azalea and box hedges round the edge
@@ -849,7 +982,7 @@
     kit.build(S);
 
     // ---------------------------------------------------------------- heroes (true scale)
-    const IM = hero(S, 'ironman-mk6', 1.061, ['fly', 'hover', 'cast']);
+    const IM = hero(S, 'ironman-mk6', 1.061, ['fly', 'hover', 'blast']);
     const WM = hero(S, 'warmachine', 1.035, ['fly', 'hover', 'fight', 'crouch']);
     const WH = hero(S, 'whiplash', 1.12, ['fight']); WH.set('fight');
     for (const H of [IM, WM]) for (const k in H.vars) {   // the forward hand fires
@@ -882,16 +1015,21 @@
       [61.8, GCU.clone().setY(14)], [63.6, PO(.9, 118, 40)], [67, PO(1.1, 140, 50)],
     ]);
     const wk = [];
-    for (const t of [0, 1.5, 3, 4.5, 6, 7.5]) wk.push([t, imAt(t - 1.6).add(V(0, 5, 0))]);
+    const wing = (t, back, sideOff, upOff) => { const a = imAt(t), b = imAt(t - .1), sd = V(a.x - b.x, 0, a.z - b.z).normalize(), o = V(a.x - ux, 0, a.z - uz).normalize(), w = V(-sd.z, 0, sd.x); if (w.dot(o) > 0) w.negate(); return a.addScaledVector(sd, -back).addScaledVector(w, sideOff).add(V(0, upOff, 0)); };
+    for (const t of [0, 1.5, 3, 4.5, 6, 7.1]) wk.push([t, wing(t, 4.2, -1.4, 1.6)]);
+    wk.push([8.4, imAt(7.4).add(V(0, 7, 0))]);
     wk.push([9.6, PO(-3.05, 108, 42)], [12.2, PO(-3.5, 98, 38)]);
-    for (const t of [15.6, 17.1, 18.6, 20.1, 21.6, 23.1, 24.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
-    wk.push([26.6, PO(-10.9, 88, 32)], [29, GCU.clone().addScaledVector(toU, 16).addScaledVector(side, 6).setY(14)], [31.8, WMH, 1], [60, WMH, 1], [62.6, GCU.clone().setY(18)], [66, GCU.clone().setY(28).addScaledVector(toU, 10)]);
+    for (const t of [15.6, 17.1, 18.6, 20.1, 21.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
+    // wingman for the tracking shot: War Machine closes up on Iron Man's outside shoulder
+    // (Iron Man is doing about 40 m/s here, so the offsets are taken from his position at the same instant)
+    for (const t of [23.6, 24.6, 25.6, 26.6, 27.6]) wk.push([t, wing(t, 3.6, 1.6, 2)]);
+    wk.push([29, GCU.clone().addScaledVector(toU, 16).addScaledVector(side, 6).setY(14)], [31.8, WMH, 1], [60, WMH, 1], [62.6, GCU.clone().setY(18)], [66, GCU.clone().setY(28).addScaledVector(toU, 10)]);
     const wmAt = track(wk);
     const WL0 = GCU.clone().addScaledVector(side, -4.6).addScaledVector(toU, -2.4);
 
     // ---------------------------------------------------------------- drones (true scale: ~2.3 m)
     const DS = .96, DY = 1.25 * DS, types = ['army', 'navy', 'air', 'marine'];
-    const dmat = new T.MeshStandardMaterial({ vertexColors: true, metalness: .38, roughness: .45, envMapIntensity: 1.2 }), lmat = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const dmat = new T.MeshStandardMaterial({ vertexColors: true, map: PANEL.map, bumpMap: PANEL.bump, bumpScale: .12, metalness: .34, roughness: .4, envMapIntensity: 1.3 }), lmat = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const banks = {};
     const bank = (k, cap) => {
       const [ty, pose, part] = k.split(':'), g = droneGeo(ty, pose, part);
@@ -901,6 +1039,12 @@
       banks[k] = b; return b;
     };
     for (const ty of types) { bank(ty + ':fly', 16); bank(ty + ':hover', 24); bank(ty + ':hover:lo', 8); bank(ty + ':hover:hi', 8); }
+    // the laser's cut faces: white-hot slabs on both halves that cool to a dull red over a few seconds
+    const capIM = new T.InstancedMesh(RAGGED, new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, toneMapped: false, side: T.DoubleSide }), 32), qCap = new T.Quaternion(), YA = V(0, 1, 0);
+    capIM.frustumCulled = false; capIM.count = 0; for (let i = 0; i < 32; i++) capIM.setColorAt(i, WHITE); S.add(capIM);
+    const capM = new T.Matrix4(), capL = new T.Matrix4(), capC = new T.Color(), DW = { marine: 1.12, air: .94, army: 1, navy: 1 };
+    const HEAT = [[0, 1, .96, .85], [.35, 1, .62, .22], [1.6, 1, .32, .06], [4, .7, .12, .03], [7, .28, .06, .03]];
+    const heat = (c, t) => { let i = 0; while (i < HEAT.length - 2 && t > HEAT[i + 1][0]) i++; const [a, ...p] = HEAT[i], [b, ...q] = HEAT[i + 1], w = clamp((t - a) / (b - a), 0, 1); return c.setRGB(p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w, p[2] + (q[2] - p[2]) * w); };
     const drones = [];
     const ring = [...Array(12)].map((_, k) => { const a = k / 12 * TAU + .2; return { a, p: GCU.clone().add(V(Math.sin(a) * 7.2, DY, Math.cos(a) * 7.2)), yaw: a + PI }; });
     // the laser: two beams from the wrists sweep a full turn in 0.7 s; each ring drone is cut as a beam passes it
@@ -1005,19 +1149,34 @@
     };
     function drawDrones(T) {
       for (const k in banks) banks[k].n = 0;
+      capIM.count = 0;
       let tagged = false;
       for (const d of drones) {
         d.f(T, st);
         if (!st.alive) continue;
         E.set(st.pitch, st.yaw, st.roll, 'YXZ'); Q.setFromEuler(E); S3.setScalar(DS); dm4.compose(st.pos, Q, S3);
         if (st.half != null) {
-          put(banks[d.type + ':hover:lo'], dm4, st.blink);
-          const u = clamp(st.half / .9, 0, 1), e = u * u, tip = d.slot.a + PI / 2;
-          E.set(0, st.yaw, 0, 'YXZ'); Q.setFromEuler(E);
-          half.compose(V(st.pos.x + Math.sin(d.slot.a) * .9 * e, st.pos.y - 1.0 * e * DS, st.pos.z + Math.cos(d.slot.a) * .9 * e), Q.multiply(qTip.setFromAxisAngle(XA, -1.35 * e)), S3);
+          // cut through the chest: the lower half (legs, pelvis, waist) stands a beat, then buckles and falls
+          // inward; the upper half (chest, arms, head) slides off backwards and lands on its back
+          const h = st.half, a = d.slot.a, g0 = .27, hs = hash(d.cut * 7), W = DW[d.type], cy = (CUT - 1.25) * DS;
+          const dl = .45 + hs * .5, fl = clamp((h - dl) / .8, 0, 1), th = PI / 2 * fl * fl - (fl === 1 ? Math.max(0, .12 * Math.sin((h - dl - .8) * 14) * Math.exp(-(h - dl - .8) * 5)) : 0);
+          E.set(0, st.yaw, 0, 'YXZ'); Q.setFromEuler(E); qTip.setFromAxisAngle(XA, -th); Q.multiply(qTip);
+          tA.set(st.pos.x, Math.max(g0, st.pos.y - DY - 4.9 * h * h) + .16 * Math.sin(th), st.pos.z);
+          half.compose(tA, Q, S3); half.multiply(capL.makeTranslation(0, 1.25, 0));
+          put(banks[d.type + ':hover:lo'], half, st.blink);
+          const ci = capIM.count; if (ci < 31) { capM.copy(half).multiply(capL.compose(V(0, CUT - 1.25 - .02, 0), qCap.setFromAxisAngle(YA, hs * 9), V(.23 * W, .06, .2))); capIM.setMatrixAt(ci, capM); capIM.setColorAt(ci, heat(capC, h)); capIM.count++; }
+          tC.setFromMatrixPosition(capM);
+          // upper half: pivot at the cut, drops under gravity, tips back and comes to rest lying on the gravel
+          const fu = clamp(h / .85, 0, 1), ez = 1 - (1 - fu) * (1 - fu), sg = hs < .5 ? -1 : 1, lie = g0 + .5 * DS;
+          tB.set(st.pos.x - Math.sin(a) * (1.3 * ez + .3 * hs), Math.max(lie, st.pos.y + cy - .7 * h - 4.9 * h * h), st.pos.z - Math.cos(a) * (1.3 * ez + .3 * hs));
+          E.set(.35 * ez, st.yaw + sg * .4 * ez, sg * 1.45 * ez, 'YXZ'); Q.setFromEuler(E);
+          half.compose(tB, Q, S3); half.multiply(capL.makeTranslation(0, -(CUT - 1.25), 0));
           put(banks[d.type + ':hover:hi'], half, st.blink);
-          if (st.half < .5) for (let j = 0; j < 6; j++) { const a = hash(j + d.cut * 13) * TAU, s = 2 + hash(j) * 3, q = st.half; fxA.s(st.pos.x + Math.cos(a) * s * q, st.pos.y + CUT * DS - 1.2 + 2 * q - 4.9 * q * q, st.pos.z + Math.sin(a) * s * q, Math.cos(a) * .2, .1, Math.sin(a) * .2, .05, 1, .7, .4, 1 - q * 2, 0); }
-          if (st.half < 3) fxA.p(st.pos.x, st.pos.y + .2, st.pos.z, .9, 1, .45, .2, .6 * (1 - st.half / 3), 0);
+          const cj = capIM.count; if (cj < 31) { capM.copy(half).multiply(capL.compose(V(0, CUT - 1.25 - .04, -.02), qCap.setFromAxisAngle(YA, hs * 5 + 1), V(.27 * W, -.06, .19))); capIM.setMatrixAt(cj, capM); capIM.setColorAt(cj, heat(capC, h)); capIM.count++; }
+          // sparks off the cut, then the glow of the hot faces
+          if (h < .5) for (let j = 0; j < 6; j++) { const aa = hash(j + d.cut * 13) * TAU, sp = 2 + hash(j) * 3; fxA.s(st.pos.x + Math.cos(aa) * sp * h, st.pos.y + cy + 2 * h - 4.9 * h * h, st.pos.z + Math.sin(aa) * sp * h, Math.cos(aa) * .2, .1, Math.sin(aa) * .2, .05, 1, .7, .4, 1 - h * 2, 0); }
+          if (h < 3.5) for (let j = 0; j < 4; j++) { const q = fract(h * 1.7 + j * .25 + hs), src = j % 2 ? tB : tC, aa = j * 1.9 + hs * 6; if (q < .5) fxA.p(src.x + Math.cos(aa) * .2, src.y - q * q * 6, src.z + Math.sin(aa) * .2, .07, 1, .65, .3, (1 - q * 2) * (1 - h / 3.5), 0); }
+          if (h < 6) { const k = 1 - h / 6; fxA.p(tB.x, tB.y, tB.z, .9 * k + .3, 1, .5, .2, .55 * k, 0); fxA.p(tC.x, tC.y, tC.z, .8 * k + .25, 1, .5, .2, .5 * k, 0); }
           continue;
         }
         put(banks[d.type + ':' + st.pose], dm4, st.blink);
@@ -1034,6 +1193,7 @@
         }
         if (!tagged && st.pose === 'fly' && T < 26) { droneTag.position.copy(st.pos); tagged = true; }
       }
+      capIM.instanceMatrix.needsUpdate = true; capIM.instanceColor.needsUpdate = true;
       for (const k in banks) { const b = banks[k]; b.body.count = b.n; b.body.instanceMatrix.needsUpdate = true; if (b.lit) { b.lit.count = b.n; b.lit.instanceMatrix.needsUpdate = true; b.lit.instanceColor.needsUpdate = true; } }
     }
 
@@ -1107,7 +1267,7 @@
       // where people are: round the pool and on the plaza, down the avenues, out of the hall; all running from the drones
       const avoid = (x, z) => near(x, z, 49) || Math.hypot(x - DOME[0], z - DOME[1]) < DR + 1.5 || Math.hypot(x - KID.x, z - KID.z) < 6 || Math.hypot(x - KCAM.x, z - KCAM.z) < 9;
       const nearest = (x, z) => { let b = null, bd = 1e9; for (const p of plaza) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return [b, bd]; };
-      while (people.length < 760) {
+      while (people.length < 680) {
         let x, z; const k = R();
         if (k < .5) { const a = R() * TAU, d = 50 + R() * 44; x = ux + Math.sin(a) * d; z = uz + Math.cos(a) * d; }
         else { const a = AV[(R() * 8) | 0], d = 95 + R() * 150, o = (R() - .5) * 16; x = ux + Math.sin(a) * d + Math.cos(a) * o; z = uz + Math.cos(a) * d - Math.sin(a) * o; }
@@ -1122,7 +1282,7 @@
       // one baked body per outfit: shirt, trousers and hair recoloured, skin tone varied by the figure's own seed
       const OUTFITS = [['#2e4a6b', '#24314c', '#1a1410', 11, 3], ['#8f2c2c', '#1c1d21', '#3b2a1e', 23, 7], ['#d9d4c8', '#6b6150', '#704834', 41, 13], ['#3b3f47', '#3a4a66', '#1a1410', 67, 29], ['#55603f', '#2a2c30', '#b08a50', 83, 31], ['#6a4c7a', '#24314c', '#2a201a', 5, 47]], NV = OUTFITS.length, NF = 6;
       const STILL = ['crouch', 'watch', 'stand'];
-      const LOD = [[.03, 36], [.07, 100], [.12, 1e9]], NL = LOD.length;
+      const LOD = [[.036, 26], [.085, 80], [.15, 1e9]], NL = LOD.length;
       const mat0 = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78 });
       const banksC = [];   // [lod][variant*NF+frame | NV*NF+still]
       for (let l = 0; l < NL; l++) banksC.push([]);
@@ -1182,11 +1342,11 @@
       drawDrones(T);
       // ---- Iron Man
       let imFace = null, imPose = null;
-      if (win(T, 9.9, 13.4)) { imFace = KD; imPose = T > 10.6 && T < 12.2 ? 'cast' : null; }
+      if (win(T, 9.9, 13.4)) { imFace = KD; imPose = T > 10.6 && T < 12.2 ? 'blast' : null; }
       const inGarden = win(T, 31.1, 60.2);
       const rt = Math.floor((T - 33) / 1.6), ti = ((rt % 6) + 6) % 6;
       if (inGarden) {
-        imPose = 'cast';
+        imPose = 'blast';
         if (T < 44.2) imFace = ring[ti * 2].p; else if (T < 45.6) { imPose = 'hover'; const a = laserA0 + clamp((T - LZ) / LSPAN, 0, 1) * PI; imFace = GCU.clone().add(V(Math.sin(a), 0, Math.cos(a))); }
         else if (T < 57.4) imFace = WL0; else imFace = GCU.clone().addScaledVector(side, -6);
       }
@@ -1309,6 +1469,20 @@
       o.p.copy(tA).addScaledVector(v, -7).addScaledVector(out, 6.5).add(V(0, 2.2, 0)); if (o.p.y < 1.5) o.p.y = 1.5;
       o.q.copy(tA).addScaledVector(v, 3).addScaledVector(out, -1.5); o.fov = 50; return o;
     };
+    // wide-to-medium tracking shot: Iron Man and War Machine side by side over the plaza, Expo behind them
+    const pairCam = (T, o) => {
+      imAt(T, tA); wmAt(T, tB); const mid = tA.clone().lerp(tB, .45); imAt(T - .3, tC); wmAt(T - .3, tD); const v = mid.clone().sub(tC.lerp(tD, .45)).setY(0).normalize();
+      const out = V(mid.x - ux, 0, mid.z - uz).normalize(); out.addScaledVector(v, -out.dot(v)).normalize();
+      const sep = tA.distanceTo(tB), back = 12.5 + Math.min(10, Math.max(0, sep - 5) * .8);
+      o.p.copy(mid).addScaledVector(out, back).addScaledVector(v, -2).add(V(0, 1.5, 0)); if (o.p.y < 2) o.p.y = 2;
+      o.q.copy(mid).addScaledVector(v, 1); o.fov = 36; return o;
+    };
+    const openCam = (T, o) => {
+      imAt(T, tA); wmAt(T, tB); const mid = tA.clone().lerp(tB, .5); imAt(T - .3, tC); wmAt(T - .3, tD); const v = mid.clone().sub(tC.lerp(tD, .5)).setY(0).normalize();
+      const out = V(mid.x - ux, 0, mid.z - uz).normalize(); out.addScaledVector(v, -out.dot(v)).normalize();
+      o.p.copy(mid).addScaledVector(v, -6).addScaledVector(out, 11).add(V(0, 2, 0));
+      o.q.copy(mid).addScaledVector(v, 1.5).add(V(0, -.8, 0)); o.fov = 40; return o;
+    };
     const gardenCam = (T, o) => {
       const a = Math.atan2(toU.x, toU.z) + .9 + (T - 31) * .085;
       o.p.set(GCU.x + Math.sin(a) * 12.5, 5.6, GCU.z + Math.cos(a) * 12.5); o.q.copy(GCU).setY(.9);
@@ -1316,7 +1490,7 @@
       o.fov = 48; return o;
     };
     const mix = (a, b, w) => { C.p.copy(a.p).lerp(b.p, w); C.q.copy(a.q).lerp(b.q, w); C.fov = a.fov + (b.fov - a.fov) * w; return C; };
-    const SEQ = [[0, wide], [7.6, kidCam], [13.5, chaseCam], [26, gardenCam], [58.6, wide]], BL = [2, 1.8, 1.8, 4.4, 7.4];
+    const SEQ = [[0, wide], [1.8, openCam], [7.6, kidCam], [13.5, chaseCam], [23.4, pairCam], [29.4, gardenCam], [58.6, wide]], BL = [2, 2.2, 1.8, 1.8, 1.6, 2.6, 7.4];
     function camAt(T) {
       let i = SEQ.length - 1; for (let j = 0; j < SEQ.length; j++) if (SEQ[j][0] <= T) i = j;
       const [t0, fn] = SEQ[i], prev = SEQ[(i + SEQ.length - 1) % SEQ.length][1], w = sm(0, 1, (T - t0) / BL[i]);

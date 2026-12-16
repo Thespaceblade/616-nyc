@@ -377,7 +377,7 @@
     for(const b of trim){
       const {skin,lot,dist,rand:r}=b, {faces,floor:fh,variant}=skin;
       if(!faces.length)continue;
-      const {s,panes}=K.facade(lot.st,variant);
+      const {s,panes}=b.trimLook||K.facade(lot.st,variant);
       const cap=s.cw?s.frame:pick(['#c4b69f','#a49a89','#867867','#b4aca2'],r);
       const cornice=s.brick && r()<.6?pick([iron,'#43534d','#52493f'],r):cap;
       A.near(dist<145);
@@ -474,6 +474,8 @@
         const [a,b]=ring[(i+1)%ring.length];
         let len=hypot(a-x,b-z);
         if(len<.1)continue;
+        // Shared-city tiles cut the roadbed where they meet: not a kerb line.
+        if(D.seam?.(x,z,a,b)){prev=null;continue;}
         if(prev && (prev.nz*(a-x)-prev.nx*(b-z))/len>.9992 &&
           Math.abs(prev.nx*(a-prev.x)+prev.nz*(b-prev.z))<.38){
           x=prev.x;z=prev.z;len=hypot(a-x,b-z);edges.pop();

@@ -31,7 +31,7 @@
 
 <main id="top">
   <section class="cover">
-    <div class="glass" id="cover-glass" data-glass="window" aria-hidden="true"></div>
+    <div class="glass" id="cover-glass" data-glass="window" data-light="0.5,0.8,0.55" aria-hidden="true"></div>
     <div class="cover-copy">
       <h1><span class="box">616</span> NYC</h1>
       <p>Every time the Marvel Cinematic Universe came to New York, from Brooklyn in 1943 to the Incursion over Lower Manhattan.</p>
@@ -72,16 +72,24 @@
   <p>Unofficial fan work. Not affiliated with Marvel Studios or The Walt Disney Company.<br>
     Building geometry adapted from <a href="https://data.cityofnewyork.us/d/tnru-abg2">NYC Open Data · OTI</a>
     and <a href="https://www.fisheries.noaa.gov/inport/item/64728">NYC DoITT · NOAA 2017 LiDAR</a>
-    (<a href="https://creativecommons.org/licenses/by/1.0/">CC BY 1.0</a>).</p>
+    (<a href="https://creativecommons.org/licenses/by/1.0/">CC BY 1.0</a>).
+    District detail © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="data.js"></script>
 <script src="ui.js"></script>
+<script src="look.js"></script>
 <script src="lib.js"></script>
+<script src="facades.js"></script>
 <script src="city-detail.js"></script>
+<script src="city.js"></script>
 <script src="landmarks.js"></script>
+<script src="districts.js"></script>
+<script src="districts/coney-data.js"></script>
+<script src="districts/coney.js"></script>
+<script src="liberty-island.js"></script>
 <script src="towers.js"></script>
 <script src="characters.js"></script>
 <script src="chitauri.js"></script>
@@ -90,6 +98,8 @@
 <script src="liberty2024.js"></script>
 <script src="expo2010.js"></script>
 <script src="scenes/battle.js"></script>
+<script src="scenes/sanctum-model.js"></script>
+<script src="mcu-sites.js"></script>
 <script src="scenes/sanctum.js"></script>
 <script src="scenes/village.js"></script>
 <script src="scenes/ferry.js"></script>
@@ -109,6 +119,8 @@
 <script src="scenes/josie.js"></script>
 <script src="scenes/expo.js"></script>
 <script src="scenes/incursion.js"></script>
+<script src="scenes/roosevelt.js"></script>
+<script src="scenes/dodc.js"></script>
 <script src="engine.js"></script>
 <script src="front.js"></script>
 </body>

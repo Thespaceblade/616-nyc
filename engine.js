@@ -5,6 +5,7 @@
   renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.setScissorTest(true);
+  window.LOOK?.init(renderer);
   const pmrem = new T.PMREMGenerator(renderer), environments = new Map();
   const header = document.querySelector('header'), overlay = document.body.dataset.overlay != null;
   const fmt = n => n.toLocaleString('en-US');
@@ -32,13 +33,14 @@
   // Point a view at another scene. Built scenes are kept, so going back is instant.
   function show(v, key) {
     if (v.key === key && v.state !== 'error') { resetView(v); return; }
-    v.controls?.dispose(); v.controls = null; v.S = null; v.home = null; v.key = key; v.fly = null; v.hold = false;
+    v.controls?.dispose(); v.controls = null; v.S = null; v.home = null; v.key = key; v.fly = null; v.hold = false; v.trip = null;
     v.labels.innerHTML = ''; v.labelEls = [];
     if (v.load) { v.load.hidden = false; v.load.textContent = 'Loading'; }
     if (built.has(key)) finish(v, built.get(key)); else v.state = 'idle';
   }
   function evict(keep) {
     const busy = new Set(views.map(v => v.key).concat(keep));
+    for (const v of views) if (v.trip) { busy.add(v.trip.S.key); if (v.trip.fade) busy.add(v.trip.fade.S.key); }
     const extra = [...built.keys()].filter(k => !busy.has(k) && k !== 'today');
     while (extra.length > 4) { const k = extra.shift(), S = built.get(k); built.delete(k); if (S.dispose) S.dispose(); else S.scene.traverse(o => { o.geometry?.dispose(); }); }
   }
@@ -92,6 +94,7 @@
       sk.material.dispose();
     }
     S.scene.environment = environments.get(S.skyKey).texture;
+    window.LOOK?.finish(S, v.key);
     const cfg = S.cam;
     v.cam = new T.PerspectiveCamera(cfg.fov, 1, S.near || 1, S.far || 9000);
     v.cam.position.set(...cfg.p);
@@ -122,6 +125,7 @@
     if (v.load) v.load.hidden = true; v.state = 'ready';
     if (S.flys) { v.controls.minDistance = 40; v.controls.maxDistance = 40000; }
     v.opts.onReady?.(v);
+    if (v.pin) { const id = v.pin; v.pin = null; if (S.flys) flyToEvent(v, id); }
   }
 
   // Scenes in progress, shared so a view that switches away and back never builds the same scene twice.
@@ -129,7 +133,7 @@
   function progress(key, text) { for (const v of views) if (v.key === key && v.load && v.state !== 'ready') v.load.textContent = text; }
   function produce(key) {
     if (!building.has(key)) building.set(key, (key === 'today' ? buildToday() : buildScene(key))
-      .then(S => { built.set(key, S); evict(key); return S; })
+      .then(S => { S.key = key; S.org = new T.Vector3(...ground(key, S.at)); built.set(key, S); evict(key); return S; })
       .finally(() => building.delete(key)));
     return building.get(key);
   }
@@ -146,10 +150,12 @@
   async function buildScene(key) {
     const def = SC[key];
     if (!def) throw new Error('No scene ' + key);
-    const D = await getData(def.data, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
+    // The shared city (city.js): the detail tiles around the scene's origin, cached across scenes.
+    const D = await K.city.scene(def, key, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
     progress(key, `Building ${fmt(D.b.length)} real buildings`);
     await new Promise(r => setTimeout(r, 20));
     const S = K.ctx({ seed: key.length * 31, cam: null });
+    S.at = D.c;
     try {
       def.build(S, D);
     } catch (error) {
@@ -160,11 +166,160 @@
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
     }
+    // The rest of the city streams in behind the scene. On a fast connection it is already
+    // here; on a slow one the scene shows first and the horizon fills in.
+    if (S.cityRest) await Promise.race([S.cityRest, new Promise(r => setTimeout(r, 1500))]);
     return S;
   }
 
+  // ---------- one world: flights between the whole-city map and the scenes
+  // Every scene is a place in the same city. A scene is built around its own origin; S.org is that origin on
+  // the map, so one camera pose (kept in map metres) can be handed from the map to a scene and back.
+  const MAP0 = { c: [40.7128, -74.0060] };
+  const whereIs = key => { const def = SC[key]; return key === 'today' ? MAP0.c : def && (def.at || K.city.SCENES[def.data]) || EV_LL[key]; };
+  const ground = (key, at) => { at = at || whereIs(key); return key === 'today' || !at ? [0, 0, 0] : [K.ll(MAP0, at[0], at[1])[0], 0, K.ll(MAP0, at[0], at[1])[1]]; };
+  // A pose is a point looked at (q), and the camera's distance, elevation and bearing from it.
+  const pose = (p, q, fov) => { const o = p.clone().sub(q), d = o.length() || 1; return { q: q.clone(), d, el: Math.asin(T.MathUtils.clamp(o.y / d, -1, 1)), az: Math.atan2(o.x, o.z), fov }; };
+  const shot = (f, S) => pose(new T.Vector3(...f.p).add(S.org), new T.Vector3(...f.t).add(S.org), f.fov);
+  const eye = (a, out) => out.set(Math.sin(a.az) * Math.cos(a.el), Math.sin(a.el), Math.cos(a.az) * Math.cos(a.el)).multiplyScalar(a.d).add(a.q);
+  // Above a scene, on the bearing of its opening shot: where the map hands over to it.
+  const hover = S => { const h = shot(S.cam, S); h.d = T.MathUtils.clamp(h.d * 2, 600, 1200); h.el = Math.max(h.el, .62); h.fov = 40; return h; };
+  const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function leg(a, b, dur, last) {
+    const run = Math.hypot(b.q.x - a.q.x, b.q.z - a.q.z);
+    const size = Math.max(Math.abs(Math.log(b.d / a.d)) / 1.6, run / (a.d + b.d) * 1.2, Math.abs(turn(b.az - a.az)) / 1.6, Math.abs(b.el - a.el) / .9);
+    // A long crossing climbs on the way, so the city passes under the camera instead of through it.
+    return { a: { ...a, q: a.q.clone() }, b, k: 0, last, dur: dur * T.MathUtils.clamp(size, .2, 1) + Math.min(1.2, run / 9000), rise: Math.max(0, .45 * run - Math.max(a.d, b.d)) };
+  }
+  function along(g, k, out) {
+    const a = g.a, b = g.b, hump = Math.sin(Math.PI * k);
+    out.q.lerpVectors(a.q, b.q, k);
+    out.d = Math.exp(T.MathUtils.lerp(Math.log(a.d), Math.log(b.d), k)) + g.rise * hump;
+    out.el = T.MathUtils.lerp(a.el, b.el, k) + (g.rise ? .12 * hump : 0);
+    out.az = a.az + turn(b.az - a.az) * k;
+    out.fov = T.MathUtils.lerp(a.fov, b.fov, k);
+  }
+  // The map's clock runs to the hour of the scene it is flying to (look.js), and back to its own.
+  function clock(M, S, dur) {
+    const L = window.LOOK || K.look; if (!L || !L.setTime || !M || !M._w) return;
+    M._w0 = M._w0 || { t: M._w.t, wx: { ...M._w.wx } };
+    const w = S ? S._w : M._w0; if (w) L.setTime(w.t, { ...w.wx }, dur, M);
+  }
+  // Fly a view to another scene (or to the map, key 'today'; o.pin: end over that event's pin).
+  // Nothing is cut: the camera lifts out of the scene it is in, the map takes over at the same pose,
+  // crosses the city, and the destination fades in around the camera as it comes down.
+  function travel(v, key, o = {}) {
+    const cur = v.trip ? v.trip.S : v.state === 'ready' ? v.S : null;
+    if (!cur || !cur.org || reduce || !whereIs(key) || !(key === 'today' || SC[key])) {
+      show(v, key); v.pin = null;
+      if (o.pin) { if (v.state === 'ready') flyToEvent(v, o.pin); else v.pin = o.pin; }
+      return;
+    }
+    if (!v.trip && cur.key === key) { if (o.pin) flyToEvent(v, o.pin); else resetView(v); return; }
+    const at = v.trip ? v.trip.pose : pose(v.cam.position.clone().add(cur.org), v.controls.target.clone().add(cur.org), v.cam.fov);
+    const a = ground(cur.key, cur.at), b = ground(key);
+    v.controls?.dispose(); v.controls = null; v.S = null; v.home = null; v.fly = null; v.swing = 0; v.hold = false; v.pin = null;
+    v.labels.innerHTML = ''; v.labelEls = []; v.key = key; v.state = 'trip';
+    if (v.load) v.load.hidden = true;
+    v.trip = { to: key, pin: o.pin, S: cur, pose: at, leg: null, speed: v.trip ? v.trip.speed : 0, fade: v.trip ? v.trip.fade : null, cams: v.trip ? v.trip.cams : new Map(), wait: 0,
+      direct: key !== 'today' && cur.key !== 'today' && Math.hypot(a[0] - b[0], a[2] - b[2]) < 1500, clock: cur.key === 'today' && key !== 'today' };
+    const fail = e => { if (v.trip && v.trip.to === key) { console.error(e); show(v, key); } };
+    if (!built.has(key)) produce(key).catch(fail);
+    if (key !== 'today' && cur.key !== 'today' && !v.trip.direct && !built.has('today')) produce('today').catch(fail);
+  }
+  // Build a scene ahead of the flight that will need it.
+  function warm(key) { if (!built.has(key)) produce(key).catch(() => {}); }
+  // Hand the picture to another scene at the same pose; the old one fades out over it.
+  function swap(v, S) {
+    const tr = v.trip, old = tr.S;
+    tr.fade = { S: old, k: 0 }; tr.S = S;
+    window.LOOK?.finish?.(S, S.key);
+    if (S.key === 'today') { clock(S, old, 0); if (tr.to === 'today') clock(S, null, 2.5); else tr.clock = true; }
+  }
+  // A scene's first frame is its slowest (programs, buffers, the shadow map). Draw it once out of sight as soon as
+  // it is built, next to the pause its building already made, so the handover itself does not stall.
+  function prime(S) {
+    const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
+    eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
+    renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1);
+    paint(S, cam, aim, { left: 0, top: 0, width: 64, height: 64 });
+  }
+  const set = key => { const S = built.get(key); if (S && !S.drawn) prime(S); return S; };
+  function nextLeg(v) {
+    const tr = v.trip, cur = tr.S, to = tr.to, here = tr.pose, Sto = set(to);
+    if (cur.key === to) return leg(here, to !== 'today' ? shot(cur.cam, cur) : shot(tr.pin ? pinShot(EV_LL[tr.pin]) : cur.cam, cur), to === 'today' ? 2.2 : 2, true);
+    if (cur.key !== 'today') {
+      if (!tr.up) { tr.up = true; return leg(here, hover(cur), 1.3); }
+      const S = tr.direct ? Sto : set('today'); if (!S) return null;
+      swap(v, S); return nextLeg(v);
+    }
+    if (!tr.over) { tr.over = true; const g = ground(to); return leg(here, Sto ? hover(Sto) : { q: new T.Vector3(...g), d: 1100, el: .7, az: here.az, fov: 40 }, 1.4); }
+    if (!Sto) return null;
+    swap(v, Sto); return nextLeg(v);
+  }
+  function advance(v, dt) {
+    const tr = v.trip;
+    if (tr.clock && tr.S.key === 'today' && built.has(tr.to)) { tr.clock = false; const S = built.get(tr.to); window.LOOK?.finish?.(S, S.key); clock(tr.S, S, 2); }
+    if (!tr.leg) {
+      tr.leg = nextLeg(v);
+      // Waiting for the next scene to arrive: hold over the place, drifting.
+      if (!tr.leg) { tr.wait += dt; tr.pose.az += dt * .025; tr.speed *= Math.exp(-dt * 4); if (v.load) v.load.hidden = tr.wait < .5; return; }
+      tr.wait = 0; if (v.load) v.load.hidden = true;
+    }
+    const g = tr.leg, ahead = !g.last && !!set(tr.S.key !== 'today' && !tr.direct ? 'today' : tr.to);
+    // Ease to a stop only where the flight has to wait; otherwise run on into the next leg.
+    const want = ahead ? 1 : Math.min(1, Math.max(.06, Math.sqrt(Math.max(0, 1 - g.k) / .2)));
+    tr.speed += (want - tr.speed) * (1 - Math.exp(-dt * (want < tr.speed ? 14 : 4)));
+    g.k = Math.min(1, g.k + dt / g.dur * Math.max(tr.speed, .02));
+    along(g, g.k, tr.pose);
+    if (g.k >= 1) { tr.leg = null; if (g.last) tr.done = true; }
+  }
+  // The outgoing scene is drawn first and kept as a picture, then laid over the incoming one as it fades.
+  const mixM = new T.ShaderMaterial({ uniforms: { t: { value: null }, a: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: 'uniform sampler2D t;uniform float a;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(t,u).rgb,a);}' });
+  const mixS = new T.Scene(), mixC = new T.Camera(), mixAt = new T.Vector2(), aim = new T.Vector3(); let snap = null;
+  { const m = new T.Mesh(new T.PlaneGeometry(2, 2), mixM); m.frustumCulled = false; mixS.add(m); }
+  function drawTrip(v, r, dt, W, H, top) {
+    const tr = v.trip;
+    // The flight keeps real time through slow frames (the loop's own step is capped for the scenes' motion).
+    const clk = performance.now(), real = Math.min(.12, (clk - (tr.at || clk)) / 1000) || dt; tr.at = clk;
+    if (!tr.hold) advance(v, real);
+    const y = H - r.bottom, sy = Math.max(y, 0), st = Math.min(r.bottom, H) - Math.max(r.top, top);
+    renderer.setViewport(r.left, y, r.width, r.height);
+    renderer.setScissor(r.left, sy, r.width, Math.max(0, st));
+    shift(v, r, dt);
+    const see = S => {
+      if (S.frame !== frame) { S.frame = frame; S.t += dt; for (const f of S.ups) f(S.t, dt); }
+      let cam = tr.cams.get(S); if (!cam) tr.cams.set(S, cam = new T.PerspectiveCamera(40, 1, S.near || 1, S.far || 9000));
+      eye(tr.pose, cam.position).sub(S.org); cam.lookAt(aim.copy(tr.pose.q).sub(S.org)); cam.fov = tr.pose.fov;
+      if (S.flys) mapFog(S, tr.pose.d, Math.sin(tr.pose.el));
+      // The pins belong to the overview: up close they are red columns across the picture.
+      if (S.pins) S.pins.visible = tr.to === 'today' && tr.pose.d > 3000;
+      lens(v, r, cam); paint(S, cam, aim, r);
+    };
+    const f = tr.fade, dpr = renderer.getPixelRatio();
+    // The picture can only be kept when the whole stage is on the canvas.
+    if (f && r.left >= 0 && y >= 0 && r.right <= W + .5 && r.top >= -.5) {
+      const w = Math.floor(r.width * dpr), h = Math.floor(r.height * dpr);
+      see(f.S);
+      if (!snap || snap.image.width !== w || snap.image.height !== h) { snap?.dispose(); snap = new T.FramebufferTexture(w, h, T.RGBAFormat); mixM.uniforms.t.value = snap; }
+      renderer.copyFramebufferToTexture(mixAt.set(Math.floor(r.left * dpr), Math.floor(y * dpr)), snap);
+      see(tr.S);
+      const k = Math.min(1, f.k); mixM.uniforms.a.value = 1 - k * k * (3 - 2 * k);
+      const auto = renderer.autoClear; renderer.autoClear = false; renderer.render(mixS, mixC); renderer.autoClear = auto;
+    } else see(tr.S);
+    if (f && !tr.hold && (f.k += dt / .9) >= 1) tr.fade = null;
+    if (tr.done) {
+      const S = tr.S, end = tr.pose; v.trip = null; if (v.load) v.load.hidden = true;
+      finish(v, S);
+      if (S.flys) { eye(end, v.cam.position); v.controls.target.copy(end.q); v.cam.fov = end.fov; if (tr.pin) v.controls.autoRotate = false; }
+    }
+  }
+
   // ---------- the whole city, today
-  const EV_LL = { rebirth: [40.6765, -74.0130], expo: [40.7461, -73.84485], harlem: [40.81002, -73.95005], times: [40.758, -73.9855], battle: [40.75272, -73.97723], sanctum: [40.72906, -74.00057], ferry: [40.684, -74.026], coney: [40.5745, -73.981], village: [40.73082, -73.99754], heist: [40.7535, -73.9765], grc: [40.7115, -74.0155], reveal: [40.7505, -73.9905], liberty: [40.68925, -74.0445], rockefeller: [40.75874, -73.9787], gargantos: [40.7525, -73.981], kitchen: [40.762, -73.9925], void: [40.7545, -73.9745], incursion: [40.7127, -74.0134], expo43: [40.7448, -73.8462], centralpark: [40.77404, -73.97086], damage: [40.7518, -73.9780], ultron: [40.7537, -73.9762], queens: [40.718, -73.844], thor: [40.7295, -74.0012], bridge: [40.8466, -73.9286], josie: [40.7618, -73.9922] };
+  const EV_LL = { rebirth: [40.6765, -74.0130], expo: [40.7461, -73.84485], harlem: [40.81002, -73.95005], times: [40.758, -73.9855], battle: [40.75272, -73.97723], sanctum: [40.72906, -74.00057], ferry: [40.684, -74.026], coney: [40.5745, -73.981], village: [40.73082, -73.99754], heist: [40.7535, -73.9765], grc: [40.7115, -74.0155], reveal: [40.7505, -73.9905], liberty: [40.68925, -74.0445], rockefeller: [40.75874, -73.9787], gargantos: [40.72362, -74.0000], kitchen: [40.762, -73.9925], void: [40.7545, -73.9745], incursion: [40.7127, -74.0134], roosevelt: [40.7705, -73.9420], dodc: [40.7154, -74.0044], expo43: [40.7448, -73.8462], centralpark: [40.77404, -73.97086], damage: [40.7518, -73.9780], ultron: [40.7537, -73.9762], queens: [40.718, -73.844], thor: [40.7295, -74.0012], bridge: [40.8466, -73.9286], josie: [40.7618, -73.9922] };
+  const pinShot = ll => { const p = K.ll(MAP0, ll[0], ll[1]); return { p: [p[0] - 900, 700, p[1] + 1100], t: [p[0], 0, p[1]], fov: 40 }; };
   function fly(v, key) {
     const S = v.S; if (!S || !S.flys || !S.flys[key]) return;
     v.labels.classList.toggle('close', key !== 'city');
@@ -175,8 +330,7 @@
   // Fly the city view to any event pin.
   function flyToEvent(v, id) {
     const S = v.S, ll = EV_LL[id]; if (!S || !ll) return;
-    const p = K.ll({ c: [40.7128, -74.0060] }, ll[0], ll[1]);
-    S.flys['ev:' + id] = { p: [p[0] - 900, 700, p[1] + 1100], t: [p[0], 0, p[1]], fov: 40 };
+    S.flys['ev:' + id] = pinShot(ll);
     fly(v, 'ev:' + id); v.labels.classList.remove('close'); if (S.pins) S.pins.visible = true;
   }
   // The overview has no live shadow pass. Project the boxes into a single
@@ -302,23 +456,28 @@
       overview: true, shade, rep: 2400, size: 200000, wy: -3, py: .08,
       water: '#2f4954', land: '#72746f', park: '#63754f'
     });
-    const buf = await getData('data/city.bin', (g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 12.4).toFixed(1)} MB`));
-    if (buf.byteLength % 12) throw new Error('Incomplete city data');
-    progress('today', `Placing ${fmt(buf.byteLength / 12)} buildings`);
+    // Every building in the city: the far tiles of the shared city (city.js), 4 km each.
+    const far = await K.city.everyBox((g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 7).toFixed(1)} MB`));
+    progress('today', `Placing ${fmt(far.reduce((n, c) => n + c.n, 0))} buildings`);
     await new Promise(r => setTimeout(r, 30));
-    const dv = new DataView(buf), N = buf.byteLength / 12 | 0, small = innerWidth < 760;
-    const met = K.ll(D0, 40.75352, -73.97653), san = K.ll(D0, 40.72906, -74.00057), lib = K.ll(D0, 40.68925, -74.04450);
-    const cuts = [[met, 50], [san, 9], [lib, 110]];
-    // Bucket by 4 km tile so a landmark flight can cull whole neighborhoods.
-    const tiles = new Map(), span = 4000;
-    for (let i = 0; i < N; i++) {
-      const o = i * 12;
-      if (small && dv.getUint16(o + 8, true) < 48) continue;
-      const x = dv.getUint16(o, true) - 32000, z = dv.getUint16(o + 2, true) - 32000;
-      if (cuts.some(([p, r]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < r * r)) continue;
-      const key = Math.floor(x / span) * 32 + Math.floor(z / span);
-      if (!tiles.has(key)) tiles.set(key, []);
-      tiles.get(key).push(o);
+    const small = innerWidth < 760;
+    // MCU buildings on real sites come from the one registry (mcu-sites.js), as they stand today.
+    const rule = K.city.ruler(K.city.frame(K.city.LAT0, K.city.LON0), undefined, false, true);
+    const sanF = MCU.sanctum.frame(D0), facing = sanF.ry;
+    const met = K.ll(D0, ...MCU.tower.at), san = sanF.mid, lib = K.ll(D0, 40.68925, -74.04450);
+    const cuts = [[lib, 320]];
+    // One mesh per tile, so a landmark flight can cull whole neighborhoods.
+    const tiles = [];
+    for (const c of far) {
+      const keep = [];
+      for (let i = 0; i < c.n; i++) {
+        if (c.y1[i] || (small && c.h[i] < 48)) continue; // demolished since the survey; low-rise on phones
+        if (rule.removed(c.px[i] + c.ti * K.city.XT, c.pz[i] + c.tj * K.city.XT)) continue;
+        const x = c.px[i] + c.ti * K.city.XT - K.city.OFF + .5, z = c.pz[i] + c.tj * K.city.XT - K.city.OFF + .5;
+        if (cuts.some(([p, r]) => (x - p[0]) ** 2 + (z - p[1]) ** 2 < r * r)) continue;
+        keep.push(i);
+      }
+      if (keep.length) tiles.push({ c, keep });
     }
     const pal = ['#a9725c', '#b59984', '#bdb7aa', '#8da1af'].map(h => new T.Color(h));
     const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, 0);
@@ -326,24 +485,23 @@
     g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24));
     const material = cityMaterial(), matrix = new T.Matrix4(), color = new T.Color();
     const cells = [];
-    for (const offsets of tiles.values()) {
-      const im = new T.InstancedMesh(g, material, offsets.length);
+    for (const { c, keep } of tiles) {
+      const im = new T.InstancedMesh(g, material, keep.length);
       const bounds = new T.Box3(), point = new T.Vector3();
-      offsets.forEach((o, i) => {
-        const x = dv.getUint16(o, true) - 32000, z = dv.getUint16(o + 2, true) - 32000;
-        const w = dv.getUint16(o + 4, true) / 4, d = dv.getUint16(o + 6, true) / 4;
-        const h = dv.getUint16(o + 8, true) / 4, a = dv.getUint8(o + 10) / 255 * Math.PI;
-        const c = Math.cos(a), s = Math.sin(a), r = (w + d) / 2;
-        matrix.set(c*w, 0, -s*d, x, 0, h, 0, 0, s*w, 0, c*d, z, 0, 0, 0, 1);
-        shade?.add(x, z, w, d, h, c, s);
+      keep.forEach((k, i) => {
+        const x = c.px[k] + c.ti * K.city.XT - K.city.OFF + .5, z = c.pz[k] + c.tj * K.city.XT - K.city.OFF + .5;
+        const w = c.w[k] / 4, d = c.d[k] / 4, h = c.h[k] / 4, a = c.ang[k] / 255 * Math.PI;
+        const y = c.y0[k] ? c.y0[k] + 1799 : 0, age = y && y < 1900 ? 0 : y && y < 1946 ? 1 : y && y < 1980 ? 2 : 3;
+        const cs = Math.cos(a), s = Math.sin(a), r = (w + d) / 2;
+        matrix.set(cs*w, 0, -s*d, x, 0, h, 0, 0, s*w, 0, cs*d, z, 0, 0, 0, 1);
+        shade?.add(x, z, w, d, h, cs, s);
         im.setMatrixAt(i, matrix);
-        im.setColorAt(i, color.copy(pal[dv.getUint8(o + 11)]).multiplyScalar(.84 + (i * 137 % 317) / 1000));
+        im.setColorAt(i, color.copy(pal[age]).multiplyScalar(.84 + (i * 137 % 317) / 1000));
         bounds.expandByPoint(point.set(x-r, 0, z-r));
         bounds.expandByPoint(point.set(x+r, h, z+r));
       });
       cells.push({ im, bounds }); S.add(im);
     }
-    tiles.clear();
     const frustum = new T.Frustum(), viewDir = new T.Vector3();
     S.cull = camera => {
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -353,21 +511,16 @@
       for (const cell of cells) cell.im.visible = frustum.intersectsBox(cell.bounds);
     };
     // today's landmarks
-    const sd = await getData('sanctum');
-    L.tower(S, met[0], met[1], { ry: K.GRID + Math.PI, lit: .6, variant: 'newavengers' });
-    const facing = sanFacing(sd);
-    // Keep the map usable if a decorative pass fails after adding the model.
-    const before = S.scene.children.length;
-    try {
-      L.sanctum(S, san[0], san[1], facing, .8);
-    } catch (error) {
-      if (S.scene.children.length === before) throw error;
-      console.warn('Sanctum details incomplete', error);
+    for (const site of rule.late) {
+      // Keep the map usable if a decorative pass fails after adding the model.
+      const before = S.scene.children.length;
+      try { site.place(S, D0, { lit: .8, full: true, reach: 1e9 }); }
+      catch (error) { if (S.scene.children.length === before) throw error; console.warn(site.name + ' details incomplete', error); }
     }
     L.liberty(S, lib[0], lib[1], 1, { ry: -2.4, copper: true });
-    S.label('New Avengers Tower', met[0], 330, met[1]);
+    S.label(MCU.tower.forYear().name, met[0], 330, met[1]);
     S.label('Sanctum Sanctorum', san[0], 25, san[1]);
-    S.label('Statue of Liberty, restored copper', lib[0], 106, lib[1]);
+    S.label('Statue of Liberty, restored copper', lib[0], 97, lib[1]);
     // event pins
     S.pins = S.add(new T.Group());
     const pinM = new T.MeshBasicMaterial({ color: '#ec1d24', transparent: true, opacity: .85, depthWrite: false });
@@ -376,21 +529,12 @@
     S.cam = ov;
     S.flys = {
       city: ov,
-      sanctum: { p: [san[0] + 45 * Math.sin(facing + .11), 22, san[1] + 45 * Math.cos(facing + .11)], t: [san[0], 12, san[1]], fov: 42 },
+      // from over the roofs across Bleecker Street, down onto the front
+      sanctum: { p: [sanF.out(38)[0] + 6 * sanF.t[0], 46, sanF.out(38)[1] + 6 * sanF.t[1]], t: [sanF.x, 10, sanF.z], fov: 40 },
       tower: { p: [met[0] - 420, 260, met[1] + 560], t: [met[0], 180, met[1]], fov: 42 },
-      liberty: { p: [lib[0] - 150, 90, lib[1] - 165], t: [lib[0], 60, lib[1]], fov: 42 },
+      liberty: { p: [lib[0] + 60, 62, lib[1] + 235], t: [lib[0] - 25, 38, lib[1] - 30], fov: 42 },
     };
     return S;
-  }
-  function sanFacing(sd) {
-    // replicate the Sanctum file's choice: face the nearest open street
-    const lots = sd.b.map(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); return { ring: r, x: x / r.length, z: z / r.length }; });
-    const s0 = K.ll(sd, 40.72906, -74.00057);
-    const pip = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-    const near = lots.filter(l => Math.hypot(l.x - s0[0], l.z - s0[1]) < 90 && Math.hypot(l.x - s0[0], l.z - s0[1]) > 9);
-    let best = 0, bs = 1e9;
-    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, dx = Math.sin(a), dz = Math.cos(a); let s = 1; while (s < 60 && near.some(l => pip(s0[0] + dx * s, s0[1] + dz * s, l.ring))) s++; if (s < bs) { bs = s; best = a; } }
-    return best;
   }
 
 
@@ -402,19 +546,47 @@
   // Label sizes only change with fonts and text, so measure once instead of forcing layout every frame.
   const remeasure = () => views.forEach(v => v.labelEls?.forEach(el => { el._w = el._h = 0; }));
   document.fonts?.addEventListener?.('loadingdone', remeasure); document.fonts?.ready.then(remeasure);
+  // The map's haze follows the camera's height. Keep the nadir plane clear at every altitude;
+  // oblique views still soften toward the horizon.
+  function mapFog(S, d, elevation) {
+    S.scene.fog.near = d * (.58 + .46 * elevation);
+    S.scene.fog.far = Math.min(105000, 8500 + d * 2.7);
+  }
+  // opts.inset(): px of the stage covered by page UI. Move the picture's centre into the open part, easing so it never jumps.
+  function shift(v, r, dt) {
+    const ins = v.opts.inset?.(r), o = v.ofs || (v.ofs = { x: 0, y: 0 });
+    const ox = ins ? (ins.l - ins.r) / 2 : 0, oy = ins ? (ins.t - ins.b) / 2 : 0, ease = reduce ? 1 : 1 - Math.exp(-dt * 8);
+    o.x += (ox - o.x) * ease; o.y += (oy - o.y) * ease;
+  }
+  function lens(v, r, cam) {
+    const o = v.ofs;
+    cam.aspect = r.width / r.height;
+    if (Math.abs(o.x) > .5 || Math.abs(o.y) > .5) cam.setViewOffset(r.width, r.height, -o.x, -o.y, r.width, r.height);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+  }
+  // One scene into the viewport and scissor already set.
+  function paint(S, cam, target, r) {
+    renderer.toneMappingExposure = S.exposure;
+    if (S.cull) { cam.updateMatrixWorld(); S.cull(cam); }
+    if (window.LOOK) LOOK.render(renderer, S, cam, target, r); else renderer.render(S.scene, cam);
+    S.drawn = true;
+  }
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
-    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75) * (window.LOOK?.state.scale || 1);
     // Size the buffer and the element together, in px: 100vh is not innerHeight on mobile.
     if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); }
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
+    window.LOOK?.govern();
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
       const near = r.bottom > -H * 1.2 && r.top < H * 2.2;
       if (near && v.state === 'idle' && v.el.getClientRects().length > 0) build(v);
+      if (v.trip) { if (r.width && r.height && v.el.getClientRects().length) drawTrip(v, r, dt, W, H, top); continue; }
       if (v.state !== 'ready' || !r.width || !r.height || r.bottom <= top || r.top >= H || !v.el.getClientRects().length) continue;
       const S = v.S;
       if (S.frame !== frame) { S.frame = frame; S.t += reduce ? 0 : dt; for (const f of S.ups) f(S.t, reduce ? 0 : dt); }
@@ -433,28 +605,12 @@
       }
       const spin = v.controls.autoRotate; if (v.hold) v.controls.autoRotate = false;
       v.controls.update(); v.controls.autoRotate = spin;
-      if (S.flys) {
-        const d = v.cam.position.distanceTo(v.controls.target);
-        // Keep the nadir plane clear at every altitude. Oblique views
-        // still soften toward the horizon.
-        const elevation = (v.cam.position.y-v.controls.target.y)/d;
-        S.scene.fog.near = d * (.58 + .46*elevation);
-        S.scene.fog.far = Math.min(105000, 8500 + d * 2.7);
-      }
-      v.cam.aspect = r.width / r.height;
-      // opts.inset(): px of the stage covered by page UI. Move the picture's centre into the open part, easing so it never jumps.
-      const ins = v.opts.inset?.(r), o = v.ofs || (v.ofs = { x: 0, y: 0 });
-      const ox = ins ? (ins.l - ins.r) / 2 : 0, oy = ins ? (ins.t - ins.b) / 2 : 0, ease = reduce ? 1 : 1 - Math.exp(-dt * 8);
-      o.x += (ox - o.x) * ease; o.y += (oy - o.y) * ease;
-      if (Math.abs(o.x) > .5 || Math.abs(o.y) > .5) v.cam.setViewOffset(r.width, r.height, -o.x, -o.y, r.width, r.height);
-      else v.cam.clearViewOffset();
-      v.cam.updateProjectionMatrix();
+      if (S.flys) { const d = v.cam.position.distanceTo(v.controls.target); mapFog(S, d, (v.cam.position.y - v.controls.target.y) / d); }
+      shift(v, r, dt); lens(v, r, v.cam);
       const y = H - r.bottom, sy = Math.max(y, 0), st = Math.min(r.bottom, H) - Math.max(r.top, top);
       renderer.setViewport(r.left, y, r.width, r.height);
       renderer.setScissor(r.left, sy, r.width, Math.max(0, st));
-      renderer.toneMappingExposure = S.exposure;
-      if (S.cull) { v.cam.updateMatrixWorld(); S.cull(v.cam); }
-      renderer.render(S.scene, v.cam);
+      paint(S, v.cam, v.controls.target, r);
       // Keep labels off the stage's own buttons. Their box only moves when the stage is resized.
       if (v.ctl && (v.ctlW !== r.width || v.ctlH !== r.height)) {
         v.ctlW = r.width; v.ctlH = r.height; const c = v.ctl;
@@ -486,5 +642,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { makeView, show, fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, makeView, show, travel, warm, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
