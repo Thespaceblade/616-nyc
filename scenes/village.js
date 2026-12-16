@@ -151,6 +151,22 @@
     n.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     return n;
   }
+  // a blue street banner (blank event-style lettering, no real artwork), and a ONE WAY sign
+  let bannerT = null, oneWayT = null;
+  function bannerTex() {
+    return bannerT || (bannerT = K.tex(K.cv(96, 240, g => {
+      const gr = g.createLinearGradient(0, 0, 0, 240); gr.addColorStop(0, '#3d68b0'); gr.addColorStop(1, '#203e78'); g.fillStyle = gr; g.fillRect(0, 0, 96, 240);
+      g.fillStyle = 'rgba(235,242,255,.85)'; g.fillRect(14, 28, 68, 7); g.fillRect(20, 42, 56, 7); g.fillRect(24, 56, 48, 4);
+      g.fillStyle = '#9fd0ff'; g.beginPath(); g.arc(48, 150, 26, 0, 2 * Math.PI); g.fill(); g.fillStyle = '#16294f'; g.fillRect(0, 196, 96, 44);
+    })));
+  }
+  function oneWayTex() {
+    return oneWayT || (oneWayT = K.tex(K.cv(240, 84, g => {
+      g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 240, 84); g.fillStyle = '#111'; g.fillRect(4, 4, 232, 76); g.fillStyle = '#f4f4f0';
+      g.beginPath(); g.moveTo(14, 42); g.lineTo(50, 14); g.lineTo(50, 30); g.lineTo(226, 30); g.lineTo(226, 54); g.lineTo(50, 54); g.lineTo(50, 70); g.closePath(); g.fill();
+      g.fillStyle = '#111'; g.font = 'bold 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ONE WAY', 140, 43);
+    })));
+  }
   // Fine panel lines and subtle weathering, multiplied over the dark gunmetal.
   let plateTex = null;
   function hullTex() {
@@ -181,7 +197,7 @@
     const { Rc, H, N } = QS, Ro = Rc + H, g = new T.Group(); g.name = 'Q-ship';
     const map = hullTex(), hullM = std('#45484c', .36, .72, { map, bumpMap: map, bumpScale: .012, envMapIntensity: 1.1 });
     const hull = new T.Mesh(sweep(loop(HALF), Rc, 0, 2 * PI, N), hullM); hull.castShadow = hull.receiveShadow = true; g.add(hull);
-    const fin = new T.Mesh(finGeo(), std('#3e4145', .32, .75, { map, bumpMap: map, bumpScale: .01, envMapIntensity: 1.2 })); fin.castShadow = fin.receiveShadow = true; g.add(fin);
+    const fin = new T.Mesh(finGeo(), std('#3e4145', .32, .75, { map, bumpMap: map, bumpScale: .01, envMapIntensity: 1.2 })); fin.castShadow = fin.receiveShadow = true; fin.rotation.z = o.fin || 0; g.add(fin);
 
     const mat4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = new T.Vector3(), p4 = new T.Vector3();
     // a part at angle a, radial offset rho, axial z; local x out, y round, z along the axis
@@ -320,27 +336,30 @@
     S.camPlanned = true;
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
-    // The ring stands over Thompson north of Bleecker, its face looking south down the street, its emitter over the
-    // roadway RV metres up from the corner.
-    const TU = 151.75, RV = 140, FRONT = 150;
+    // After the film frame (the heroes turn the corner and look up the side street): the ring stands edge-on to Thompson,
+    // its plane along the street just west of it (RU), low, its bottom about rooftop height, its emitter over
+    // Washington Square South (W 4th Street) at RV. From the corner its near rim rises huge on the left.
+    const TU = 151.75, RU = 106, RV = 248, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
     const B = base(S, D, 'village18', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 330, at: st(150, 0, 0) });
     // Bleecker Street and Washington Square are the city's own (districts/greenwich.js); the stretch under the ship is left
     // clear for this scene's wrecks. The Sanctum comes from the MCU registry.
-    const under = st(172, 0, 0), thom = st(TU, 0, 55);
-    K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50]] });
+    const under = st(172, 0, 0), thom = st(TU, 0, 55), low = st(RU, 0, RV - 14);
+    K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50], [low[0], low[2], 48]] });
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
 
-    // --- the Q-ship, upright over Thompson Street, its face looking south down the street (the heroes' view from the
-    // Bleecker corner), the keel-fin on the east side; the emitter 100 m over the road. It holds station with a slow
-    // heave and a faint roll, its lights breathing round the ring.
-    const q = qship(S), qy = -q.userData.bottom + 100;
-    const qc = st(TU, qy, RV);
-    q.position.set(...qc); q.rotation.y = ry; S.add(q);
-    S.up(t => { q.position.y = qc[1] + Math.sin(t * .25) * 1.2; q.rotation.z = Math.sin(t * .11) * .0025; });
-    const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
-    shipDust(S, q, st, [TU, RV]);
+    // --- the Q-ship, upright and edge-on to Thompson Street, its axis across the street (along Bleecker), the keel-fin
+    // swung to the south side so it hangs toward the corner; the emitter 30 m over W 4th Street. It holds station with a
+    // slow heave and a faint roll, its lights breathing round the ring.
+    const q = qship(S, { fin: .7 }), qy = -q.userData.bottom + 30;
+    const qc = st(RU, qy, RV);
+    q.position.set(...qc); q.rotation.y = Math.atan2(Sx.t[0], Sx.t[1]);
+    { const lx = V(1, 0, 0).applyAxisAngle(V(0, 1, 0), q.rotation.y), vd = V(...st(0, 0, 1)).sub(V(...st(0, 0, 0))); if (lx.dot(vd) > 0) q.rotation.y += PI; }
+    S.add(q); const qr = q.rotation.y;
+    S.up(t => { q.position.y = qc[1] + Math.sin(t * .25) * 1.2; q.rotation.z = Math.sin(t * .11) * .0025; q.rotation.y = qr; });
+    const bp = st(RU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
+    shipDust(S, q, st, [RU, RV]);
 
     // --- wrecked and thrown cars between the two sides
     const wreck = [[126, -2.6, .5, 0], [131, 2.6, -.9, 0], [158.5, -4.6, 2.6, PI], [171, 5.4, .2, 0], [176, -5.2, .9, 0], [208, 3.6, -.6, 0], [216, -3.6, 1.9, 0]];
@@ -353,6 +372,44 @@
     // Thompson Street north of the corner, where they come down: two wrecks, slabs and paper
     [[TU - 2.2, 48, .3, 'taxi'], [TU + 2.3, 63, -.4, 'sedan']].forEach(([u, v, a, k], i) => { const [x, , z] = st(u, 0, v); SANCTUM.car(A, k, x, z, ry + half + a, SANCTUM.CAR[(i + 3) % SANCTUM.CAR.length]); });
     for (let i = 0; i < 120; i++) { const u = TU + (R() - .5) * 7, v = 10 + R() * 90, [x, , z] = st(u, 0, v); const s = .06 + R() * .28; A.box(R() < .5 ? '#3c3c3e' : R() < .5 ? '#8a5040' : '#b9b2a4', x, s * .3, z, s * 1.6, s * .5, s, 'matte', R(), R() * 3, R()); }
+    // street furniture at the corner, after the film frame: light poles with blue banners, a ONE WAY sign, and the
+    // corner's traffic signal on its mast arm (the head swings in the ship's wind, below)
+    const pole = (u, v, h) => { const [x, , z] = st(u, 0, v); A.cyl('#3b3f3d', x, h / 2, z, .11, h, 'metal', 0, 0, 10); A.cyl('#3b3f3d', x, .25, z, .2, .5, 'metal', 0, 0, 10); return [x, z]; };
+    const banner = (u, v, y) => { const bt = bannerTex(), m = new T.Mesh(new T.PlaneGeometry(.75, 1.9), new T.MeshStandardMaterial({ map: bt, roughness: .8, side: T.DoubleSide }));
+      const [x, , z] = st(u + (u < TU ? .45 : -.45), 0, v); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; S.add(m); return m; };
+    pole(147.2, 12, 8.5); pole(156.6, 34, 8.5); pole(147.2, 62, 8.5); pole(156.6, 86, 8.5);
+    const banners = [banner(147.2, 12, 5.4), banner(156.6, 34, 5.4), banner(147.2, 62, 5.4), banner(156.6, 86, 5.4)];
+    { const sg = new T.Mesh(new T.PlaneGeometry(.92, .32), new T.MeshStandardMaterial({ map: oneWayTex(), roughness: .6, side: T.DoubleSide })); const [x, , z] = st(156.6, 0, 33.85); sg.position.set(x, 2.7, z); sg.rotation.y = ry; S.add(sg); }
+    const mast = pole(157.2, 11, 6.8); { const c = st(151.4, 6.6, 11); A.box('#3b3f3d', c[0], 6.6, c[2], 11.6, .16, .16, 'metal', 0, ry, 0); }
+    const sig = new T.Group(); { const Ak = SANCTUM.kit({ add: m => sig.add(m) });
+      for (const a of [0, PI / 2, PI, -PI / 2]) { const dx = Math.sin(a) * .26, dz = Math.cos(a) * .26; Ak.box('#b5672e', dx, -.62, dz, .34, 1.05, .34, 'matte', 0, a, 0); for (let k = 0; k < 3; k++) Ak.cyl(k === 0 ? '#ff3a24' : '#2a1a12', dx * 1.75, -.28 - k * .34, dz * 1.75, .1, .05, k === 0 ? 'lit' : 'matte', PI / 2, 0, 10); }
+      Ak.box('#3b3f3d', 0, -.04, 0, .06, .1, .06, 'metal'); Ak.finish(false); }
+    { const c = st(153.5, 0, 11); sig.position.set(c[0], 6.52, c[2]); sig.rotation.y = ry; S.add(sig); }
+    // grey dust and paper blowing down Thompson toward the corner, and banks of dust rolling along it
+    const pn = 240, paper = new T.InstancedMesh(new T.PlaneGeometry(.28, .21), new T.MeshStandardMaterial({ color: '#eae6da', roughness: .9, side: T.DoubleSide }), pn), pd = [];
+    for (let i = 0; i < pn; i++) pd.push([TU + (R() - .5) * 14, R() * 150, R() * R() * 14, R(), .6 + R() * .8]);
+    S.add(paper);
+    const gn = 2600, gp = new Float32Array(gn * 3), gd = [];
+    for (let i = 0; i < gn; i++) gd.push([TU + (R() - .5) * 18, R() * 160, R() * R() * 22, R()]);
+    const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(gp, 3));
+    S.add(new T.Points(gg, new T.PointsMaterial({ color: '#6d6a64', map: K.dotTex, size: .16, transparent: true, opacity: .75, depthWrite: false })));
+    const bn = 40, bk = new Float32Array(bn * 3), bd = [];
+    for (let i = 0; i < bn; i++) bd.push([TU + (R() - .5) * 12, R() * 170, 2 + R() * 14, R()]);
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bk, 3));
+    S.add(new T.Points(bg, new T.PointsMaterial({ color: '#a9a49b', map: K.smokeTex || K.dotTex, size: 26, transparent: true, opacity: .2, depthWrite: false })));
+    { const pm = new T.Matrix4(), pq = new T.Quaternion(), pe = new T.Euler(), one = V(1, 1, 1);
+      S.up(t => {
+        for (let i = 0; i < pn; i++) { const [u, v0, y, p, s] = pd[i], v = 150 - ((150 - v0 + t * (5 + p * 7)) % 160), [x, , z] = st(u + Math.sin(t * .7 + p * 20) * 2, 0, v);
+          pe.set(t * (2 + p * 3) + p * 9, t * 1.3 + p * 4, t * (1.5 + p) + p); pq.setFromEuler(pe); paper.setMatrixAt(i, pm.compose(V(x, .1 + y * (.6 + .4 * Math.sin(t * 1.1 + p * 7) ** 2), z), pq, one.set(s, s, s))); }
+        paper.instanceMatrix.needsUpdate = true;
+        for (let i = 0; i < gn; i++) { const [u, v0, y, p] = gd[i], v = 160 - ((160 - v0 + t * (9 + p * 9)) % 170), [x, , z] = st(u + Math.sin(t + p * 30) * 1.5, 0, v); gp[i * 3] = x; gp[i * 3 + 1] = .2 + y + Math.sin(t * 1.7 + p * 11) * .8; gp[i * 3 + 2] = z; }
+        gg.attributes.position.needsUpdate = true;
+        for (let i = 0; i < bn; i++) { const [u, v0, y, p] = bd[i], v = 170 - ((170 - v0 + t * (2 + p * 2)) % 180), [x, , z] = st(u, 0, v); bk[i * 3] = x; bk[i * 3 + 1] = y; bk[i * 3 + 2] = z; }
+        bg.attributes.position.needsUpdate = true;
+        sig.rotation.z = 1.05 + Math.sin(t * 1.9) * .12 + Math.sin(t * 4.3) * .04; sig.rotation.x = Math.sin(t * 1.3) * .15;
+        banners.forEach((b, i) => { b.rotation.x = .25 + Math.sin(t * 3 + i) * .18; });
+      });
+    }
     A.finish(true);
 
     // --- cars Maw is holding in the air, turning slowly
@@ -370,16 +427,19 @@
     const LOOP = 9 + 7 * 13, ss = T.MathUtils.smoothstep, mix = T.MathUtils.lerp;
     const pin = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('beat') : null;
     const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const clock = t => pin != null ? ({ 1: 11, 2: 6 }[pin] ?? 45) : still ? 45 : t % LOOP;
+    const clock = t => pin != null ? ({ 1: 11, 2: 6 }[pin] ?? 55) : still ? 55 : t % LOOP;
     const order = { maw: null, cullDown: null, cull: null };
+    // a point a fraction f of the way along a polyline of world points (east along W 4th, then down Thompson)
+    const along = (pts, f) => { const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { L.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])); tot += L[i - 1]; }
+      let d = f * tot, i = 0; while (i < L.length - 1 && d > L[i]) { d -= L[i]; i++; } const k = L[i] ? Math.min(1, d / L[i]) : 1; return [mix(pts[i][0], pts[i + 1][0], k), 0, mix(pts[i][2], pts[i + 1][2], k)]; };
     S.up(t => {
-      const u = clock(t), hold = ss(u, 35, 39) * (1 - ss(u, LOOP - 4, LOOP - .5));
-      const fall = 1 - ss(u, 3, 23), walk = ss(u, 23, 35), shown = Math.max(.001, ss(u, 0, 2.5) * (1 - ss(u, LOOP - 2.5, LOOP - .2)));
+      const u = clock(t), hold = ss(u, 46, 50) * (1 - ss(u, LOOP - 4, LOOP - .5));
+      const fall = 1 - ss(u, 3, 23), walk = ss(u, 23, 46), shown = Math.max(.001, ss(u, 0, 2.5) * (1 - ss(u, LOOP - 2.5, LOOP - .2)));
       bm.userData.level(Math.max(.35, 1 - ss(u, 22, 28), ss(u, LOOP - 3.5, LOOP - 1)));
       const yTop = qc[1] + q.userData.bottom - 4.5;
-      if (order.maw) { const [g, s0, s1] = order.maw; g.position.set(mix(s0[0], s1[0], walk), mix(.4, yTop, fall) * (1 - walk) + .4 * walk, mix(s0[2], s1[2], walk)); g.scale.set(.86 * shown, 1.1 * shown, .86 * shown); }
+      if (order.maw) { const [g, path] = order.maw, p = along(path, walk); g.position.set(p[0], mix(.4, yTop, fall) * (1 - walk) + .4 * walk, p[2]); g.scale.set(.86 * shown, 1.1 * shown, .86 * shown); }
       if (order.cullDown) { const [g, s0] = order.cullDown; g.visible = u < 23; g.position.set(s0[0], mix(0, yTop - 1, fall), s0[2]); g.scale.setScalar(.99 * shown); }
-      if (order.cull) { const [g, s0, s1] = order.cull; g.visible = u >= 23; g.position.set(mix(s0[0], s1[0], walk), 0, mix(s0[2], s1[2], walk)); g.scale.setScalar(.99 * shown); }
+      if (order.cull) { const [g, path] = order.cull, p = along(path, walk); g.visible = u >= 23; g.position.set(p[0], 0, p[2]); g.scale.setScalar(.99 * shown); }
       lifted.forEach(([g, y, p, r0], i) => { g.position.y = mix(0, y + Math.sin(t * .8 + p) * .6, hold); g.rotation.set(r0[0] * hold + Math.sin(t * .5 + p) * .4 * hold, r0[1] + t * .12 * (i % 2 ? 1 : -1) * hold, r0[2] * hold); });
       cdat.forEach(([u0, v, y, s, p], i) => { const [x, , z] = st(u0, 0, v); ce.set(t * .3 + p, t * .2 + p, p); cq.setFromEuler(ce); cm.compose(V(x, mix(.2, y + Math.sin(t + p) * .5, hold), z), cq, V(s, s * .6, s * .8).multiplyScalar(.2 + .8 * hold)); chunks.setMatrixAt(i, cm); });
       chunks.instanceMatrix.needsUpdate = true;
@@ -390,9 +450,9 @@
     const fig = (fn, u, v, y, to, o) => { const [x, , z] = st(u, 0, v); return fn(S, x, z, { y, ry: face(u, v, to[0], to[1]), ...o }); };
     if (window.CH) {
       const at = (k, u, v, y, to, pose, o = {}) => { const [x, , z] = st(u, 0, v); return CH.figure(S, k, x, z, { y, ry: face(u, v, to[0], to[1]), pose, ...o }); };
-      order.maw = [fig(maw, TU, 34, .4, [FRONT, 0], { pose: 'cast' }), st(TU - 1.4, 0, RV), st(TU, 0, 34)];
-      order.cullDown = [fig(cull, TU + 2, RV, 0, [FRONT, 0], { pose: 'stand' }), st(TU + 2, 0, RV)];
-      order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), st(TU + 2.4, 0, RV - 3), st(150.5, 0, 18)];
+      order.maw = [fig(maw, TU, 34, .4, [FRONT, 0], { pose: 'cast' }), [st(RU - 1.4, 0, RV), st(TU - .5, 0, RV - 1), st(TU, 0, 34)]];
+      order.cullDown = [fig(cull, RU + 2, RV, 0, [FRONT, 0], { pose: 'stand' }), st(RU + 2, 0, RV)];
+      order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), [st(RU + 2.4, 0, RV - 1), st(TU + 1, 0, RV - 2), st(150.5, 0, 18)]];
       at('strange', FRONT, -1.6, 0, [TU, 34], 'cast');
       at('wong', FRONT - 1.4, 2.6, 0, [TU, 34], 'cast');
       at('ironman-mk50', TU + 1.5, 5.5, .9, [150.5, 18], 'hover');
@@ -417,26 +477,26 @@
     const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dpos, 3));
     S.add(new T.Points(dg, new T.PointsMaterial({ color: '#e9e3d4', map: K.dotTex, size: .07, transparent: true, opacity: .8, depthWrite: false })));
     S.up(t => { for (let i = 0; i < n; i++) { const [u0, v, y, p] = dd[i], u = 230 - ((u0 + t * (6 + p * 6)) % 140), [x, , z] = st(u, 0, v + Math.sin(t + p * 9) * .5); dpos[i * 3] = x; dpos[i * 3 + 1] = (y + Math.sin(t * 2 + p * 7)) * (u > 150 ? 1 : .6) + .2; dpos[i * 3 + 2] = z; } dg.attributes.position.needsUpdate = true; });
-    K.haze(S, [st(TU, 6, 40), st(TU, 5, 20), st(TU - 3, 4, 8), st(TU, 8, 75), st(TU + 2, 7, 110), st(140, 3, 1)], '#d8cfbd', 46, .3);
+    K.haze(S, [st(TU, 6, 40), st(TU, 5, 20), st(TU - 3, 4, 8), st(TU, 8, 75), st(TU + 2, 7, 110), st(TU - 2, 10, 150), st(TU, 9, 200), st(RU + 10, 8, RV), st(140, 3, 1)], '#b8b3a9', 52, .34);
 
     S.label('177A Bleecker Street', ...Sx.at(0, 22, 0));
-    S.label('Q-ship', ...st(TU, qc[1] + q.userData.outer + 20, RV));
+    S.label('Q-ship', ...st(RU, qc[1] + q.userData.outer + 20, RV));
     S.label('Thompson Street', ...st(151, 14, -12));
 
-    // --- camera. The opening reproduces the establishing shot: from the street at the Bleecker corner, looking north up
-    // Thompson at the ring face-on, the heroes in front and people running toward the lens. The orbit pivots on a point
-    // 30 m down the line of sight, so the viewer's swing stays in the street.
-    const eye = V(...st(TU - .5, 1.7, -16)), look = V(...st(TU, 103, RV)).sub(eye).normalize();
-    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 74); S.swing = .15;
+    // --- camera. The opening reproduces the film frame: round the corner from Bleecker, at street level on Thompson's
+    // east side, looking north up the side street with the ring's near rim and keel rising huge on the left through
+    // the dust. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays in the street.
+    const eye = V(...st(TU + 1.5, 1.7, 6)), look = V(...st(TU - 4, 44, 100)).sub(eye).normalize();
+    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 62); S.swing = .1;
     const lens = qc[1] + q.userData.bottom;
     SANCTUM.loop(S, [
-      { p: st(TU - 12, 52, RV - 12), t: st(TU, 60, RV), fov: 34 },            // 1 Maw and Cull coming down the beam
-      { p: st(TU - 44, 70, RV - 68), t: st(TU, lens, RV), fov: 40 },          // 2 the emitter in the rim
+      { p: st(RU + 30, 14, RV - 14), t: st(RU, 16, RV), fov: 44 },            // 1 Maw and Cull coming down the beam
+      { p: st(RU + 46, 8, RV), t: st(RU, lens - 4, RV), fov: 42 },            // 2 the emitter in the rim
       { p: st(147.5, 1.9, -12), t: st(TU, 9, 30), fov: 50 },                  // 3 behind the heroes, Maw and Cull in the street
-      { p: st(TU + 1.5, 1.7, 62), t: st(TU, 250, RV + 30), fov: 72 },         // 4 up Thompson, under the ring, looking up into it
+      { p: st(TU + 1.5, 1.7, 150), t: st(RU, 200, RV), fov: 72 },             // 4 up Thompson, under the ring, looking up at it
       { p: st(TU + 2.5, 2.1, 40), t: st(150.5, 5.2, 18), fov: 54 },           // 5 Maw holding the cars
-      { p: st(TU, 110, -430), t: st(TU, 200, RV), fov: 55 },                  // 6 the wide, face-on over the Village
-      { p: st(720, 150, 20), t: st(TU, 215, RV), fov: 46 },                   // 7 side-on, the keel-fin toward us
+      { p: st(-330, 120, 200), t: st(RU, 150, RV), fov: 55 },                 // 6 the wide, face-on from the west over the Village
+      { p: st(TU + 40, 140, -380), t: st(RU, 150, RV), fov: 50 },             // 7 edge-on from the south, the keel toward us
     ]);
     S.near = .3;
     // The establishing shot looks up from the street, past the viewer's usual polar limit: each view that shows this
