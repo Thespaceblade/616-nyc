@@ -377,7 +377,7 @@
     for(const b of trim){
       const {skin,lot,dist,rand:r}=b, {faces,floor:fh,variant}=skin;
       if(!faces.length)continue;
-      const {s,panes}=K.facade(lot.st,variant);
+      const {s,panes}=b.trimLook||K.facade(lot.st,variant);
       const cap=s.cw?s.frame:pick(['#c4b69f','#a49a89','#867867','#b4aca2'],r);
       const cornice=s.brick && r()<.6?pick([iron,'#43534d','#52493f'],r):cap;
       A.near(dist<145);
