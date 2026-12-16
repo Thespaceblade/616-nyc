@@ -95,11 +95,12 @@
     }
     S.scene.environment = environments.get(S.skyKey).texture;
     window.LOOK?.finish(S, S.key);
+    steady(S);
   }
   function finish(v, S) {
     v.pins = S.pins;
     // Shown before its out-of-sight first frame finished (prime, below): put back what that had hidden.
-    if (S.warm) { for (const o of S.warm.list.concat(S.warm.glass)) { o.visible = true; o.frustumCulled = o._fc; } S.warm = null; }
+    if (S.warm) unprime(S);
     dress(S);
     const cfg = S.cam;
     v.cam = new T.PerspectiveCamera(cfg.fov, 1, S.near || 1, S.far || 9000);
@@ -147,7 +148,12 @@
     v.state = 'loading'; const key = v.key;
     try {
       const S = await produce(key);
-      if (v.key === key && v.state === 'loading') finish(v, S);
+      if (v.key === key && v.state === 'loading') {
+        // Everything the scene will draw, also what its story reveals later, is drawn once behind the loading
+        // notice: nothing is left to build in the first frame or in the middle of the story.
+        try { while (!S.drawn) prime(S, 1e9); } catch (e) { console.warn(e); if (S.warm) unprime(S); }
+        finish(v, S);
+      }
     } catch (e) {
       if (v.key !== key) return;
       console.error(e); if (v.load) v.load.textContent = 'This view could not load.'; v.state = 'error';
@@ -157,7 +163,7 @@
   const live = () => views.some(v => v.trip || v.state === 'ready');
   let breath = 0;
   K.breathe = async () => {
-    if (performance.now() - breath < 7 || !live()) return;
+    if (performance.now() - breath < 4 || !live()) return;
     await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
     breath = performance.now();
   };
@@ -250,7 +256,10 @@
     if (key !== 'today' && cur.key !== 'today' && !v.trip.direct && !built.has('today')) produce('today').catch(fail);
   }
   // Build a scene ahead of the flight that will need it.
-  function warm(key) { if (!built.has(key)) produce(key).catch(() => {}); }
+  // With `ready`, its first frames are also drawn out of sight, a few milliseconds a frame, while nothing is
+  // flying (map.js asks for this when the pointer rests on an event).
+  let eager = null;
+  function warm(key, ready) { if (!SC[key]) return; if (ready) eager = key; if (!built.has(key)) produce(key).catch(() => {}); }
   // Hand the picture to another scene at the same pose; the old one fades out over it.
   function swap(v, S) {
     const tr = v.trip, old = tr.S;
@@ -261,40 +270,92 @@
   // A scene's first frame is its slowest by far: every program compiled, every buffer and texture sent, seconds
   // in all. Do that work out of sight a few objects at a time, a few milliseconds a frame, while the camera
   // is still flying; the scene is handed the picture only once it can be drawn without a stall.
+  // A scene's small lights keep their number. three builds every lit program for the exact count of lights
+  // in view, so a lamp or a fire switched on in the middle of a story rebuilt them all (seconds, on a cold
+  // cache). Each point and spot light is stood in for by one at the scene root that is always counted and
+  // follows the original's place, colour and strength: zero while the original or a group above it is hidden.
+  function steady(S) {
+    const found = [];
+    S.scene.traverse(o => { if (o.isLight && (o.isPointLight || o.isSpotLight) && !o.castShadow) found.push(o); });
+    if (!found.length) return;
+    S.lamps = S.lamps || [];
+    for (const o of found) {
+      const t = new o.constructor(); t.userData.twin = true; t.matrixAutoUpdate = false; S.scene.add(t);
+      if (o.isSpotLight) { t.target.matrixAutoUpdate = false; S.scene.add(t.target); }
+      o.isLight = false; S.lamps.push([o, t]);
+    }
+    lamps(S);
+  }
+  function lamps(S) {
+    if (!S.lamps) return;
+    for (const [o, t] of S.lamps) {
+      let on = true; for (let p = o; p; p = p.parent) if (!p.visible) { on = false; break; }
+      t.intensity = on ? o.intensity : 0;
+      if (!on) continue;
+      t.color.copy(o.color); t.distance = o.distance; t.decay = o.decay;
+      o.updateWorldMatrix(true, false); t.matrix.copy(o.matrixWorld); t.matrixWorldNeedsUpdate = true;
+      if (o.isSpotLight) { t.angle = o.angle; t.penumbra = o.penumbra; o.target.updateWorldMatrix(true, false); t.target.matrix.copy(o.target.matrixWorld); t.target.matrixWorldNeedsUpdate = true; }
+    }
+  }
+  let primeRT = null;
+  function unprime(S) {
+    const w = S.warm; S.warm = null;
+    for (const o of w.list.concat(w.glass)) { o.visible = o._vis; o.frustumCulled = o._fc; delete o._fc; delete o._vis; }
+    for (const o of w.shut) o.visible = false; for (const o of w.dark) o.visible = true;
+  }
   function prime(S, ms) {
     let w = S.warm; const t0 = performance.now();
     if (!w) {
       dress(S);
       // One step of the scene's own motion first: it may light lamps or show effects that the programs depend on.
       try { for (const f of S.ups) f(S.t, 0); } catch (e) { console.warn(e); }
+      // What a story keeps hidden until its moment is drawn here too, or its programs are built at that moment.
+      const shut = []; S.scene.traverse(o => { if (!o.visible && !o.isLight && o.children.length && !(o.isMesh || o.isLine || o.isPoints || o.isSprite)) shut.push(o); });
+      const dark = []; S.scene.traverse(o => { if (o.isLight && o.visible) for (let p = o.parent; p; p = p.parent) if (!p.visible) { dark.push(o); break; } });
+      for (const o of shut) o.visible = true; for (const o of dark) o.visible = false;
       // One object of each material first, one to a pass: a pass then holds at most one new program, the slow part.
       const seen = new Set(), first = [], rest = [], glass = [];
       S.scene.traverse(o => {
-        if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.visible) return;
+        if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return;
+        o._vis = o.visible;
         const key = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '');
         // Glass that transmits has the scene behind it drawn a second way (other programs): keep it in every pass.
-        if ([].concat(o.material).some(m => m && m.transmission > 0)) { o._fc = o.frustumCulled; o.frustumCulled = false; glass.push(o); return; }
+        if (o.visible && [].concat(o.material).some(m => m && m.transmission > 0)) { o._fc = o.frustumCulled; o.frustumCulled = false; glass.push(o); return; }
         if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
       });
       const list = first.concat(rest);
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
-      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass };
+      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark };
     }
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
+    // Programs depend on where the scene is drawn. look.js draws it into a linear target and tone-maps on
+    // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
+    const post = window.LOOK && LOOK.state.tier === 'full', own = post && !!((S._look && S._look.screen) || S.lookScreen), tone = renderer.toneMapping;
+    if (post) {
+      if (!primeRT) { primeRT = new T.WebGLRenderTarget(16, 16); primeRT.isXRRenderTarget = true; }
+      primeRT.texture.encoding = own ? T.sRGBEncoding : T.LinearEncoding;
+      if (own) renderer.toneMapping = T.ACESFilmicToneMapping;
+      renderer.setRenderTarget(primeRT);
+    }
     while (w.i < w.list.length && performance.now() - t0 < ms) {
-      const a = w.i, b = a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();
+      const a = w.i, b = ms > 1e6 ? w.list.length : a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();   // all at once when nothing is on screen to keep moving
       for (let i = a; i < b; i++) w.list[i].visible = true;
-      renderer.render(S.scene, w.cam);   // with look.js: the same passes and target its render() uses, or the programs differ
+      renderer.render(S.scene, w.cam);
       for (let i = a; i < b; i++) w.list[i].visible = false;
       const dt = performance.now() - t; w.i = b; w.n = dt < 3 ? Math.min(512, w.n * 2) : dt > 9 ? Math.max(1, w.n >> 1) : w.n;
     }
+    if (post) { renderer.setRenderTarget(null); renderer.toneMapping = tone; }
     w.ms += performance.now() - t0;
     if (w.i < w.list.length) return;
-    for (const o of w.list.concat(w.glass)) { o.visible = true; o.frustumCulled = o._fc; delete o._fc; }
+    unprime(S);
     if (S.ms) { S.ms.prime = w.ms; S.ms.programs = renderer.info.programs.length; S.ms.objects = w.list.length; S.ms.materials = w.solo; }
-    S.warm = null; S.drawn = true;
+    S.warm = null;
+    // One whole frame through the real path, still out of sight: the screen passes, and anything missed.
+    renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1);
+    w.cam.aspect = 1.6; clip(S, w.cam, aim); w.cam.updateProjectionMatrix();
+    paint(S, w.cam, aim, { left: 0, top: 0, width: 64, height: 64 });
   }
   // More of it a frame while the camera hovers than while it flies.
   const set = (key, ms = 9) => { const S = built.get(key); if (S && !S.drawn) prime(S, ms); return S && S.drawn ? S : undefined; };
@@ -635,6 +696,7 @@
   function paint(S, cam, target, r) {
     renderer.toneMappingExposure = S.exposure;
     if (S.cull) { cam.updateMatrixWorld(); S.cull(cam); }
+    lamps(S);
     if (window.LOOK) LOOK.render(renderer, S, cam, target, r); else renderer.render(S.scene, cam);
     S.drawn = true;
   }
@@ -647,6 +709,7 @@
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
     window.LOOK?.govern();
+    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) prime(S, 8); else if (S) eager = null; }
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
       const r = v.el.getBoundingClientRect();
