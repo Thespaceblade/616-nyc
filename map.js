@@ -96,6 +96,8 @@
     if (e) {
       panel.innerHTML = copy(e); panel.hidden = false; back.hidden = false; flyRow.hidden = true; setOpen(open);
       travel(id);
+      // Previous and Next are the likely next stops: have their scene code in the cache.
+      const i = E.indexOf(e); setTimeout(() => [E[i + 1] || E[0], E[i - 1] || E[E.length - 1]].forEach(n => N.soon?.(n.id)), 3000);
       strip.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
     } else {
       panel.hidden = true; back.hidden = true; flyRow.hidden = false;

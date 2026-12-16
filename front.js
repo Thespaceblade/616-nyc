@@ -76,6 +76,8 @@
     stage.hidden = !has; still.hidden = has;
     if (has) N.show(view, id);
     else { still.innerHTML = `<div class="glass" data-glass="${id === 'incursion' ? 'incursion' : 'window'}"></div>`; UI.glass(still); }
+    // The arrows lead to the neighbours: have their scene code in the cache.
+    const i = E.indexOf(e); [E[i + 1] || E[0], E[i - 1] || E[E.length - 1]].forEach(n => N.soon?.(n.id));
     if (scroll) reveal(list.querySelector(`[data-id="${id}"]`), scroll === 'instant');
   }
   // Bring the item into view inside the list only. scrollIntoView would also scroll the page.

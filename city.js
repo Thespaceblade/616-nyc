@@ -165,9 +165,11 @@ window.K.city = (() => {
   }
 
   // ---------- tiles
+  // Deploys stamp one hash of data/ into V616 (tools/stamp.mjs): the files may then be cached for good.
+  const dv = url => window.V616 && V616.d ? url + '?v=' + V616.d : url;
   let indexP;
   function index() {
-    if (!indexP) indexP = fetch('data/t/index.json').then(r => { if (!r.ok) throw new Error('city index HTTP ' + r.status); return r.json(); })
+    if (!indexP) indexP = fetch(dv('data/t/index.json')).then(r => { if (!r.ok) throw new Error('city index HTTP ' + r.status); return r.json(); })
       .then(ix => { for (const k of ['d', 'f', 's', 'x']) ix[k] = new Set((ix[k] || '').split(' ')); return ix; })
       .catch(e => { indexP = null; throw e; });
     return indexP;
@@ -183,7 +185,7 @@ window.K.city = (() => {
     let e = cache.get(url);
     if (!e) {
       e = { size: 0, t: 0 };
-      e.p = fetch(url).then(async r => {
+      e.p = fetch(dv(url)).then(async r => {
         if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
         let buf;
         if (onBytes && r.body) {
@@ -398,7 +400,7 @@ window.K.city = (() => {
   async function scene(def, key, onBytes) {
     const at = def.at ? [def.at[0], def.at[1], def.r || 600, def.sky || 1500] : SCENES[def.data];
     if (!at) {
-      const res = await fetch(`data/s/${def.data}.json`);
+      const res = await fetch(dv(`data/s/${def.data}.json`));
       if (!res.ok) throw new Error(def.data + ' HTTP ' + res.status);
       const D = await res.json();
       D.frame = frame(D.c[0], D.c[1]); D.own = true; D.shared = true; D.rect = D.window; D.key = key;
@@ -602,7 +604,7 @@ window.K.city = (() => {
 
   // ---------- far ground: the citywide land, parks and streets of data/land.json
   let landP, streetP;
-  const landData = () => landP || (landP = fetch('data/land.json').then(r => { if (!r.ok) throw new Error('land HTTP ' + r.status); return r.json(); }).catch(e => { landP = null; throw e; }));
+  const landData = () => landP || (landP = fetch(dv('data/land.json')).then(r => { if (!r.ok) throw new Error('land HTTP ' + r.status); return r.json(); }).catch(e => { landP = null; throw e; }));
   // Street centrelines decode once: [x, z, dx, dz, width] per segment, in city metres (land polygons are decimetres).
   function streetSegments(encoded) {
     if (streetP) return streetP;
