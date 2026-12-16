@@ -522,7 +522,7 @@ window.SANCTUM = (() => {
       const glassMat = once('vishantiGlass', () => std('#161c21', .06, .5, { emissive: '#ffa95a', emissiveIntensity: .15, envMapIntensity: 1.6 }));
       const disc = once('vishantiDisc', () => new T.CircleGeometry(1, 64));
       o.onWindow?.(disc, glassMat, R0);
-      cyl(copperDk, 0, 0, -.45, R0 + .5, 1.7, 'matte', half, 0, 48);
+      cyl(copperDk, 0, 0, -.12, R0 + .5, 1.04, 'matte', half, 0, 48);
       const n = hi ? 64 : 28;
       const ring = (r, z, th, col) => { for (let i = 0; i < n; i++) { const a0 = i / n * 2 * PI, a1 = (i + 1) / n * 2 * PI; rod(col, [Math.cos(a0) * r, Math.sin(a0) * r, z], [Math.cos(a1) * r, Math.sin(a1) * r, z], th, 'metal'); } };
       for (let i = 0; i < n / 2; i++) { const a = (i + .5) / (n / 2) * 2 * PI, r = R0 + .34; box(bronzeDk, Math.cos(a) * r, Math.sin(a) * r, .48, 2 * PI * r / (n / 2) + .03, .62, .1, 'metal', 0, 0, a + half); }
