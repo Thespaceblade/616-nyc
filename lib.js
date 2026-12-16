@@ -905,6 +905,7 @@ window.K = (() => {
     const yr = o.year ?? S.year, standing = window.K.city?.standing;
     // Materials can be shared by every piece of city in one scene (the streamed rings pass a Map).
     const materials = o.materials || new Map();
+    const siteOut = o.far ? null : window.K.city?.nearOut?.(S, D, o, yr);
     D.b.forEach((b, idx) => {
       const h = b[0] / 10 * (o.hk || 1), y = b[1], rings = b.slice(2).map(toPts), out = rings[0];
       if (!out || out.length < 3) return;
@@ -915,6 +916,8 @@ window.K = (() => {
       let cx = 0, cz = 0; out.forEach(p => { cx += p[0]; cz += p[1]; }); cx /= out.length; cz /= out.length;
       if (cut.some(([x, z, r]) => (cx - x) ** 2 + (cz - z) ** 2 < r * r)) return;
       if (o.filter && !o.filter(cx, cz, h, y)) return;
+      // An MCU site stands on this lot (mcu-sites.js) and this scene does not build its own.
+      if (siteOut && siteOut(D.pid?.[idx], cx, cz)) return;
       // A shared-city building has one identity (pid) in every scene and at every distance,
       // so its material, colour and roof agree wherever it is seen from.
       const pid = D.pid?.[idx], look = pid!=null && !o.style ? lotLook(pid, h, y, yr) : null;

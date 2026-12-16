@@ -57,11 +57,15 @@ window.K.city = (() => {
   // remove: real lots that must not show that year, in every layer. rising: lots under construction
   // that year, shown up to the given height although the year filter would hide them.
   // place: models to stand there (called by around() with ll() for the scene).
-  // The replacements registry (mcu-sites.js) plugs in by setting K.city.registry = year => ({...});
-  // until then scenes keep their own cuts, and only the period landmarks below are placed.
+  // The MCU sites registry (mcu-sites.js) plugs in by setting K.city.registry = year => ({ late: [site] }).
+  // A site is one MCU building on a real lot: { key, at: [lat, lon], range (m: only scenes this close
+  // show it), ids: [pid] and/or remove: [[lat, lon, r]] (the real lots it replaces),
+  // place(S, D, ctx) (stand the model there), owned(S, D, o) (optional: this scene builds its own) }.
+  // A scene also owns a site when one of its base() cuts covers the site: then the registry leaves the
+  // near city and the model to the scene. Everywhere else the real lots go, in every layer, and the model stands.
   let registry = null;
   function sites(year) {
-    const out = { remove: [], rising: [], place: [] };
+    const out = { remove: [], rising: [], place: [], late: [] };
     for (const src of [period, registry]) {
       const s = src && src(year); if (!s) continue;
       for (const k in out) if (s[k]) out[k].push(...s[k]);
@@ -258,12 +262,18 @@ window.K.city = (() => {
     return { c: [F.lat, F.lon], r, b: [], m: [], gone: [], pid: [], land: [], parks: [], road: [], walk: [], tr: [], trg: [], shared: true, frame: F };
   }
   // Applies the registry: which records are out this year, and how tall a rising tower stands.
-  function ruler(F, year) {
-    const s = sites(year), loc = ([lat, lon, r, h]) => [(lon - LON0) * KX + OFF, -(lat - LAT0) * KZ + OFF, r * r, h];
-    const remove = s.remove.map(loc), rising = s.rising.map(loc);
+  const loc = ([lat, lon, r, h]) => [(lon - LON0) * KX + OFF, -(lat - LAT0) * KZ + OFF, r * r, h];
+  const inRange = F => s => Math.hypot((s.at[1] - LON0) * KX - F.gx, -(s.at[0] - LAT0) * KZ - F.gz) <= (s.range || 1e9);
+  // near: the scene's own detail keeps the lots of MCU sites (a scene that builds its own needs them);
+  // realCity drops them through nearOut() unless the scene owns the site.
+  // everywhere: the whole-city map shows every site, whatever its range.
+  function ruler(F, year, near, everywhere) {
+    const s = sites(year), late = everywhere ? s.late : s.late.filter(inRange(F)), act = near ? [] : late;
+    const remove = s.remove.concat(...act.map(a => a.remove || [])).map(loc), rising = s.rising.map(loc);
+    const ids = new Set(act.flatMap(a => a.ids || []));
     return {
-      place: s.place,
-      removed: (px, pz) => remove.some(([x, z, r2]) => (px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2),
+      place: s.place, late,
+      removed: (px, pz) => ids.has(px * 65536 + pz) || remove.some(([x, z, r2]) => (px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2),
       rise: (px, pz) => { for (const [x, z, r2, h] of rising) if ((px + .5 - x) ** 2 + (pz + .5 - z) ** 2 < r2) return h; return 0; },
     };
   }
@@ -324,6 +334,32 @@ window.K.city = (() => {
     }
   }
 
+  const owned = (s, S, D, o) => {
+    if (s.owned && s.owned(S, D, o || {})) return true;
+    const p = K.ll(D, s.at[0], s.at[1]);
+    return ((o && o.cut) || []).some(([x, z, r]) => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r);
+  };
+  // For realCity: which lots of this piece of city an MCU site replaces (null when none). pid when the
+  // record has one, else its centre in scene metres.
+  function nearOut(S, D, o, year) {
+    const F = D.frame || (D.c && frame(D.c[0], D.c[1])); if (!F) return null;
+    const act = sites(year).late.filter(inRange(F)).filter(s => !owned(s, S, D, o)); if (!act.length) return null;
+    const ids = new Set(act.flatMap(a => a.ids || [])), remove = [].concat(...act.map(a => a.remove || [])).map(loc);
+    const lotsAt = act.filter(a => a.ids).map(a => K.ll(D, a.at[0], a.at[1]));
+    return (pid, cx, cz) => {
+      if (pid != null) { if (ids.has(pid)) return true; const px = Math.floor(pid / 65536) + .5, pz = pid % 65536 + .5; return remove.some(([x, z, r2]) => (px - x) ** 2 + (pz - z) ** 2 < r2); }
+      const gx = cx / F.k + F.gx + OFF, gz = cz + F.gz + OFF;
+      return remove.some(([x, z, r2]) => (gx - x) ** 2 + (gz - z) ** 2 < r2) || lotsAt.some(p => (cx - p[0]) ** 2 + (cz - p[1]) ** 2 < 30);
+    };
+  }
+  // A plain mass on given lots, in the far city's materials: a stand-in for a model too far to tell.
+  function mass(S, D, ctx, rings, h, year, pid) {
+    const part = emptyD(D.frame, 0);
+    part.b.push([Math.round(h * 10), year || 0, ...rings.map(r => r.flatMap(([lat, lon]) => K.ll(D, lat, lon).map(v => Math.round(v * 10))))]);
+    part.m.push(null); part.gone.push(0); part.pid.push(pid || 1);
+    return K.realCity(S, part, { lit: ctx.lit, year: 0, far: true });
+  }
+
   // ---------- a scene's data
   // def.data names a scene origin above, or a file in data/s/ that a builder still owns (rebirth43).
   // def.at = [lat, lon] and def.r place a scene anywhere else in the city.
@@ -338,7 +374,7 @@ window.K.city = (() => {
       return D;
     }
     const [lat, lon, r0, sky0] = at, C = cfg(), F = frame(lat, lon), ix = await index();
-    const year = def.year ?? SC?._year?.[key], rule = ruler(F, year);
+    const year = def.year ?? SC?._year?.[key], rule = ruler(F, year, true);
     const near = Math.max(r0, def.near ?? C.near), sky = Math.max(near, def.sky ?? sky0);
     const dn = [], rect = [Infinity, Infinity, -Infinity, -Infinity];
     for (const i of span(F.gx - near, F.gx + near, DT)) for (const j of span(F.gz - near, F.gz + near, DT)) {
@@ -394,6 +430,7 @@ window.K.city = (() => {
       const jobs = [];
       // Period landmarks and registry models for this year.
       for (const f of rule.place) { try { f(S, D, ctx); } catch (e) { console.warn('city site', e); } }
+      for (const s of rule.late) { try { if (!owned(s, S, D, o)) s.place(S, D, ctx); } catch (e) { console.warn('city site', s.key, e); } }
       // Far ground first: it closes the horizon.
       jobs.push(ground(S, D, ctx, o.land || {}).then(add).catch(e => console.warn('far ground', e)));
       // Medium ring, 2 km tile by tile, and the skyline beyond what the scene already holds.
@@ -640,7 +677,7 @@ window.K.city = (() => {
   }
 
   return {
-    scene, around, standing, sites, index, tile, frame, everyBox, hot, SCENES, HOT, HISTORIC, cfg, XT, OFF,
+    scene, around, standing, sites, ruler, nearOut, mass, LAT0, LON0, index, tile, frame, everyBox, hot, SCENES, HOT, HISTORIC, cfg, XT, OFF,
     set registry(f) { registry = f; }, get registry() { return registry; },
     stats: () => ({ tiles: cache.size, bytes: cached }),
   };
