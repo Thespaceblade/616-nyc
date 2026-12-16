@@ -214,12 +214,21 @@ window.K.districts = (() => {
         const ranked = M.list.filter(e => !e.failed && e.dist < e.d.r * 1.9 + 250).sort((a, b) => a.dist - b.dist).slice(0, MAP_NEAR);
         let building = false;
         for (const e of ranked) {
-          if (!e.near && !building) { building = true; try { e.near = make(S, D, e.d, 'near', e.o); e.far.near = e.near; } catch (err) { e.failed = true; console.warn('district', e.d.id, err); } }
-          e.want = !!e.near;
+          if (!e.near && !building) {
+            building = true;
+            try {
+              e.near = make(S, D, e.d, 'near', e.o); e.far.near = e.near;
+              // On the daytime map a model's lamps light nothing, and each new light rebuilds every program
+              // on the map. Its first frames are drawn out of sight (engine.js K.stage) before it is shown.
+              const lamps = []; e.near.group.traverse(q => { if (q.isPointLight || q.isSpotLight) lamps.push(q); }); for (const q of lamps) q.removeFromParent();
+              e.ready = !window.K.stage; if (window.K.stage) { const n = e.near; window.K.stage(S, n.group, () => { if (e.near === n) e.ready = true; }); }
+            } catch (err) { e.failed = true; console.warn('district', e.d.id, err); }
+          }
+          e.want = !!e.near && e.ready;
         }
-        for (const e of M.list) { if (e.near) e.near.group.visible = e.want; e.far.group.visible = !e.want; }
+        for (const e of M.list) { if (e.near && e.ready) e.near.group.visible = e.want; e.far.group.visible = !e.want; }
         // full models left far behind are let go, the farthest first
-        const kept = M.list.filter(e => e.near && !e.want).sort((a, b) => b.dist - a.dist);
+        const kept = M.list.filter(e => e.near && e.ready && !e.want).sort((a, b) => b.dist - a.dist);
         while (kept.length > MAP_KEEP - MAP_NEAR) { const e = kept.shift(); e.near.group.traverse(q => { if (q.geometry) q.geometry.dispose(); }); e.near.group.removeFromParent(); e.near = e.far.near = null; }
       };
     }

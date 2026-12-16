@@ -298,6 +298,52 @@
     }
   }
   let primeRT = null;
+  // Draw out of sight the way look.js will draw on screen: same kind of target, same colour state.
+  function aside(S) {
+    renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
+    if (!(window.LOOK && LOOK.state.tier === 'full')) return null;
+    const own = !!((S._look && S._look.screen) || S.lookScreen), tone = renderer.toneMapping;
+    if (!primeRT) { primeRT = new T.WebGLRenderTarget(16, 16); primeRT.isXRRenderTarget = true; }
+    primeRT.texture.encoding = own ? T.sRGBEncoding : T.LinearEncoding;
+    if (own) renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.setRenderTarget(primeRT);
+    return { tone };
+  }
+  // A model added to a scene that is already on screen (a district's full model on the map) is drawn out of
+  // sight first, a few milliseconds a frame, and only then shown: K.stage(S, group, done).
+  const staging = [];
+  K.stage = (S, group, done) => {
+    const seen = new Set(), first = [], rest = [];
+    group.traverse(o => {
+      if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return;
+      const key = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' : '');
+      o._vis = o.visible; o._fc = o.frustumCulled; o.visible = false; o.frustumCulled = false;
+      if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
+    });
+    group.visible = false;
+    staging.push({ S, group, done, list: first.concat(rest), solo: first.length, i: 0, n: 1 });
+  };
+  function stage(ms) {
+    const w = staging[0], S = w.S, t0 = performance.now(), v = views.find(v => v.S === S || (v.trip && v.trip.S === S));
+    const cam = v && (v.cam || (v.trip && v.trip.cams.get(S)));
+    const end = () => { staging.shift(); for (const o of w.list) { o.visible = o._vis; o.frustumCulled = o._fc; delete o._vis; delete o._fc; } };
+    if (!cam || !w.group.parent) { end(); if (w.group.parent) { w.group.visible = true; w.done && w.done(); } return; }
+    // Only the new model and the lights are drawn in these passes.
+    let top = w.group; while (top.parent && top.parent !== S.scene) top = top.parent;
+    const others = S.scene.children.filter(o => o !== top && o.visible && !o.isLight); for (const o of others) o.visible = false;
+    const chain = []; for (let p = w.group; p && p !== S.scene; p = p.parent) { chain.push([p, p.visible]); p.visible = true; }
+    const post = aside(S);
+    while (w.i < w.list.length && performance.now() - t0 < ms) {
+      const a = w.i, b = a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();
+      for (let i = a; i < b; i++) w.list[i].visible = true;
+      renderer.render(S.scene, cam);
+      for (let i = a; i < b; i++) w.list[i].visible = false;
+      const dt = performance.now() - t; w.i = b; w.n = dt < 3 ? Math.min(256, w.n * 2) : dt > 9 ? Math.max(1, w.n >> 1) : w.n;
+    }
+    if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; }
+    for (const [p, vis] of chain) p.visible = vis; for (const o of others) o.visible = true;
+    if (w.i >= w.list.length) { end(); w.group.visible = true; w.done && w.done(); }
+  }
   function unprime(S) {
     const w = S.warm; S.warm = null;
     for (const o of w.list.concat(w.glass)) { o.visible = o._vis; o.frustumCulled = o._fc; delete o._fc; delete o._vis; }
@@ -332,13 +378,7 @@
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
     // Programs depend on where the scene is drawn. look.js draws it into a linear target and tone-maps on
     // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
-    const post = window.LOOK && LOOK.state.tier === 'full', own = post && !!((S._look && S._look.screen) || S.lookScreen), tone = renderer.toneMapping;
-    if (post) {
-      if (!primeRT) { primeRT = new T.WebGLRenderTarget(16, 16); primeRT.isXRRenderTarget = true; }
-      primeRT.texture.encoding = own ? T.sRGBEncoding : T.LinearEncoding;
-      if (own) renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.setRenderTarget(primeRT);
-    }
+    const post = aside(S), tone = post && post.tone;
     while (w.i < w.list.length && performance.now() - t0 < ms) {
       const a = w.i, b = ms > 1e6 ? w.list.length : a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();   // all at once when nothing is on screen to keep moving
       for (let i = a; i < b; i++) w.list[i].visible = true;
@@ -628,6 +668,19 @@
       const back = camera.getWorldDirection(viewDir).negate();
       frustum.planes[4].set(back, S.scene.fog.far - back.dot(camera.position));
       for (const cell of cells) cell.im.visible = frustum.intersectsBox(cell.bounds);
+      // Shadows are drawn from a second pass over the city. From high up one shadow texel is tens of metres
+      // (the map covers the whole view), so buildings cast none worth the pass: tiles cast only once a texel
+      // is under 8 m, and only those the shadow map reaches.
+      const sun = S._sun, fit = S._fit;
+      if (sun && fit && fit.r) {
+        const fine = 2 * fit.r / sun.shadow.mapSize.x < 8, c = sun.target.position, reach = fit.r * 1.42 + 700;
+        for (const cell of cells) {
+          const b = cell.bounds, dx = Math.max(b.min.x - c.x, 0, c.x - b.max.x), dz = Math.max(b.min.z - c.z, 0, c.z - b.max.z);
+          const cast = fine && dx * dx + dz * dz < reach * reach;
+          if (cell.cast === undefined) cell.cast = cell.im.castShadow;
+          cell.im.castShadow = cell.cast && cast;
+        }
+      }
     };
     // today's landmarks
     for (const site of rule.late) {
@@ -709,6 +762,7 @@
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
     window.LOOK?.govern();
+    if (staging.length) stage(6);
     if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) prime(S, 8); else if (S) eager = null; }
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
