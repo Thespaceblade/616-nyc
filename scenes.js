@@ -43,7 +43,7 @@ window.SC = (() => {
   };
 
   function base(S, D, pre, o = {}) {
-    const p = P[pre];
+    const p = window.LOOK ? LOOK.pick(S, pre, P) : P[pre];
     K.sky(S, p.sky); K.lights(S, { ...p.li, size: o.shadow || 520, at: o.at || [0, 0, 0] });
     K.landSea(S, D, o.land || {});
     S.streets = K.streets(S, D, { wet: o.wet ?? !!p.wet });
