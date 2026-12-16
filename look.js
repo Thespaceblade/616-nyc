@@ -449,10 +449,35 @@ window.LOOK = (() => {
   }
 
   let renderer = null, soft = false, canPost = false, maxMap = 2048;
+  // A point or spot light adds nothing to a fragment beyond its range (legacy falloff: pow(1 - d/range, decay)
+  // is 0 there), when its colour is black (lights dimmed to 0, kept so the program does not change) or, for a
+  // spot, outside its cone. The loop skips those lights instead of working out their zero: same picture, much
+  // less shading in the scenes lit by dozens of small lights.
+  function patchLightLoop() {
+    let c = T.ShaderChunk.lights_fragment_begin;
+    const loopEnd = '\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end';
+    // Lights with a shadow (or a spot's light map) keep the full path: their lookups take screen derivatives,
+    // which are undefined inside a branch that neighbouring pixels may not take.
+    const plain = { point: '( UNROLLED_LOOP_INDEX >= NUM_POINT_LIGHT_SHADOWS )', spot: '( UNROLLED_LOOP_INDEX >= NUM_SPOT_LIGHT_SHADOWS ) && ( NUM_SPOT_LIGHT_MAPS == 0 )' };
+    const closeEnd = k => `\t\tRE_Direct( directLight, geometry, material, reflectedLight );\n\t\t#if ${plain[k]}\n\t\t}\n\t\t#endif\n\t}\n\t#pragma unroll_loop_end`;
+    const lit = (v, extra) => `\n\t\t#if ${plain[v === 'pointLight' ? 'point' : 'spot']}\n\t\tif ( any( notEqual( ${v}.color, vec3( 0.0 ) ) ) && ( ${v}.distance <= 0.0 || ${v}.decay <= 0.0 || length( ${v}.position - geometry.position ) < ${v}.distance )${extra} ) {\n\t\t#endif`;
+    const P = 'pointLight = pointLights[ i ];', Sp = 'spotLight = spotLights[ i ];';
+    const iP = c.indexOf(P), iS = c.indexOf(Sp), e1 = c.indexOf(loopEnd, iP), e2 = c.indexOf(loopEnd, iS);
+    if (iP < 0 || iS < 0 || e1 < 0 || e2 < 0 || !(iP < e1 && e1 < iS && iS < e2) || physical()) return false;
+    c = c.slice(0, e2) + closeEnd('spot') + c.slice(e2 + loopEnd.length);
+    c = c.slice(0, iS + Sp.length) + lit('spotLight', ' && dot( normalize( spotLight.position - geometry.position ), spotLight.direction ) > spotLight.coneCos') + c.slice(iS + Sp.length);
+    const e1b = c.indexOf(loopEnd, iP);
+    c = c.slice(0, e1b) + closeEnd('point') + c.slice(e1b + loopEnd.length);
+    c = c.slice(0, iP + P.length) + lit('pointLight', '') + c.slice(iP + P.length);
+    T.ShaderChunk.lights_fragment_begin = c;
+    return true;
+  }
+  const physical = () => !!(renderer && renderer.physicallyCorrectLights);
   function init(r) {
     renderer = r;
     const gl = r.getContext(), gl2 = r.capabilities.isWebGL2;
     soft = gl2 && patchShadowChunk();
+    if (q.get('lightskip') !== '0') patchLightLoop();
     r.shadowMap.type = soft ? T.PCFShadowMap : T.PCFSoftShadowMap;
     maxMap = L.tier === 'full' && r.capabilities.maxTextureSize >= 4096 ? 4096 : innerWidth < 760 ? 1024 : 2048;
     canPost = gl2 && !!gl.getExtension('EXT_color_buffer_float');

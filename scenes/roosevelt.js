@@ -737,4 +737,6 @@
     const ENTRY = [toW(-14, 30, -125), toW(0, 8, -118), 48], LAB_UP = [toW(-12, 24, -50), toW(-1.5, 2, -57.6), 46];
     beats(S, [[0, WIDE], [11, WIDE], [17, ENTRY], [21, WING_B], [32, WING_B], [36, ENTRY], [40, LAB_UP], [44, LAB_B], [54, LAB_B], [58, LAB_UP], [65, UES], [75, UES], [84, WIDE]]);
   } };
+  // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
+  { const d = SC.roosevelt, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
 })();

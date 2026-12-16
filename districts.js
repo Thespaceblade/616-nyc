@@ -165,7 +165,9 @@ window.K.districts = (() => {
       has: name => !without.includes(name),
       clear: (x, z) => clear.some(c => Math.hypot(o0[0] + x * sx - c[0], o0[1] + z - c[1]) < c[2]),
     };
-    const anchors = d.build(group, ctx) || {};
+    const anchors = d.build(group, ctx) || {}, tris = count(group);
+    // Static parts drawn merged, one mesh per material (lib.js K.batch); the parts themselves stay in place.
+    if (K.batch && !/[?&]batch=0/.test(location.search)) { try { K.batch(S, group); } catch (e) { console.warn('batch', d.id, e); } }
     S.add(group);
     const inst = {
       id: d.id, def: d, group, lod, anchors, ctx,
@@ -174,7 +176,7 @@ window.K.districts = (() => {
       V: (x, y, z) => new T.Vector3(o0[0] + x * sx, y, o0[1] + z),
       local: p => [(p[0] - o0[0]) / sx, p[1], p[2] - o0[1]],
       y: (x, z) => d.height ? d.height((x - o0[0]) / sx, z - o0[1], anchors) || 0 : 0,
-      tris: count(group), ms: Math.round(performance.now() - t0),
+      tris, ms: Math.round(performance.now() - t0),
     };
     if (inst.tris > ctx.budget * 1.1) console.warn(`district ${d.id} (${lod}${small ? ', phone' : ''}): ${inst.tris} triangles, budget ${ctx.budget}`);
     return inst;
