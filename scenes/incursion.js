@@ -645,4 +645,6 @@
   }
 
   SC.incursion = { data: 'incursion', build, noClear: true };
+  // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
+  { const d = SC.incursion, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
 })();

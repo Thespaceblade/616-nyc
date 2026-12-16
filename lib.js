@@ -248,8 +248,8 @@ window.K = (() => {
   // layer, so neither the camera nor the shadow pass draws them. The watcher (run as the scene is drawn, after
   // its matrices are updated) keeps the merged copy honest from then on: a member that is hidden has its
   // vertices folded to a point, and one that moves, is moved elsewhere, changes material, geometry or shadow
-  // flags is handed back to its original for good. No new shader programs: a merged mesh is a plain mesh with
-  // the member's own material. Opt out with userData.keep or userData.dynamic on an object or any parent.
+  // flags is handed back to its original for good. A merged mesh is a plain mesh with the members' own material,
+  // so it needs no new shader program (the figures' skinned meshes below are the exception). Opt out with userData.keep or userData.dynamic on an object or any parent.
   const PROTO_BR = T.Object3D.prototype.onBeforeRender, PROTO_AR = T.Object3D.prototype.onAfterRender;
   const OBS_T = 2.5, OBS_EVERY = 4, CELL = 240, MAXV = 20000, BUDGET = 3;
   const safeMat = new WeakMap();
@@ -284,6 +284,7 @@ window.K = (() => {
   batch.ok = batchable; batch.candidate = candidate;
   function batch(S, root = S.scene) {
     const B = S._bt || (S._bt = { roots: [], batches: [], queue: [], stats: { merged: 0, into: 0, ejected: 0 } });
+    try { rigs(S, root); } catch (e) { console.warn('batch rigs', e); }
     B.roots.push({ root, t0: null, n: 0 });
     S.batchStats = B.stats;
     if (!S._watch) {
@@ -293,6 +294,74 @@ window.K = (() => {
       Object.defineProperty(scene, 'onBeforeRender', { configurable: true, get: () => run, set: f => { user = f || PROTO_BR; } });
     }
     return B.stats;
+  }
+
+  // Characters: every part may move on any frame. Their meshes are merged across all the figures under a root,
+  // per material, into one skinned mesh whose bones are the parts themselves (one bone a vertex, full weight, the
+  // part's own geometry as bind pose): a part is drawn exactly where it is, and a figure costs a few draws
+  // instead of a hundred.
+  // Built with the scene, so its programs are made (out of sight) with the rest. three turns a skinned normal by the
+  // bone matrix itself; a part under a joint scaled unevenly needs its inverse transpose, as an ordinary mesh gets:
+  // the chunk below uses the cofactor matrix (the inverse transpose times the determinant, sign put back). The site
+  // has no other skinned meshes.
+  T.ShaderChunk.skinnormal_vertex = T.ShaderChunk.skinnormal_vertex.replace('objectNormal = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;',
+    'mat3 nycS = mat3( skinMatrix ), nycC = mat3( cross( nycS[ 1 ], nycS[ 2 ] ), cross( nycS[ 2 ], nycS[ 0 ] ), cross( nycS[ 0 ], nycS[ 1 ] ) );\n\tobjectNormal = nycC * objectNormal * sign( dot( nycS[ 0 ], nycC[ 0 ] ) );');
+  const SKIN_OK = T.ShaderChunk.skinnormal_vertex.includes('nycC');
+  const ID4 = new T.Matrix4(), ID16 = new Float32Array(ID4.elements);
+  function rigs(S, root) {
+    if (!SKIN_OK) return;
+    const scene = S.scene, groups = new Map();
+    root.updateMatrixWorld(true);
+    const walk = (x, inRig) => {
+      if (stop(x)) return;
+      if (x.rig) inRig = true;
+      if (inRig && x.parent && x.parent !== scene && candidate(x)) {
+        const g = x.geometry, m = x.material;
+        const key = m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow + '|' + x.renderOrder + '|' + x.layers.mask + '|' + sigOf(g);
+        let L = groups.get(key); if (!L) groups.set(key, L = []); L.push(x);
+      }
+      for (const c of x.children) walk(c, inRig);
+    };
+    walk(root, false);
+    const B = S._bt;
+    for (const L of groups.values()) {
+      if (L.length < 2) continue;
+      const x0 = L[0], g0 = x0.geometry, names = Object.keys(g0.attributes);
+      let nv = 0, ni = 0;
+      for (const x of L) { const g = x.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      const geo = new T.BufferGeometry(), arrs = {};
+      for (const n of names) { const a = g0.attributes[n]; arrs[n] = new a.array.constructor(nv * a.itemSize); geo.setAttribute(n, new T.BufferAttribute(arrs[n], a.itemSize, a.normalized)); }
+      const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4);
+      const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+      const bones = [];
+      const b = { mesh: null, rig: true, members: [], arrs, bones, lo: Infinity, hi: -1 };
+      let v0 = 0, i0 = 0;
+      for (const x of L) {
+        const g = x.geometry, n = g.attributes.position.count;
+        const bi = bones.length, flip = x.matrixWorld.determinant() < 0; bones.push(x);
+        for (let k = 0; k < n; k++) { si[(v0 + k) * 4] = bi; sw[(v0 + k) * 4] = 1; }
+        for (const nm of names) if (nm !== 'position' && nm !== 'normal') { const a = g.attributes[nm]; arrs[nm].set(a.array.subarray(0, n * a.itemSize), v0 * a.itemSize); }
+        const mem = { o: x, v0, n, ch: [], bi, neg: flip, bm: ID16, mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
+        bake(arrs, mem);
+        if (g.index) { const s = g.index.array; for (let k = 0; k < s.length; k += 3) { index[i0 + k] = s[k] + v0; index[i0 + k + 1] = s[flip ? k + 2 : k + 1] + v0; index[i0 + k + 2] = s[flip ? k + 1 : k + 2] + v0; } i0 += s.length; }
+        else { for (let k = 0; k < n; k += 3) { index[i0 + k] = v0 + k; index[i0 + k + 1] = v0 + (flip ? k + 2 : k + 1); index[i0 + k + 2] = v0 + (flip ? k + 1 : k + 2); } i0 += n; }
+        b.members.push(mem); v0 += n;
+      }
+      geo.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
+      geo.setIndex(new T.BufferAttribute(index, 1));
+      geo.computeBoundingSphere(); geo.computeBoundingBox();
+      const mesh = b.mesh = new T.SkinnedMesh(geo, x0.material);
+      mesh.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), ID4);
+      mesh.name = 'Batch (figures)'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
+      mesh.frustumCulled = false; mesh.userData.batch = true; mesh.userData.noContact = true;
+      if (x0.customDepthMaterial) mesh.customDepthMaterial = x0.customDepthMaterial;
+      if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
+      b.bad = new Uint8Array(0);
+      for (const m of b.members) { m.o.layers.mask = 0; if (under(m.o, scene) !== 1) { m.vis = false; fold(b, m); } }
+      b.lo = Infinity; b.hi = -1;
+      scene.add(mesh); S.own?.(geo); S.own?.(mesh.skeleton); B.batches.push(b);
+      B.stats.merged += L.length; B.stats.into++;
+    }
   }
   // Watch a root's nodes for a few seconds of the scene's clock.
   function observe(S, R) {
@@ -382,7 +451,8 @@ window.K = (() => {
       const m = nm3.getNormalMatrix(bm5.fromArray(e)).elements;
       for (let k = 0; k < n; k++) {
         const x = N[k * 3], y = N[k * 3 + 1], z = N[k * 3 + 2], j = (mem.v0 + k) * 3;
-        bv.set(m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z).normalize();
+        bv.set(m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z);
+        bv.normalize();
         on[j] = bv.x; on[j + 1] = bv.y; on[j + 2] = bv.z;
       }
     }
@@ -400,16 +470,17 @@ window.K = (() => {
     if (B.queue.length) { const t0 = performance.now(); while (B.queue.length && performance.now() - t0 < BUDGET) merge(S, B.queue.shift()); }
     for (const b of B.batches) {
       if (!attached(b.mesh, scene)) continue;   // not drawn: catch up when it is
-      const ms = b.members, nodes = b.nodes, bad = b.bad;
-      for (let j = 0; j < nodes.length; j++) bad[j] = sameM(nodes[j].matrix.elements, b.nsnap, j * 16) ? 0 : 1;
+      const ms = b.members, bad = b.bad, rig = b.rig, top = rig ? scene : b.frame;
+      if (!rig) for (let j = 0, nodes = b.nodes; j < nodes.length; j++) bad[j] = sameM(nodes[j].matrix.elements, b.nsnap, j * 16) ? 0 : 1;
       for (let i = 0; i < ms.length; i++) {
         const m = ms[i]; if (m.gone) continue;
         const o = m.o; if (o._vis !== undefined) continue;   // being drawn out of sight (engine.js prime/stage)
-        let moved = o.material !== m.mat || o.geometry !== m.geo || o.castShadow !== m.cs || o.receiveShadow !== m.rs || m.geo.attributes.position.version !== m.pv || o.layers.mask !== 0 || !sameM(o.matrix.elements, m.mw, 0);
-        if (!moved) for (const j of m.ch) if (bad[j]) { moved = true; break; }
-        const vis = moved ? 0 : under(o, b.frame);
+        let moved = o.material !== m.mat || o.geometry !== m.geo || o.castShadow !== m.cs || o.receiveShadow !== m.rs || m.geo.attributes.position.version !== m.pv || o.layers.mask !== 0 || (!rig && !sameM(o.matrix.elements, m.mw, 0));
+        if (!moved) { if (rig) moved = (o.matrixWorld.determinant() < 0) !== m.neg; else for (const j of m.ch) if (bad[j]) { moved = true; break; } }
+        let vis = moved ? 0 : under(o, top);
+        if (rig && vis < 0) vis = 0;   // taken out of the scene with its figure: nothing to draw
         if (moved || vis < 0) {
-          if (window.BATCH_DEBUG) (S._ejects || (S._ejects = [])).push([vis < 0 ? 'parent' : o.material !== m.mat ? 'mat' : o.geometry !== m.geo ? 'geo' : o.layers.mask ? 'layers' : 'moved', o.name || o.geometry.type, o.parent && (o.parent.name || o.parent.type), +S.t.toFixed(2)]);
+          if (window.BATCH_DEBUG) (S._ejects || (S._ejects = [])).push([vis < 0 ? 'parent' : o.material !== m.mat ? 'mat' : o.geometry !== m.geo ? 'geo' : o.layers.mask ? 'layers' : rig ? 'neg' : 'moved', o.name || o.geometry.type, o.parent && (o.parent.name || o.parent.type), +S.t.toFixed(2)]);
           m.gone = true; if (m.vis) fold(b, m);
           if (o.layers.mask === 0) o.layers.mask = m.mask;
           B.stats.ejected++;

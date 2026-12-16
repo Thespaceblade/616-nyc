@@ -842,18 +842,19 @@ window.SC = (() => {
     P,
   };
   // Helpers for scene builders that live in their own files (e.g. rebirth43.js).
-  Object.defineProperty(REG, '_h', { value: { fitSanctum, placeSanctum, SANCTUM_LL, base, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
+  Object.defineProperty(REG, '_h', { value: { batchScene: S => batchScene(S), fitSanctum, placeSanctum, SANCTUM_LL, base, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
   const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, bridge: 2024, josie: 2025};
   // Scene files (rebirth43.js, liberty2024.js, scenes/*.js) replace a builder with `SC.key.build = fn`.
   // The accessor keeps the shared steps (year, staging, camera check) around whatever builder is set.
   // Static meshes are merged per material once a scene is built (lib.js K.batch); ?batch=0 turns it off.
   const BATCH = !/[?&]batch=0/.test(location.search) && !!K.batch;
+  function batchScene(S) { if (BATCH) { try { K.batch(S); } catch (e) { console.warn('batch', S.key, e); } } }
   const RAW = {}; Object.defineProperty(REG, '_raw', { value: RAW, enumerable: false });
   Object.defineProperty(REG, '_year', { value: YEAR, enumerable: false });
   for (const k in REG) {
     if (k === 'P') continue;
     let raw = REG[k].build; RAW[k] = raw;
-    const wrapped = (S, D) => { S.year = YEAR[k]; S.key = k; S.anchors = S.anchors || {}; raw(S, D); if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } } if (!REG[k].noClear && !S.camPlanned) clearCam(S); if (BATCH) { try { K.batch(S); } catch (e) { console.warn('batch', k, e); } } };
+    const wrapped = (S, D) => { S.year = YEAR[k]; S.key = k; S.anchors = S.anchors || {}; raw(S, D); if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } } if (!REG[k].noClear && !S.camPlanned) clearCam(S); batchScene(S); };
     Object.defineProperty(REG[k], 'build', { get: () => wrapped, set: f => { raw = f; }, enumerable: true });
   }
   return REG;

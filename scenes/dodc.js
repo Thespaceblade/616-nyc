@@ -566,4 +566,6 @@
     if (q.get('beat') === 'off' || q.get('cam')) { S.swing = .5; return; }
     beats(S, [[0, WIDE], [10, WIDE], [17, BREACH_V], [25, BREACH_V], [31, FALL], [43, FALL_C], [50, STREET], [61, STREET], [70, WIDE]]);
   } };
+  // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
+  { const d = SC.dodc, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
 })();
