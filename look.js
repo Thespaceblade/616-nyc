@@ -138,11 +138,16 @@ window.LOOK = (() => {
   };
   const NUM = { hemi: [.34, .55, .7, .78], exp: [1.15, 1.04, 1, 1] };
   const GREY = { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', sky: '#c2cfde', ground: '#57534c', sun: '#f3f0e8' };
-  const tc = {}; for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
-  const SMOKE = new T.Color('#bfb19b'), SNOWSKY = new T.Color('#7f97c9'), SNOWFOG = new T.Color('#27324a'), RAINFOG = new T.Color('#161d2a'), BLACK = new T.Color(0);
+  // Colours are made on first use: lib.js switches three's colour management on after this file has loaded.
+  const tc = {}; let SMOKE, SNOWSKY, SNOWFOG, RAINFOG, BLACK;
+  function colours() {
+    for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
+    SMOKE = new T.Color('#bfb19b'); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
+  }
   function keyAt(e) { let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1]) i++; return [i, ss(KEYS[i], KEYS[i + 1], e)]; }
   const WEATHER = { clear: {}, overcast: { overcast: 1 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
   function world(t, wx, out) {
+    if (!BLACK) colours();
     const w = out || { sunDir: new T.Vector3(), keyDir: new T.Vector3(), sun: new T.Color(), sky: new T.Color(), ground: new T.Color(),
       top: new T.Color(), mid: new T.Color(), bot: new T.Color(), fog: new T.Color(), disc: new T.Color() };
     const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0;
@@ -412,7 +417,7 @@ window.LOOK = (() => {
 	  #ifdef NYC_ADD
 	    float nycM = max( nycA.r, max( nycA.g, nycA.b ) );
 	    #ifdef NYC_GAIN
-	      gl_FragColor = vec4( nycUntone( nycA ), 1. + 2.4 * nycM * smoothstep( 0., .1, nycM ) / ( 1. - .8 * nycM ) );
+	      gl_FragColor = vec4( nycUntone( nycA ), 1. + 1.4 * nycM * smoothstep( 0., .15, nycM ) / ( 1. - .8 * nycM ) );
 	    #else
 	      gl_FragColor = vec4( nycUntone( nycA ), 1. );
 	    #endif
