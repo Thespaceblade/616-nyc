@@ -315,7 +315,7 @@
     const rule = K.city.ruler(K.city.frame(K.city.LAT0, K.city.LON0), undefined, false, true);
     const sanF = MCU.sanctum.frame(D0), facing = sanF.ry;
     const met = K.ll(D0, ...MCU.tower.at), san = sanF.mid, lib = K.ll(D0, 40.68925, -74.04450);
-    const cuts = [[lib, 110]];
+    const cuts = [[lib, 320]];
     // One mesh per tile, so a landmark flight can cull whole neighborhoods.
     const tiles = [];
     for (const c of far) {
@@ -370,7 +370,7 @@
     L.liberty(S, lib[0], lib[1], 1, { ry: -2.4, copper: true });
     S.label(MCU.tower.forYear().name, met[0], 330, met[1]);
     S.label('Sanctum Sanctorum', san[0], 25, san[1]);
-    S.label('Statue of Liberty, restored copper', lib[0], 106, lib[1]);
+    S.label('Statue of Liberty, restored copper', lib[0], 97, lib[1]);
     // event pins
     S.pins = S.add(new T.Group());
     const pinM = new T.MeshBasicMaterial({ color: '#ec1d24', transparent: true, opacity: .85, depthWrite: false });
@@ -382,7 +382,7 @@
       // from over the roofs across Bleecker Street, down onto the front
       sanctum: { p: [sanF.out(38)[0] + 6 * sanF.t[0], 46, sanF.out(38)[1] + 6 * sanF.t[1]], t: [sanF.x, 10, sanF.z], fov: 40 },
       tower: { p: [met[0] - 420, 260, met[1] + 560], t: [met[0], 180, met[1]], fov: 42 },
-      liberty: { p: [lib[0] - 150, 90, lib[1] - 165], t: [lib[0], 60, lib[1]], fov: 42 },
+      liberty: { p: [lib[0] + 60, 62, lib[1] + 235], t: [lib[0] - 25, 38, lib[1] - 30], fov: 42 },
     };
     return S;
   }
