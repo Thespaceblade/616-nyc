@@ -179,4 +179,5 @@ def main():
     print({k: (len(v) if hasattr(v, '__len__') else v) for k, v in out.items()}, len(js))
 
 
-main()
+if __name__ == '__main__':
+    main()

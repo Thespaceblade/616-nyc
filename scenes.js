@@ -114,14 +114,15 @@ window.SC = (() => {
   function rideAlong(S, obj, kind, o = {}) { if (staged(S)) { (S.rides = S.rides || []).push({ obj, kind, o }); return null; } if (!window.CH || !obj) return null; const S0 = { add: g => obj.add(g), up: f => S.up(f), label: () => {} }; let f; try { f = CH.figure(S0, CH.kinds.includes(kind) ? kind : kind.split('-')[0], 0, 0, o); } catch (e) { return null; } obj.children.forEach(c => { if (c !== f && c.isMesh) c.visible = false; }); return f; }
   function midtownCore(S, D, o) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, o.pre, { cut: [[gct[0], gct[1], 62], [met[0], met[1], 48], [chr[0], chr[1], 30]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = base(S, D, o.pre, { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
     const tw = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: o.sign, logo: o.logo, variant: o.variant || (o.logo ? 'avengers' : 'stark2012'), lit: B.lit + .6 });
-    const g = L.grandCentral(S, gct[0], gct[1]); g.rotation.y = GRID;
-    const c = L.chrysler(S, chr[0], chr[1], B.lit + .3); c.rotation.y = GRID;
-    return { B, gct, met, chr, tw };
+    // Grand Central, the viaduct round it, the Chrysler Building and the streets between are the city's own
+    // (districts/gct.js). The scenes here bring their own wrecks and crowds.
+    const mid = K.districts.use(S, D, 'gct', { without: o.without || ['traffic', 'crowd'] });
+    return { B, gct, met, chr, tw, mid };
   }
   function battle(S, D, heist) {
-    const { B, gct, met, chr } = midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
+    const { B, gct, met, chr, mid } = midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
     // As in the film: the Tesseract beam fires straight up from the roof into a flat portal directly overhead.
     const top = 268, pc = [met[0], 560, met[1]];
     L.portal(S, pc[0], pc[1], pc[2], 150, { rx: Math.PI / 2 });
@@ -133,8 +134,9 @@ window.SC = (() => {
     glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
     // Leviathans, skiff swarm and foot soldiers: chitauri.js
     // Real scale: the Avengers stand on the viaduct deck in front of Grand Central, 1.8 m tall among 2 m soldiers.
-    const hero = mg(gct, 0, -50), deckY = 9.45;
-    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
+    // They stand where the bridge from Pershing Square lands on the roadway in front of the terminal (the district's anchor).
+    const hp = mid.at('hero'), hero = [hp[0], hp[2]], deckY = mid.anchors.deckY;
+    const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, gc: mid.anchors.terminal, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
     const fires = [mg(gct, -70, 95), mg(gct, 90, 140), mg(gct, -140, -60), mg(chr, -40, 30), mg(gct, 30, 230), mg(met, 120, 120)];
@@ -142,9 +144,7 @@ window.SC = (() => {
     haze(S, fires.map(([x, z]) => [x, 40, z]), heist ? '#a9c8c6' : '#b7a891', 160, .28);
     S.label('Stark Tower', met[0], 300, met[1]);
     S.label('Chitauri portal', pc[0], pc[1] + 40, pc[2]);
-    S.label('Grand Central Terminal', gct[0], 66, gct[1]);
-    S.label('Chrysler Building', chr[0], 270, chr[1]);
-    const va = mg(gct, 0, -64); S.label('Park Avenue Viaduct', va[0], 14, va[1]);
+    for (const [name, x, y, z] of mid.anchors.labels) S.label(name, ...mid.at([x, y, z]));
     if (!heist) { S.labelObj('Leviathan', lev, 18); }
     else {
       const lob = mg(met, 0, -30); glow(S, '#5fc8ff', 22, lob[0], 5, lob[1], 1); const pl = new T.PointLight('#5fc8ff', 4, 80); pl.position.set(lob[0], 6, lob[1]); S.add(pl);

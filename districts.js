@@ -42,7 +42,7 @@
 //   An instance also carries tris and ms (what its model cost to build) and y(x, z), its terrain in scene metres.
 //
 // Scenes that never ask still get every district in range: the city streams them in with the rest of New York
-// (city.js around()), 'near' when the district's circle reaches into the scene's detail radius, 'far' beyond that
+// (city.js around()), 'near' when the district reaches the middle of the scene's detail radius, 'far' beyond that
 // out to the fog. The whole-city map builds each at 'far' and gives the full model to the nearest one or two
 // the camera is close to (none on a phone); the rest stay cheap.
 //
@@ -189,7 +189,9 @@ window.K.districts = (() => {
     if (ctx.full) return S._districts[d.id] = onMap(S, D, d, ctx);
     const p = K.ll(D, d.at[0], d.at[1]), dist = Math.hypot(p[0], p[1]);
     if (dist - d.r > (ctx.reach || 3000)) return null;
-    return S._districts[d.id] = make(S, D, d, dist - d.r < (ctx.near || 600) ? 'near' : 'far', { year: ctx.year, lit: ctx.lit });
+    // the full model only where the district reaches the middle of the scene; one that merely touches the edge of
+    // the detail radius (Times Square from Grand Central, 900 m off) is seen over rooftops and stays cheap
+    return S._districts[d.id] = make(S, D, d, dist < ((ctx.near || 600) + d.r) * .5 ? 'near' : 'far', { year: ctx.year, lit: ctx.lit });
   }
   // The whole-city map: the cheap model always; the full one for the nearest districts the camera is close to.
   // One manager per map ranks them by distance, builds at most one full model a frame, and keeps a few.
