@@ -82,7 +82,8 @@ header nav a:hover{color:var(--hi);background:#0a1a11}
 .cover-stage .labels{display:none}
 .cover-view>.glass{position:absolute;inset:0;z-index:4;background:none}
 .cover-view>.glass::after{display:none}
-.cover-copy,.feat{position:relative;z-index:5;margin-block:clamp(16px,2.2vw,30px);padding:clamp(16px,1.8vw,26px) clamp(16px,2vw,30px);background:rgba(2,8,5,.88);border:1px solid #3a4d2a;box-shadow:0 0 0 6px var(--lead),0 0 0 7px rgba(201,144,48,.35),0 0 48px rgba(190,220,120,.16)}
+/* A band of the lancet wall shows above the plates and at their foot. */
+.cover-copy,.feat{position:relative;z-index:5;margin-block:clamp(40px,5.4vw,92px) clamp(22px,2.8vw,44px);padding:clamp(16px,1.8vw,26px) clamp(16px,2vw,30px);background:rgba(2,8,5,.88);border:1px solid #3a4d2a;box-shadow:0 0 0 6px var(--lead),0 0 0 7px rgba(201,144,48,.35),0 0 48px rgba(190,220,120,.16)}
 .cover-copy{grid-area:copy;justify-self:start;margin-left:max(5vw,16px);max-width:min(640px,100%)}
 .feat{grid-area:feat;justify-self:end;margin-right:max(5vw,16px);width:min(440px,100%)}
 .cover-copy p{font-size:clamp(17px,1.4vw,20px);max-width:44ch;margin:14px 0 20px;color:#e3ede5}

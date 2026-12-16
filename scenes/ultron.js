@@ -361,141 +361,179 @@
   }
   const numberTex = new Map();
   const glowJets = [], glowPalms = [], glowEyes = [], glowChest = [];
-  // Armour plates as extruded outlines with a narrow bevel: angular, flat-shaded, centred on the origin, about one unit across.
-  const plateG = (pts, depth = .3, bevel = .05) => {
+  // ---------------------------------------------------------------- the Iron Legion
+  // Sculpted, smooth-shaded parts: lathe profiles for the torso, limbs and helmet, bevelled extrusions bent round the
+  // body for the chest plates and faceplate. Every profile is centred on the origin, half a unit in radius, one unit
+  // tall along +y (proximal end at -y), so kit.span() can stretch it between two joints.
+  const lathe = (pr, seg = 16) => new T.LatheGeometry(pr.map(([r, y]) => new T.Vector2(r, y)), seg);
+  const bend = (g, kx, ky = 0) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) - kx * x * x - ky * y * y); } g.computeVertexNormals(); return g; };
+  const shapeG = (pts, depth, bevel, seg = 3, kx = 0, ky = 0) => {
     const sh = new T.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y));
-    const g = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 });
-    g.computeBoundingBox(); const c = g.boundingBox.getCenter(v(0, 0, 0)); g.translate(-c.x, -c.y, -c.z); return g;
+    const g = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: seg, curveSegments: 6 });
+    g.computeBoundingBox(); const c = g.boundingBox.getCenter(v(0, 0, 0)); g.translate(-c.x, -c.y, -c.z); return bend(g, kx, ky);
   };
   const G = {
-    chest: plateG([[-.5, .36], [.5, .36], [.46, -.02], [.24, -.44], [-.24, -.44], [-.46, -.02]], .42, .07),
-    pec: plateG([[-.5, .44], [.5, .3], [.42, -.5], [-.46, -.36]], .25, .08),
-    abs: plateG([[-.5, .5], [.5, .5], [.4, -.5], [-.4, -.5]], .4, .06),
-    pelvis: plateG([[-.5, .5], [.5, .5], [.36, -.1], [.12, -.5], [-.12, -.5], [-.36, -.1]], .5, .06),
-    face: plateG([[-.5, .5], [.5, .5], [.52, .02], [.3, -.42], [0, -.55], [-.3, -.42], [-.52, .02]], .35, .08),
-    brow: plateG([[-.5, .2], [0, .5], [.5, .2], [.42, -.3], [-.42, -.3]], .3, .05),
-    pauldron: plateG([[-.5, .2], [-.2, .5], [.5, .4], [.5, -.4], [-.3, -.5]], .4, .08),
-    shin: plateG([[-.5, .5], [.5, .5], [.36, -.5], [-.36, -.5]], .3, .06),
-    boot: plateG([[-.5, .5], [.1, .5], [.5, -.1], [.5, -.5], [-.5, -.5]], 1, .06),
-    pack: plateG([[-.5, .5], [.5, .5], [.42, -.5], [-.42, -.5]], .5, .07),
+    torso: lathe([[0, -.5], [.29, -.5], [.31, -.34], [.38, -.12], [.46, .06], [.5, .2], [.49, .32], [.43, .42], [.3, .49], [0, .5]], 22),
+    ring: lathe([[0, -.5], [.42, -.5], [.5, -.25], [.5, .25], [.42, .5], [0, .5]], 18),
+    pelvis: lathe([[0, -.5], [.2, -.5], [.36, -.3], [.47, 0], [.5, .3], [.46, .5], [0, .5]], 18),
+    upper: lathe([[0, -.5], [.38, -.46], [.47, -.25], [.5, 0], [.47, .28], [.39, .47], [0, .5]], 14),
+    fore: lathe([[0, -.5], [.34, -.47], [.4, -.3], [.47, 0], [.5, .26], [.47, .44], [0, .5]], 14),
+    thigh: lathe([[0, -.5], [.43, -.47], [.5, -.3], [.48, -.02], [.42, .26], [.34, .46], [0, .5]], 14),
+    shin: lathe([[0, -.5], [.36, -.47], [.47, -.28], [.5, -.12], [.43, .2], [.33, .44], [0, .5]], 14),
+    helmet: lathe([[0, -.5], [.3, -.48], [.4, -.32], [.47, -.08], [.5, .14], [.46, .33], [.3, .47], [0, .5]], 22),
+    band: new T.CylinderGeometry(.5, .5, 1, 18, 1, true),
+    dome: new T.SphereGeometry(.5, 18, 9, 0, tau, 0, pi / 2),
+    ball: new T.SphereGeometry(.5, 14, 10),
+    cap: new T.CapsuleGeometry(.25, .5, 3, 8),
+    // the chest plates: broad, swept up to the collar, rounded edges
+    pec: shapeG([[-.5, .38], [.3, .5], [.5, .2], [.42, -.3], [.05, -.5], [-.48, -.34]], .12, .1, 3, .9, .3),
+    // the faceplate: Iron Man's, brow line, cheek planes stepping in to a squared chin
+    face: shapeG([[-.5, .5], [-.12, .44], [0, .5], [.12, .44], [.5, .5], [.48, .02], [.34, -.3], [.18, -.5], [-.18, -.5], [-.34, -.3], [-.48, .02]], .12, .08, 3, 1.4, .4),
+    // Ultron's: the right half only, torn along a ragged line
+    faceHalf: shapeG([[0, .5], [.12, .44], [.5, .5], [.48, .02], [.34, -.3], [.18, -.5], [.02, -.5], [.08, -.28], [-.04, -.1], [.06, .12], [-.03, .3]], .12, .08, 3, 1.4, .4),
+    eye: shapeG([[-.5, .3], [.5, .5], [.42, -.5], [-.5, -.2]], .2, .04, 1),
+    boot: shapeG([[-.5, .5], [0, .5], [.22, .14], [.5, -.18], [.5, -.5], [-.5, -.5]], .8, .12, 2),
+    pack: shapeG([[-.5, .5], [.5, .5], [.4, -.5], [-.4, -.5]], .4, .12, 2, .6),
+    flank: shapeG([[-.5, .5], [.5, .3], [.4, -.5], [-.5, -.2]], .1, .05, 2, .5),
   };
-  for (const m of ['shell', 'shellDk', 'scorched', 'legionRed']) { M[m].flatShading = true; M[m].needsUpdate = true; }
-  M.char = std('#141210', .9, .2); M.char.flatShading = true;
-  M.melt = std('#4a4c50', .3, .75);
+  M.shell.flatShading = false; M.shell.needsUpdate = true;
+  M.shell.color.set('#d5dade'); M.shell.metalness = .62; M.shell.roughness = .26;
+  M.scorched.flatShading = false; M.scorched.needsUpdate = true; M.scorched.color.set('#8a8e93'); M.scorched.roughness = .5;
+  M.shellDk.flatShading = false; M.shellDk.needsUpdate = true; M.legionRed.flatShading = false; M.legionRed.needsUpdate = true;
+  M.char = std('#1c1a18', .85, .3); M.fluid = std('#0b0c0d', .05, .6); M.rust = std('#5e2a22', .6, .5);
+  M.mouthW = emis('#dff0ff', 6);
 
-  // An Iron Legion drone (Age of Ultron): Iron Man's silhouette in pale silver-white plate with red accents,
-  // a faceted chest, an angular helmet whose faceplate carries a glowing T (eye slit over a vertical slot),
-  // and hexagonal plated limbs over a dark frame. Posed by IK in a 1.95 m body frame facing +z.
-  // o: { p, yaw, lean, roll, hands:[l, r], feet:[l, r], head:[pitch, yaw, roll], ultron, standby, number, fly, fire }
+  // An Iron Legion drone (Age of Ultron): Iron Man's build in pale silver-white, broad chest, slim waist, round chest
+  // repulsor, red accent bands, a helmet with the faceplate seams and slit eyes. Posed by IK in a 1.95 m body frame
+  // facing +z. o: { p, yaw, lean, roll, hunch, hands:[l, r] (upper-body frame), feet:[l, r], toe:[l, r], head:[pitch, yaw, roll],
+  // ultron, standby, number, fly, fire }
   function robot(k, o) {
     const ult = !!o.ultron, sb = !!o.standby;
     const mat = new T.Matrix4().compose(v(o.p), new T.Quaternion().setFromEuler(new T.Euler(o.lean || 0, o.yaw || 0, o.roll || 0, 'YXZ')), v(1, 1, 1));
-    k.push(mat);
-    const sh0 = ult ? M.scorched : M.shell, dk = ult ? M.char : M.shellDk, red = ult ? M.char : M.legionRed, R = rng(Math.round(o.p[0] * 31 + o.p[2] * 17));
-    const W = q => v(q).applyMatrix4(mat).toArray();
-    const cable = (m, a, b, r = .0045, sag = .04) => { let prev = a; for (let i = 1; i <= 3; i++) { const t = i / 3, q = mix(a, b, t); q[1] -= sag * Math.sin(t * pi); k.span(m, prev, q, r, r); prev = q; } };
-    // half-melted plate: a drip hanging from an edge
-    const drip = (q, len) => { k.span(M.melt, q, [q[0], q[1] - len, q[2] + .004], .014, .006); k.facet(M.melt, [q[0], q[1] - len, q[2] + .004], [.009, .011, .006]); };
-    const sh = [[-.215, 1.47, -.01], [.215, 1.47, -.01]], hp = [[-.1, .96, 0], [.1, .96, 0]];
+    // the upper body bends at the waist (a hunch) separately from the legs
+    const U = new T.Matrix4().makeTranslation(0, 1.0, 0).multiply(new T.Matrix4().makeRotationX(o.hunch || 0)).multiply(new T.Matrix4().makeTranslation(0, -1.0, 0));
+    const MU = mat.clone().multiply(U);
+    const W = q => v(q).applyMatrix4(mat).toArray(), WU = q => v(q).applyMatrix4(MU).toArray();
+    const sh0 = ult ? M.scorched : M.shell, dk = ult ? M.endo : M.shellDk, red = ult ? M.rust : M.legionRed;
+    const R = rng(Math.round(o.p[0] * 31 + o.p[2] * 17));
+    const L = (m, a, b, wx, wz, g) => k.span(m, a, b, wx, wz, g);   // a lathe part between two points
+    const band = (m, a, b, t, r) => { const p = mix(a, b, t), d = v(b).sub(v(a)).normalize().multiplyScalar(.018); k.span(m, v(p).sub(d).toArray(), v(p).add(d).toArray(), r, r, G.band); };
+    const cable = (m, a, b, r = .0045, sag = .04) => { let prev = a; for (let i = 1; i <= 4; i++) { const t = i / 4, q = mix(a, b, t); q[1] -= sag * Math.sin(t * pi); k.span(m, prev, q, r, r); prev = q; } };
+    const drip = (q, len) => { k.span(M.fluid, q, [q[0], q[1] - len, q[2] + .003], .012, .006); k.oval(M.fluid, [q[0], q[1] - len, q[2] + .003], [.005, .007, .004]); };
+    const sh = [[-.2, 1.47, -.01], [.2, 1.47, -.01]], hp = [[-.095, .95, 0], [.095, .95, 0]];
     const hands0 = o.hands || (sb ? [[-.27, .86, .04], [.27, .86, .04]] : [[-.3, .88, .1], [.3, .88, .1]]);
     const feet0 = o.feet || [[-.12, .07, 0], [.12, .07, .02]];
-    const reach = (a, c, L) => { const A = v(a), C = v(c), d = A.distanceTo(C); return d <= L ? c : A.add(C.sub(A).multiplyScalar(L / d)).toArray(); };
-    const hands = hands0.map((h, i) => reach(sh[i], h, .57)), feet = feet0.map((f, i) => reach(hp[i], f, .87));
+    const reach = (a, c, L2) => { const A = v(a), C = v(c), d = A.distanceTo(C); return d <= L2 ? c : A.add(C.sub(A).multiplyScalar(L2 / d)).toArray(); };
+    const hands = hands0.map((h, i) => reach(sh[i], h, .58)), feet = feet0.map((f, i) => reach(hp[i], f, .87));
 
-    // pelvis, waist frame, abdominal plates
-    k.plate(G.pelvis, sh0, [0, .965, .01], [.3, .17, .2]);
-    k.hex(M.under, [0, 1.0, 0], [0, 1.2, 0], .11);
-    for (let i = 0; i < 3; i++) k.plate(G.abs, i === 1 && !ult ? sh0 : dk === M.char && i === 2 ? M.char : sh0, [0, 1.07 + i * .055, .085 - i * .004], [.15 - i * .012, .045, .04], [-.12, 0, 0]);
-    for (const s of [-1, 1]) { k.plate(G.abs, dk, [s * .125, 1.13, .03], [.06, .14, .1], [0, s * .5, s * .15]); k.facet(dk, [s * .135, .94, 0], [.05, .07, .08]); }
-    // chest: one faceted shell, angled pectoral plates, the white chest lamp in a dark frame, red side accents
-    const torn = ult;
-    k.plate(G.chest, sh0, [0, 1.36, -.005], [.44, .36, .5]);
+    k.push(mat);
+    // ---- hips and legs (body frame)
+    L(sh0, [0, .86, 0], [0, 1.03, 0], .27, .2, G.pelvis);
+    L(dk, [0, .83, .04], [0, .93, .07], .1, .07, G.ring);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, Hp = hp[i], Ft = feet[i], drag = ult && i === 0;
+      const kn = ik(Hp, Ft, .44, .44, add3(Hp, [s * .06, -.4, drag ? .6 : 1.2]));
+      k.span(M.joint, Hp, add3(Hp, [s * .02, -.05, 0]), .1, .1, G.ball);
+      L(drag ? M.char : sh0, mix(Hp, kn, -.06), mix(Hp, kn, .96), .17, .18, G.thigh);
+      if (!ult) band(red, Hp, kn, .3, .175); else if (!drag) band(M.char, Hp, kn, .55, .165);
+      k.span(dk, add3(kn, [0, .03, 0]), add3(kn, [0, -.03, 0]), .1, .1, G.ball);
+      k.span(sh0, add3(kn, [0, .02, .02]), add3(kn, [0, .02, .085]), .1, .09, G.dome);   // knee cap
+      L(sh0, kn, mix(kn, Ft, .93), .14, .15, G.shin);
+      if (!ult) band(red, kn, Ft, .82, .108);
+      if (drag) { k.rod(M.steel, add3(Hp, [s * .07, -.05, -.03]), add3(kn, [s * .06, .05, -.04]), .012); cable(M.wire, add3(kn, [s * .05, .02, .03]), add3(mix(kn, Ft, .7), [s * .06, 0, .05]), .006, .05); }
+      // boot: toe forward, or dragged with the toe down
+      const pitch = (o.toe || [0, 0])[i];
+      k.push(new T.Matrix4().makeTranslation(...Ft).multiply(new T.Matrix4().makeRotationX(pitch)));
+      k.plate(G.boot, sh0, [0, -.035, .04], [.26, .095, .095], [0, -pi / 2, 0]);
+      k.box(M.joint, [0, -.083, .04], [.09, .014, .23]);
+      if (o.fly) glowJets.push(v(0, -.12, .03).applyMatrix4(new T.Matrix4().makeTranslation(...Ft).multiply(new T.Matrix4().makeRotationX(pitch))).applyMatrix4(mat).toArray());
+      k.pop();
+    }
+    // ---- upper body (bent at the waist)
+    k.push(U);
+    k.rod(M.under, [0, .98, 0], [0, 1.2, 0], .1);
+    for (let i = 0; i < 3; i++) L(i === 1 && ult ? M.char : sh0, [0, 1.02 + i * .055, .005], [0, 1.065 + i * .055, .005], .22 + i * .03, .17 + i * .012, G.ring);
+    if (!ult) L(red, [0, 1.0, .005], [0, 1.02, .005], .23, .175, G.ring);
+    L(sh0, [0, 1.16, -.01], [0, 1.58, -.01], .5, .3, G.torso);
     for (const s of [-1, 1]) {
-      if (!(torn && s < 0)) k.plate(G.pec, sh0, [s * .095, 1.42, .134], [.15, .12, .06], [-.15, s * .3, s * .08]);
-      k.box(red, [s * .175, 1.36, .07], [.025, .2, .1], [-.1, s * .5, s * .22]);
-      k.box(dk, [s * .2, 1.46, -.01], [.05, .08, .2], [0, 0, s * .4]);
+      if (!(ult && s < 0)) k.plate(G.pec, sh0, [s * .095, 1.44, .122], [.19, .15, .2], [-.08, s * .38, s * -.06]);
+      k.plate(G.flank, red, [s * .178, 1.3, .05], [.08, .15, .16], [0, s * 1.15, s * .1]);
     }
-    if (!ult) { k.box(M.joint, [0, 1.42, .148], [.12, .06, .012]); k.box(M.chestW, [0, 1.42, .155], [.08, .032, .01]); glowChest.push(W([0, 1.42, .17])); k.box(M.legionRed, [0, 1.29, .135], [.2, .018, .02], [-.2, 0, 0]); }
-    k.hex(dk, [0, 1.5, -.01], [0, 1.56, 0], .085);
-    // back: flight pack with two vents
-    k.plate(G.pack, sh0, [0, 1.36, -.15], [.27, .26, .08]); for (const s of [-1, 1]) k.box(M.joint, [s * .07, 1.27, -.19], [.06, .1, .03]);
-    // head: faceted helmet, sloped brow, cheek plates, faceplate with the lit T, ear discs
+    // the chest repulsor
+    k.drum(M.joint, [0, 1.4, .148], [.05, .025, .05], [pi / 2, 0, 0]);
+    if (!ult) { k.drum(M.chestW, [0, 1.4, .162], [.036, .01, .036], [pi / 2, 0, 0]); glowChest.push(WU([0, 1.4, .18])); }
+    else { k.drum(M.ultronEye, [0, 1.4, .158], [.02, .01, .02], [pi / 2, 0, 0]); glowChest.push(WU([0, 1.4, .17])); }
+    L(dk, [0, 1.55, -.01], [0, 1.61, -.005], .16, .14, G.ring);
+    k.plate(G.pack, sh0, [0, 1.38, -.135], [.2, .22, .09]); for (const s of [-1, 1]) k.drum(M.joint, [s * .07, 1.26, -.18], [.035, .05, .035]);
+    // ---- head
     const hd = o.head || [0, 0, 0];
-    const hm = new T.Matrix4().makeRotationFromEuler(new T.Euler(hd[0], hd[1], hd[2] || 0)).setPosition(0, 1.6, .01);
-    k.rod(M.joint, [0, 1.53, 0], [0, 1.62, .01], .045);
+    const hm = new T.Matrix4().makeRotationFromEuler(new T.Euler(hd[0], hd[1], hd[2] || 0)).setPosition(0, 1.61, .01);
     k.push(hm);
-    k.facet(sh0, [0, .14, -.02], [.1, .125, .118]);
-    k.plate(G.brow, sh0, [0, .205, .08], [.13, .05, .06], [-.35, 0, 0]);
-    k.box(red, [0, .225, -.02], [.022, .05, .2]);
-    const eye = ult ? M.ultronEye : M.eyeW;
+    L(sh0, [0, .01, -.01], [0, .28, -.01], .2, .235, G.helmet);
+    for (const s of [-1, 1]) { k.drum(dk, [s * .1, .13, -.02], [.032, .012, .032], [0, 0, pi / 2]); }
     if (!ult) {
-      k.plate(G.face, sh0, [0, .12, .1], [.13, .16, .05], [-.05, 0, 0]);
-      k.box(eye, [0, .163, .118], [.088, .014, .008]); k.box(eye, [0, .12, .119], [.012, .06, .008]);   // the T
-      k.box(M.joint, [0, .163, .116], [.1, .024, .006]); k.box(M.joint, [0, .118, .117], [.022, .068, .006]);
+      k.plate(G.face, sh0, [0, .115, .098], [.15, .19, .26]);
+      for (const s of [-1, 1]) { k.plate(G.eye, M.eyeW, [s * .036, .16, .115], [.042, .011, .03], [0, s * .12, s * -.1]); }
+      k.box(M.joint, [0, .062, .128], [.05, .004, .006]);                           // mouth line
+      for (const s of [-1, 1]) glowEyes.push([v(s * .036, .16, .123).applyMatrix4(hm).applyMatrix4(MU).toArray(), false]);
     } else {
-      // the improvised face: half the faceplate gone, the rest blistered, the eyes and a cracked T burning white
-      k.plate(G.face, sh0, [.022, .12, .097], [.09, .16, .05], [-.05, -.15, .05]);
-      k.facet(M.endo, [-.04, .13, .075], [.05, .075, .045]); k.box(M.steel, [-.05, .16, .095], [.03, .012, .02]);
-      for (const s of [-1, 1]) k.box(eye, [s * .034, .163, .117], [.036, .013, .008], [0, 0, -s * .12]);
-      k.box(eye, [.005, .11, .118], [.008, .05, .008], [0, 0, .15]);
-      drip([.06, .07, .1], .04); drip([-.01, .07, .1], .025);
+      // half the faceplate torn away: the inner frame, a burning eye in its socket, the lit mouth
+      k.plate(G.faceHalf, sh0, [.038, .115, .098], [.15, .19, .26]);
+      k.span(M.endo, [-.035, .06, .06], [-.035, .2, .07], .08, .09, G.ball);
+      for (let j = 0; j < 3; j++) k.rod(M.steel, [-.07 + j * .022, .05, .095], [-.06 + j * .02, .1, .102], .004);
+      k.rod(M.steel, [-.075, .095, .07], [-.07, .2, .08], .006);
+      for (const s of [-1, 1]) k.plate(G.eye, M.ultronEye, [s * .036, .16, s < 0 ? .105 : .115], [.042, .012, .03], [0, s * .12, s * -.1]);
+      k.box(M.mouthW, [.005, .07, .125], [.06, .008, .006], [0, 0, -.06]);
+      for (let j = 0; j < 4; j++) cable(j % 2 ? M.wire : M.wireR, [-.04 + j * .012, .04, .07], [-.05 + j * .015, -.06 - R() * .05, .08 + R() * .03], .003, .015);
+      drip([.03, .02, .11], .05); drip([-.03, .03, .1], .03);
+      for (const s of [-1, 1]) glowEyes.push([v(s * .036, .16, s < 0 ? .113 : .123).applyMatrix4(hm).applyMatrix4(MU).toArray(), true]);
+      glowEyes.push([v(.005, .07, .13).applyMatrix4(hm).applyMatrix4(MU).toArray(), true]);
     }
-    for (const s of [-1, 1]) { k.plate(G.abs, sh0, [s * .085, .1, .06], [.05, .08, .05], [0, s * .5, 0]); k.drum(dk, [s * .105, .13, -.01], [.03, .014, .03], [0, 0, pi / 2]); }
-    for (const s of [-1, 1]) glowEyes.push([v(s * .03, .163, .126).applyMatrix4(hm).applyMatrix4(mat).toArray(), ult]);
     k.pop();
-    // arms: angular pauldron with a red edge, hexagonal upper arm and forearm shells, gauntlet, articulated hand
+    // ---- arms
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, S0 = sh[i], H = hands[i], bare = ult && i === 0;
       const el = ik(S0, H, .29, .28, [s * .6, 1.0, -.5]);
-      k.plate(G.pauldron, sh0, add3(S0, [s * .035, .05, -.01]), [.15, .2, .1], [pi / 2, -s * .45, 0]);
-      k.box(red, add3(S0, [s * .07, .075, .0]), [.06, .012, .15], [0, 0, -s * .45]);
-      k.facet(dk, S0, [.06, .06, .06]);
-      if (!bare) { k.hex(sh0, S0, el, .07); k.hex(dk, mix(S0, el, .62), mix(S0, el, .7), .074); }
+      k.span(sh0, add3(S0, [s * .02, .0, 0]), add3(S0, [s * .1, .07, 0]), .19, .2, G.dome);  // pauldron
+      if (!ult) k.span(red, add3(S0, [s * .07, .045, 0]), add3(S0, [s * .085, .055, 0]), .17, .18, G.band);
+      k.span(M.joint, add3(S0, [0, .03, 0]), add3(S0, [0, -.03, 0]), .1, .1, G.ball);
+      if (!bare) { L(sh0, mix(S0, el, .05), mix(S0, el, 1), .13, .135, G.upper); if (!ult) band(red, S0, el, .75, .12); }
       else { k.rod(M.endo, S0, el, .022); k.rod(M.steel, add3(S0, [0, -.03, .03]), add3(el, [0, 0, .03]), .01); for (let j = 0; j < 4; j++) cable(j ? M.wire : M.wireR, add3(S0, [0, -.03 * j, .03]), add3(el, [(R() - .5) * .1, -.14 - R() * .18, .03 + R() * .05]), .005, .02); }
-      k.facet(M.joint, el, [.048, .048, .048]);
-      const fw = v(H).sub(v(el)).normalize();
-      if (!bare) { k.hex(sh0, el, mix(el, H, .95), .066); k.span(sh0, add3(mix(el, H, .3), [0, 0, .035]), add3(mix(el, H, .85), [0, 0, .03]), .07, .03); k.hex(dk, mix(el, H, .86), mix(el, H, .97), .07); if (!ult && i) k.box(M.legionRed, mix(el, H, .55), [.03, .03, .03]); }
-      else { k.rod(M.endo, el, H, .018); k.rod(M.steel, add3(el, [.02, 0, 0]), add3(H, [.02, 0, 0]), .008); }
-      const side = v(fw).cross(v(0, 0, 1)); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize();
-      const palm0 = v(H).addScaledVector(fw, .01).toArray(), palm1 = v(H).addScaledVector(fw, .085).toArray();
-      k.span(bare ? M.endo : sh0, palm0, palm1, .085, .045);
-      for (let j = 0; j < 4; j++) { const off = (j - 1.5) * .019, b0 = v(palm1).addScaledVector(side, off), b1 = b0.clone().addScaledVector(fw, .035), b2 = b1.clone().addScaledVector(fw, .025).add(v(0, 0, .012)); k.span(bare ? M.endo : dk, b0.toArray(), b1.toArray(), .016, .018); k.span(bare ? M.steel : sh0, b1.toArray(), b2.toArray(), .014, .016); }
-      { const t0 = v(H).addScaledVector(fw, .03).addScaledVector(side, -s * .04), t1 = t0.clone().addScaledVector(fw, .04).addScaledVector(side, -s * .01).add(v(0, 0, .02)); k.span(bare ? M.endo : sh0, t0.toArray(), t1.toArray(), .017, .019); }
-      if (!ult && !sb) { k.oval(M.chestW, v(H).addScaledVector(fw, .06).add(v(0, 0, .02)).toArray(), [.018, .018, .01]); if (o.fly || o.fire === i) glowPalms.push(W(v(H).addScaledVector(fw, .1).toArray())); }
-    }
-    // legs: hexagonal thigh with a side plate, faceted knee, shin with a front plate, wedge boots with thruster soles
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1, Hp = hp[i], Ft = feet[i];
-      const kn = ik(Hp, Ft, .44, .44, add3(Hp, [s * .06, -.4, 1.2]));
-      k.hex(sh0, mix(Hp, kn, -.04), mix(Hp, kn, .96), .088);
-      k.span(dk, add3(mix(Hp, kn, .2), [s * .07, 0, 0]), add3(mix(Hp, kn, .8), [s * .06, 0, 0]), .025, .1);
-      if (!ult) k.span(M.legionRed, add3(mix(Hp, kn, .25), [s * .085, 0, 0]), add3(mix(Hp, kn, .55), [s * .08, 0, 0]), .012, .05);
-      k.facet(dk, kn, [.056, .056, .056]); k.plate(G.shin, sh0, add3(kn, [0, .01, .06]), [.07, .08, .04]);
-      k.hex(sh0, kn, mix(kn, Ft, .9), .072); k.span(sh0, add3(mix(kn, Ft, .1), [0, 0, .05]), add3(mix(kn, Ft, .75), [0, 0, .045]), .065, .025);
-      k.hex(dk, mix(kn, Ft, .82), mix(kn, Ft, .92), .07);
-      k.plate(G.boot, sh0, add3(Ft, [0, -.025, .05]), [.24, .09, .1], [0, -pi / 2, 0]); k.box(M.joint, add3(Ft, [0, -.072, .04]), [.09, .015, .22]);
-      if (o.fly) glowJets.push(W(add3(Ft, [0, -.12, .03])));
+      k.span(M.joint, el, add3(el, [0, -.001, .001]), .085, .085, G.ball);
+      if (!bare) L(sh0, el, mix(el, H, .97), .12, .125, G.fore); else { k.rod(M.endo, el, H, .018); k.rod(M.steel, add3(el, [.02, 0, 0]), add3(H, [.02, 0, 0]), .008); }
+      if (!ult) band(red, el, H, .9, .124);
+      // hand: a rounded palm, four two-joint fingers, a thumb
+      const fw = v(H).sub(v(el)).normalize(); const side = v(fw).cross(v(0, 0, 1)); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize();
+      const palm0 = v(H).addScaledVector(fw, .005).toArray(), palm1 = v(H).addScaledVector(fw, .09).toArray();
+      k.span(bare ? M.endo : sh0, palm0, palm1, .09, .05, G.cap);
+      const curl = o.claw && i === o.claw - 1 ? .5 : .15;
+      for (let j = 0; j < 4; j++) {
+        const off = (j - 1.5) * .02, b0 = v(palm1).addScaledVector(side, off), b1 = b0.clone().addScaledVector(fw, .04).add(v(0, 0, .01)), b2 = b1.clone().addScaledVector(fw, .03 * (1 - curl)).add(v(0, -.005, .03 * curl + .008));
+        k.span(bare ? M.endo : dk, b0.toArray(), b1.toArray(), .02, .02, G.cap); k.span(bare ? M.steel : sh0, b1.toArray(), b2.toArray(), .018, .018, G.cap);
+        if (ult && !bare && j % 2) drip(b2.toArray(), .04 + R() * .04);
+      }
+      { const t0 = v(H).addScaledVector(fw, .03).addScaledVector(side, -s * .042), t1 = t0.clone().addScaledVector(fw, .04).addScaledVector(side, -s * .01).add(v(0, 0, .02)); k.span(bare ? M.endo : sh0, t0.toArray(), t1.toArray(), .02, .02, G.cap); }
+      if (!ult && !sb) { k.drum(M.chestW, v(H).addScaledVector(fw, .05).add(v(0, 0, .024)).toArray(), [.016, .004, .016], [pi / 2, 0, 0]); if (o.fly || o.fire === i) glowPalms.push(WU(v(H).addScaledVector(fw, .1).toArray())); }
     }
     if (ult) {
-      // the half-built, half-melted first body: torn chest cavity, cable looms, pistons, scorched patches, drips
-      k.plate(G.pec, M.endo, [-.085, 1.39, .14], [.15, .14, .04], [-.1, -.15, 0]);
-      for (let j = 0; j < 4; j++) k.rod(j % 2 ? M.steel : M.wire, [-.14 + j * .03, 1.46, .158], [-.12 + j * .025, 1.32, .158], .008);
-      for (let j = 0; j < 12; j++) { const a = R() * tau, m = j % 4 === 0 ? M.wireR : j % 4 === 1 ? M.wireY : M.wire; cable(m, [Math.cos(a) * .08, 1.24 + R() * .18, Math.sin(a) * .06 + .06], [Math.cos(a) * .12 + (R() - .5) * .08, .85 + R() * .3, Math.sin(a) * .1 + .09], .005, .05); }
-      for (let j = 0; j < 10; j++) { const a = R() * tau; cable(j % 3 ? M.wire : M.wireR, [Math.cos(a) * .04, 1.52, Math.sin(a) * .035], [Math.cos(a) * .07 + (R() - .5) * .06, 1.43 - R() * .1, Math.sin(a) * .05 + .06], .004, .015); }
-      for (let j = 0; j < 3; j++) k.rod(M.steel, [-.13 + j * .03, 1.45, .15], [-.11 + j * .025, 1.33, .15], .01);
-      k.rod(M.steel, [-.2, 1.44, .02], [-.27, 1.2, .07], .014);
-      for (let j = 0; j < 16; j++) k.plate(G.abs, M.char, [(R() - .5) * .36, 1.0 + R() * .5, .14 + R() * .01], [.03 + R() * .05, .02 + R() * .03, .01], [0, 0, R() * 3]);
-      for (let j = 0; j < 6; j++) { const x = .02 + R() * .14; drip([x, 1.2 + R() * .3, .14], .02 + R() * .035); }
-      for (let j = 0; j < 3; j++) k.span(M.oil, [-.06 + j * .05, 1.02, .12], [-.06 + j * .05, .9 - R() * .1, .13], .008, .004);
-      for (let j = 0; j < 6; j++) cable(j % 3 ? M.wire : M.wireY, [-.18 + (R() - .5) * .05, 1.42 - R() * .1, .04], [-.22 + (R() - .5) * .1, 1.12 + R() * .15, .08 + R() * .04], .0045, .04);
-      k.plate(G.pec, M.scorched, [.1, 1.42, .134], [.15, .12, .05], [-.25, .45, .25]);   // the one pectoral plate left, buckled
+      // the damage: the torn chest cavity, hanging cables, scorched patches, pistons, fluid running down
+      k.span(M.endo, [-.11, 1.33, .12], [-.08, 1.49, .12], .13, .06, G.ball);
+      for (let j = 0; j < 4; j++) k.rod(j % 2 ? M.steel : M.wire, [-.15 + j * .025, 1.47, .135], [-.13 + j * .022, 1.33, .14], .007);
+      for (let j = 0; j < 14; j++) { const a = R() * tau, m = j % 4 === 0 ? M.wireR : j % 4 === 1 ? M.wireY : M.wire; const s0 = [-.1 + Math.cos(a) * .05, 1.34 + R() * .12, .13]; cable(m, s0, [s0[0] + (R() - .5) * .12, .9 + R() * .3, .16 + R() * .06], .005, .06); }
+      for (let j = 0; j < 8; j++) { const a = R() * tau; cable(j % 3 ? M.wire : M.wireR, [Math.cos(a) * .05, 1.56, Math.sin(a) * .04 + .03], [Math.cos(a) * .08 + (R() - .5) * .05, 1.42 - R() * .1, Math.sin(a) * .05 + .1], .004, .02); }
+      k.rod(M.steel, [-.2, 1.44, .02], [-.27, 1.22, .07], .014);
+      L(M.char, [.0, 1.3, -.012], [.0, 1.5, -.012], .49, .29, G.ring);   // a burnt band round the chest
+      for (let j = 0; j < 8; j++) { const x = (R() - .3) * .24; drip([x, 1.2 + R() * .3, .15], .04 + R() * .08); }
+      for (let j = 0; j < 4; j++) { const x = -.08 + j * .05; k.span(M.fluid, [x, 1.3, .15], [x + (R() - .5) * .03, 1.0 - R() * .08, .16], .01, .004); }
+      k.plate(G.pec, M.scorched, [.1, 1.42, .118], [.2, .15, .35], [-.3, .5, .15]);   // the one chest plate left, buckled
     }
     if (o.number && !ult) {
       const key = o.number; if (!numberTex.has(key)) numberTex.set(key, std('#ffffff', .4, .4, { map: K.tex(K.cv(64, 32, g => { g.fillStyle = '#d9dde1'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#1b1e22'; g.font = '700 26px Roboto Condensed, Arial'; g.textAlign = 'center'; g.fillText(String(key).padStart(2, '0'), 32, 26); })) }));
-      k.box(numberTex.get(key), [-.12, 1.262, .12], [.045, .022, .004], [0, -.35, 0]);
+      k.box(numberTex.get(key), [-.13, 1.27, .125], [.045, .022, .004], [0, -.45, 0]);
     }
+    k.pop();   // upper body
     k.pop();
-    return { mat, hand: W(hands[1]), handL: W(hands[0]), chest: W([0, 1.36, 0]) };
+    return { mat, hand: WU(hands[1]), handL: WU(hands[0]), chest: WU([0, 1.36, 0]) };
   }
 
   // ---------------------------------------------------------------- the team, in party clothes
@@ -528,20 +566,20 @@
       f.traverse(o => { if (o.isMesh && o.morphTargetInfluences) o.visible = false; });   // no coat tails at the party
       const kk = kit(h[1]); mjolnir(kk, [-.02, -.13, .047], [0, 0, .25], false); kk.finish();
     });
-    // Steve: blue-grey shirt, dark trousers; going for the drone over the bar end.
-    person(S, root, 'civilian', [19.6, FL, -7.6], face(19.6, -7.6, [21, 0, -9.6]) , { pose: 'punch', outfit: 'tailored', phase: .2 }, { '#323541': '#8ea7c2', '#161922': '#3a3d44', '#513227': '#9c7a4a', ...skinMap('#e2ad88') });
-    // Tony: dark suit, dark shirt; thrown back off the drone's first blast.
-    person(S, root, 'civilian', [15.6, FL, -3.4], face(15.6, -3.4) + .3, { pose: 'crouch', outfit: 'tailored' }, { '#323541': '#2a2b30', '#161922': '#1a1b1f', '#513227': '#2b1d16', ...skinMap('#d9a07c') });
-    // Natasha: black, red shoulder-length hair; squaring up to the drone at the window.
-    person(S, root, 'civilian', [25.2, FL, 10.8], face(25.2, 10.8, [27, 0, 9.2]), { pose: 'fight', outfit: 'mj', phase: .7 }, { '#282b39': '#16161a', '#161922': '#121216', '#301c19': '#8a2f1b', ...skinMap('#efc4a6') });
+    // Steve: blue-grey shirt, dark trousers; squared up to Ultron.
+    person(S, root, 'civilian', [19.6, FL, -7.6], face(19.6, -7.6) , { pose: 'fight', outfit: 'tailored', phase: .2 }, { '#323541': '#8ea7c2', '#161922': '#3a3d44', '#513227': '#9c7a4a', ...skinMap('#e2ad88') });
+    // Tony: dark suit, dark shirt; turned to face what he built.
+    person(S, root, 'civilian', [16.6, FL, 3.6], face(16.6, 3.6), { pose: 'stand', outfit: 'tailored' }, { '#323541': '#2a2b30', '#161922': '#1a1b1f', '#513227': '#2b1d16', ...skinMap('#d9a07c') });
+    // Natasha: black, red shoulder-length hair; squaring up.
+    person(S, root, 'civilian', [25.2, FL, 10.8], face(25.2, 10.8) + .3, { pose: 'fight', outfit: 'mj', phase: .7 }, { '#282b39': '#16161a', '#161922': '#121216', '#301c19': '#8a2f1b', ...skinMap('#efc4a6') });
     // Clint: down behind the bar.
     person(S, root, 'civilian', [CUT.x + 1.45, FL, -12.6], pi / 2 + .3, { pose: 'crouch', outfit: 'casual' }, { '#e4e0d8': '#2e2c2b', '#161922': '#2f3440', '#af8049': '#5c4433', ...skinMap('#d9a07c') });
-    // Bruce: lavender shirt, backing away from it all.
-    person(S, root, 'civilian', [17.4, FL, 12], face(17.4, 12) + .4, { pose: 'gesture' }, { '#ac5237': '#7c6f93', '#c59949': '#7c6f93', '#58848b': '#7c6f93', '#43556f': '#7c6f93', '#927593': '#7c6f93', '#383b40': '#7c6f93', '#161922': '#3b3833', '#513227': '#3a2e28', ...skinMap('#cf9b7a') });
+    // Bruce: lavender shirt, turning to look.
+    person(S, root, 'civilian', [17.4, FL, 12], face(17.4, 12), { pose: 'gesture' }, { '#ac5237': '#7c6f93', '#c59949': '#7c6f93', '#58848b': '#7c6f93', '#43556f': '#7c6f93', '#927593': '#7c6f93', '#383b40': '#7c6f93', '#161922': '#3b3833', '#513227': '#3a2e28', ...skinMap('#cf9b7a') });
     // Rhodey: dark suit, in the pit, braced.
     person(S, root, 'civilian', [24.2, F, -2.8], face(24.2, -2.8), { pose: 'fight', outfit: 'tailored', phase: 1.5 }, { '#323541': '#24272f', '#161922': '#1c1d22', '#513227': '#151110', ...skinMap('#6a4330') });
     // Maria Hill: dark top and trousers, hair back; pistol out.
-    person(S, root, 'civilian', [27.4, FL, 4.2], face(27.4, 4.2, [26.4, 0, 9.4]), { pose: 'fight', outfit: 'mj', phase: 2.1 }, { '#282b39': '#262a33', '#161922': '#1b1d22', '#301c19': '#2a1a12', ...skinMap('#e8bb9a') }, f => {
+    person(S, root, 'civilian', [27.4, FL, 4.2], face(27.4, 4.2), { pose: 'fight', outfit: 'mj', phase: 2.1 }, { '#282b39': '#262a33', '#161922': '#1b1d22', '#301c19': '#2a1a12', ...skinMap('#e8bb9a') }, f => {
       const kk = kit(f.rig.hands[1]); kk.box(M.blackMetal, [0, -.02, .09], [.03, .1, .17]); kk.box(M.blackMetal, [0, -.08, .03], [.028, .1, .04], [.25, 0, 0]); kk.finish();
     });
   }
@@ -549,8 +587,10 @@
   // ---------------------------------------------------------------- the Legion turns
   function legion(S, k, root) {
     // Ultron: limping in from the lab doorway, head cocked, dragging the stripped arm.
-    robot(k, { p: [14.2, FL, 8.3], yaw: Math.atan2(16.9 - 14.2, 5.6 - 8.3) + .25, lean: .26, roll: -.13, ultron: true, head: [.32, -.15, .3],
-      hands: [[-.3, .6, -.08], [.3, 1.28, .5]], feet: [[-.16, .06, -.42], [.14, .05, .3]] });
+    // Hunched, facing the team, head up and cocked, the stripped arm hanging, the good hand clawed toward them,
+    // the left leg dragging behind with the toe down.
+    robot(k, { p: [14.2, FL, 8.3], yaw: Math.atan2(19.5 - 14.2, 1.5 - 8.3), roll: -.05, hunch: .72, ultron: true, head: [-.62, .12, .24],
+      hands: [[-.27, .86, -.18], [.3, 1.36, .48]], claw: 2, feet: [[-.16, .1, -.46], [.13, .07, .22]], toe: [.75, 0] });
     // Drone bursting in through the bar wall, arms forward.
     robot(k, { p: [CUT.x + 1.4, FL + 2.1, -.6], yaw: pi / 2 + .25, lean: .65, number: 4, fly: true,
       hands: [[-.3, 1.55, .5], [.32, 1.45, .55]], feet: [[-.15, .15, -.35], [.12, .3, -.1]] });
@@ -601,10 +641,10 @@
   // lounge, closer on Ultron and Thor, up to the lab, and back out. ?beat=0..3 pins one beat for review renders.
   function loop(S, beats, toW) {
     const qs = new URLSearchParams(location.search), q = qs.get('beat'), pin = q == null ? null : +q;
-    // ?cam=x,y,z,tx,ty,tz (tower-local) with ?beat=4: a free review camera.
-    if (qs.get('cam')) { const c = qs.get('cam').split(',').map(Number); beats[4] = { p: toW(c.slice(0, 3)), t: toW(c.slice(3, 6)) }; }
+    // ?cam=x,y,z,tx,ty,tz (tower-local) with ?beat=5: a free review camera.
+    if (qs.get('cam')) { const c = qs.get('cam').split(',').map(Number); beats[5] = { p: toW(c.slice(0, 3)), t: toW(c.slice(3, 6)) }; }
     const ss = T.MathUtils.smoothstep, saved = { p: new T.Vector3(), q: new T.Quaternion() }, mine = new T.Vector3();
-    const key = [[0, 0], [.1, 0], [.18, 1], [.32, 1], [.38, 2], [.52, 2], [.58, 3], [.7, 3], [.8, 0], [1, 0]];
+    const key = [[0, 0], [.08, 0], [.14, 1], [.26, 1], [.32, 2], [.44, 2], [.5, 3], [.62, 3], [.68, 4], [.8, 4], [.88, 0], [1, 0]];
     let cam = null, live = !matchMedia('(prefers-reduced-motion: reduce)').matches || pin != null, held = false, st = null;
     addEventListener('pointerdown', () => { if (pin == null) live = false; }, { passive: true });
     const pose = (i, j, e) => ({ p: v(beats[i].p).lerp(v(beats[j].p), e), t: v(beats[i].t).lerp(v(beats[j].t), e) });
@@ -683,6 +723,8 @@
     S.label('Iron Legion drone with the scepter', ...toW([34, 223.5, -8]));
 
     const beats = [
+      // the opening: Ultron's entrance, over the team's shoulders as they turn to him
+      { p: toW([22.4, FL + 2.1, 2]), t: toW([14.6, FL + 1.2, 7.9]) },
       { p: toW([268, 238, -205]), t: toW([6, 196, 0]) },
       { p: toW([54, 226.5, -33]), t: toW([19.5, 223.6, -.5]) },
       { p: toW([22.8, 221.1, 11.6]), t: toW([15.3, 219.8, 6.6]) },
