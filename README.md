@@ -14,6 +14,7 @@ Live at **https://616nyc.jasonindata.com** (Azure Static Web Apps, deployed from
 | `lib.js`, `city-detail.js` | City rendering: buildings, streets, trees, land and water |
 | `landmarks.js`, `towers.js`, `characters.js` | Models: landmarks, Stark/Avengers towers, character figures |
 | `scenes.js`, `scenes/`, `rebirth43.js`, `expo2010.js` | The event dioramas |
+| `mcu-sites.js` | The one list of MCU buildings on real lots by year (the Sanctum, the 200 Park Avenue towers), used by every scene and the map |
 | `data.js` | Event list and write-ups |
 | `data/` | The shared city built from NYC Open Data: `t/` tiles (detail, footprints, skyline, far boxes) read by `city.js`, `land.json`, and `s/rebirth43.json` for the 1943 waterfront |
 | `tools/` | Python scripts that build `data/` from open-data downloads |

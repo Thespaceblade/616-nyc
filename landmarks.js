@@ -874,118 +874,16 @@ window.L = (() => {
     S.add(B.mesh(std('#141618', .55, .6)));
   }
 
-  // ---------------- Sanctum Sanctorum, 177A Bleecker Street (front faces local +z)
+  // ---------------- Sanctum Sanctorum, 177A Bleecker Street
+  // There is one Sanctum: SANCTUM.model (scenes/sanctum-model.js), stood on its real lots by the MCU
+  // sites registry (mcu-sites.js). This stays for callers that want it somewhere else: the same model,
+  // centred on (x, z), front facing local +z.
   function sanctum(S, x, z, ry = 0, lit = 1) {
-    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
-    const stone=std('#977360',.88), trim=std('#cbb198',.72), iron=std('#20232a',.37,.48),
-      slate=std('#344247',.55,.32), gold=std('#c49956',.34,.58), wood=std('#50271e',.44);
-    const masonry=tex(cv(512,512,c=>{
-      const R=rng(177); c.fillStyle='#9c7966'; c.fillRect(0,0,512,512);
-      for(let j=0;j<32;j++) for(let i=-1;i<12;i++){
-        c.fillStyle=['#804433','#69382f','#793e32','#884936','#723b30'][Math.floor(R()*5)];
-        c.fillRect((i+j%2*.5)*512/12,j*16,41.5,14.8);
-      }
-    }));
-    masonry.repeat.set(4,2);
-    const brick=std('#fff',.86,0,{map:masonry,bumpMap:masonry,bumpScale:.025});
-    const glass=std('#172731',.16,.28,{emissive:'#ffad59',emissiveIntensity:.33*lit});
-    const block=(m,x,y,z,w,h,d)=>g.add(box(w,h,d,m,x,y,z));
-    block(stone,0,2.5,-.1,15,5,19.8);
-    for(let j=0;j<10;j++) for(let i=0;i<8;i++)
-      block(j%3?stone:trim,(i-3.5)*1.875,.25+j*.5,9.99,1.85,.47,.22);
-    block(brick,0,7.48,0,15,5,20);
-    // Standing seam mansard and projecting central dormer.
-    const roof=new T.BoxGeometry(15,6.9,20), p=roof.attributes.position;
-    for(let i=0;i<p.count;i++) if(p.getY(i)>0) p.setXYZ(i,p.getX(i)*.83,3.45,p.getZ(i)*.77);
-    roof.computeVertexNormals(); put(g,roof,slate,0,13.35,0);
-    for(let i=-10;i<=10;i++) for(const s of sides)
-      g.add(rod(V3(i*.73,9.9,s*10),V3(i*.606,16.8,s*7.7),.044,iron));
-    block(slate,0,11.52,8.9,7,3.42,2.6);
-    put(g,new T.CylinderGeometry(3.5,3.5,2.6,64),slate,0,13.2,8.9).rotation.x=pi/2;
-    for(const [y,w,h,d,m] of [[.2,15.4,.38,20.5,trim],[5,15.6,.23,20.6,trim],[5.19,15.24,.14,20.3,stone],
-      [9.46,15.25,.19,20.3,trim],[9.84,15.8,.23,20.85,trim],[10,16,.12,21,slate],[16.82,12.8,.24,15.8,iron]])
-      block(m,0,y,0,w,h,d);
-    for(let i=-15;i<=15;i++) block(stone,i*.48,9.63,10.19,.23,.28,.44);
-    function sash(x,y,w,h,z){
-      block(trim,x,y,z,w+.35,h+.32,.34);
-      block(iron,x,y,z+.18,w+.13,h+.1,.14);
-      block(glass,x,y,z+.26,w,h,.04);
-      for(const s of sides) block(iron,x+s*w/6,y,z+.31,.045,h,.08);
-      for(const f of [-.24,0,.24]) block(iron,x,y+h*f,z+.31,w,f?.038:.088,.08);
-      block(trim,x,y-h/2-.17,z+.16,w+.65,.17,.6);
-      block(stone,x,y+h/2+.18,z+.13,w+.57,.19,.48);
-      for(const s of sides) block(stone,x+s*w*.46,y-h/2-.39,z+.2,.18,.32,.27);
-    }
-    for(const s of sides){
-      for(const dx of [3.72,5.92]){
-        sash(s*dx,2.72,1.4,2.43,10.12);
-        for(let i=-3;i<=3;i++) block(iron,s*dx+i*.21,2.72,10.54,.042,2.46,.06);
-      }
-      for(const dx of [1.28,3.64,6]) sash(s*dx,7.37,1.45,2.92,10);
-      block(slate,5.33*s,12.35,8.8,2.42,4,2);
-      sash(s*5.33,12.46,1.58,2.69,9.79);
-      relief(g,trim,5.33*s,14.23,9.49,[[-1.38,0],[0,.88],[1.38,0]],.64);
-      block(brick,s*5.6,16.8,-5,1.37,4,1.4);
-      block(trim,s*5.6,18.79,-5,1.65,.28,1.67);
-      for(const dx of [-.35,.35]) block(wood,s*5.6+dx,19.21,-5,.44,.61,.45);
-    }
-    const panes=tex(cv(512,512,c=>{
-      const gr=c.createRadialGradient(242,270,4,256,256,260);
-      gr.addColorStop(0,'#fff8ca'); gr.addColorStop(.65,'#ffb259');gr.addColorStop(1,'#894423');
-      c.fillStyle=gr;c.fillRect(0,0,512,512);
-      c.strokeStyle='#784523';c.lineWidth=2;
-      for(let i=0;i<24;i++){
-        c.beginPath();c.moveTo(256,256);c.lineTo(256+260*Math.sin(i*pi/12),256+260*Math.cos(i*pi/12));c.stroke();
-      }
-    }));
-    put(g,new T.CircleGeometry(2.92,80),std('#573423',.17,.15,{map:panes,emissiveMap:panes,emissive:'#fff',emissiveIntensity:lit}),0,13.2,10.24);
-    for(const [r,t,m] of [[3.38,.12,trim],[3.14,.17,slate],[2.95,.11,gold],[2.81,.093,iron],[2.42,.036,iron],[1.08,.105,iron]])
-      rim(g,m,0,13.2,10.37,r,t);
-    for(let i=0;i<3;i++){
-      const a=i*tau/3, polar=(r,b)=>[r*Math.cos(a+b),13.2+r*Math.sin(a+b),10.4];
-      for(const s of sides) pipe(g,iron,.093,[polar(1.07,0),polar(1.44,s*.42),polar(2.1,s*.56),polar(2.83,s*.46)]);
-    }
-    // Fanlight, voussoirs, recessed door panels and brass hardware.
-    block(iron,0,2.94,10.17,2.67,3.2,.22);
-    put(g,new T.CircleGeometry(1.34,40,0,pi),glass,0,4.53,10.29);
-    for(let i=0;i<13;i++){
-      const a=(i+.5)*pi/13;
-      const b=box(.36,i===6?.61:.44,.55,trim,1.56*Math.cos(a),4.53+1.56*Math.sin(a),10.3);
-      b.rotation.z=a-pi/2;g.add(b);
-      if(i%2===0) g.add(rod(V3(0,4.53,10.34),V3(1.33*Math.cos(a),4.53+1.33*Math.sin(a),10.34),.028,iron));
-    }
-    rim(g,iron,0,4.53,10.35,1.32,.066,pi);
-    rim(g,gold,0,4.53,10.36,.52,.043,pi);
-    for(let i=0;i<8;i++){
-      block(stone,0,.09+i*.18,12.01-i*.17,3.8,.18,4.02-i*.34);
-      block(trim,0,.157+i*.18,14-i*.34,3.86,.055,.14);
-    }
-    for(const s of sides){
-      block(wood,s*.63,2.98,10.3,1.22,3.05,.14);
-      for(const y of [2.08,3.47]){
-        block(iron,s*.63,y,10.38,.96,y<3?.85:1.63,.06);
-        block(wood,s*.63,y,10.42,.84,y<3?.74:1.52,.08);
-      }
-      oval(g,gold,s*.17,2.77,10.5,.08,.08,.09);
-      block(trim,1.56*s,2.97,10.31,.44,3.16,.56);
-      for(const y of [1.57,4.47]) block(stone,s*1.56,y,10.31,.7,.24,.75);
-      block(iron,2.21*s,3.57,10.39,.4,.71,.51);
-      block(glass,2.21*s,3.57,10.42,.34,.55,.53);
-      put(g,new T.ConeGeometry(.42,.28,4),iron,s*2.21,4.04,10.39).rotation.y=pi/4;
-      for(let i=0;i<=14;i++){
-        const y=.18+i*.09,z=13.86-i*.17;
-        block(iron,1.8*s,y+.46,z,.044,1,.044);
-        if(i%2===0) oval(g,iron,1.8*s,y+.47,z,.069,.104,.069);
-      }
-      pipe(g,iron,.068,[[s*1.8,1.01,14.05],[s*1.8,1.1,13.86],[s*1.8,2.36,11.48],[s*1.8,2.4,10.46]]);
-      block(iron,s*1.8,.62,13.87,.15,1.19,.15);
-      oval(g,gold,s*1.8,1.26,13.87,.122,.122,.122);
-    }
-    const address=tex(cv(256,72,c=>{c.fillStyle='#211e1b';c.fillRect(0,0,256,72);c.fillStyle='#f6d399';c.font='bold 64px Georgia';c.textAlign='center';c.fillText('177A',128,59);}));
-    block(std('#fff',.38,.24,{map:address}),0,4.49,10.45,1.04,.29,.12);
-    finish(g); S.add(g);
-    glow(S, '#ffb057', 9, x + Math.sin(ry) * 10.5, 13.2, z + Math.cos(ry) * 10.5, .6 * lit);
-    return g;
+    if (!window.SANCTUM) return null;
+    const A = SANCTUM.kit(S), d = 14;
+    A.at(x + Math.sin(ry) * d / 2, 0, z + Math.cos(ry) * d / 2, ry, () => SANCTUM.model(A, { depth: d, lit: Math.max(.15, Math.min(.8, .5 * lit)) }));
+    for (const mesh of A.finish(true)) if (mesh.isInstancedMesh) mesh.frustumCulled = false;
+    return null;
   }
 
   return { sanctum, tower, grandCentral, chrysler, portal, leviathan, swarm, liberty, libertyFigure, libertyMats, oldCar, drone, unisphere, ferryHalf, arch, qship, gargantos, bus, glassTower, fireEscapes, rod, orient, V3 };

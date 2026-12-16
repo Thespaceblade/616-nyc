@@ -31,6 +31,74 @@
     // soot streaks running down from sills
     for (let i = 0; i < 26; i++) { const x = R() * 512, gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, 'rgba(10,8,6,.0)'); gr.addColorStop(.5, 'rgba(10,8,6,.10)'); gr.addColorStop(1, 'rgba(10,8,6,0)'); g.fillStyle = gr; g.fillRect(x, 0, 6 + R() * 18, 512); }
   })));
+  // Two more bonds so neighbouring buildings differ: a common bond with dark-glazed header courses and
+  // grey mortar, and an old painted brick with the paint flaking back to red.
+  const brickMap2 = () => once('brick2', () => tex(cv(512, 512, g => {
+    const R = rng(91);
+    g.fillStyle = '#4e4b49'; g.fillRect(0, 0, 512, 512);
+    const rows = 40, h = 512 / rows;
+    for (let i = 0; i < rows; i++) {
+      const header = i % 6 === 0, cols = header ? 24 : 12, w = 512 / cols;
+      for (let j = -1; j <= cols; j++) {
+        const x = (j + (i % 2) * .5) * w, l = header ? 48 + R() * 14 : 70 + R() * 24;
+        g.fillStyle = `hsl(${8 + R() * 22},${header ? 14 : 6 + R() * 10}%,${l}%)`;
+        g.fillRect(x + 1.6, i * h + 1.6, w - 3.2, h - 3.2);
+        if (R() < .07) { g.fillStyle = 'rgba(255,240,220,.12)'; g.fillRect(x + 1.6, i * h + 1.6, w - 3.2, h - 3.2); }
+      }
+    }
+    for (let i = 0; i < 14000; i++) { g.fillStyle = i % 2 ? 'rgba(15,10,8,.12)' : 'rgba(255,250,240,.06)'; g.fillRect(R() * 512, R() * 512, 1 + R() * 2, 1 + R() * 2); }
+    for (let i = 0; i < 10; i++) { const x = R() * 512, y = R() * 512, r = 30 + R() * 70, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(25,18,12,.16)'); q.addColorStop(1, 'rgba(25,18,12,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 512); }
+  })));
+  const brickMap3 = () => once('brick3', () => tex(cv(1024, 1024, g => {
+    const R = rng(23), N = 1024, rows = 72, cols = 24, h = N / rows, w = N / cols;
+    // coursed red brick underneath
+    g.fillStyle = '#6a625c'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < rows; i++) for (let j = -1; j <= cols; j++) { g.fillStyle = `hsl(${10 + R() * 14},${30 + R() * 16}%,${30 + R() * 12}%)`; g.fillRect((j + (i % 2) * .5) * w + 1.3, i * h + 1.3, w - 2.6, h - 2.6); }
+    // the old paint, on its own layer: cream, with the coursing still showing through as faint joints
+    const P = document.createElement('canvas'); P.width = P.height = N; const q = P.getContext('2d');
+    q.fillStyle = '#ddd5c6'; q.fillRect(0, 0, N, N);
+    q.fillStyle = 'rgba(90,80,70,.22)'; for (let i = 0; i <= rows; i++) q.fillRect(0, i * h - .8, N, 1.6);
+    for (let i = 0; i < rows; i++) for (let j = 0; j <= cols; j++) q.fillRect((j + (i % 2) * .5) * w - .7, i * h, 1.4, h);
+    for (let i = 0; i < 30000; i++) { q.fillStyle = i % 2 ? 'rgba(60,50,40,.07)' : 'rgba(255,255,250,.08)'; q.fillRect(R() * N, R() * N, 1 + R() * 3, 1 + R() * 3); }
+    // flaking: a few large irregular patches, each a cluster of soft blobs plus whole bricks lifted at the ragged edge
+    q.globalCompositeOperation = 'destination-out';
+    const wrap = (fn, x, y) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) fn(x + dx, y + dy); };
+    for (let k = 0; k < 4; k++) {
+      const cx = R() * N, cy = R() * N, rx = 50 + R() * 110, ry = 30 + R() * 70;
+      for (let i = 0; i < 70; i++) {
+        const a = R() * 6.283, d = Math.sqrt(R()), x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d, r = 8 + R() * 22 * (1.2 - d);
+        wrap((X, Y) => { const gr = q.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, 'rgba(0,0,0,.95)'); gr.addColorStop(.6, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(X - r, Y - r, 2 * r, 2 * r); }, x, y);
+      }
+      for (let i = 0; i < 34; i++) {
+        const a = R() * 6.283, d = .8 + R() * .5, row = Math.floor((cy + Math.sin(a) * ry * d) / h), col = Math.floor((cx + Math.cos(a) * rx * d) / w - (row % 2) * .5);
+        q.fillStyle = `rgba(0,0,0,${.5 + R() * .5})`;
+        wrap((X, Y) => q.fillRect(X, Y, w - 1, h - 1), (col + (row % 2) * .5) * w + .5, row * h + .5);
+      }
+    }
+    q.globalCompositeOperation = 'source-over';
+    g.drawImage(P, 0, 0);
+    // grime and soot running down
+    for (let i = 0; i < 40; i++) { const x = R() * N, y = R() * N, wd = 8 + R() * 26, ln = 160 + R() * 420, gr = g.createLinearGradient(0, y, 0, y + ln); gr.addColorStop(0, 'rgba(30,24,18,.22)'); gr.addColorStop(1, 'rgba(30,24,18,0)'); g.fillStyle = gr; g.fillRect(x, y, wd, ln); if (y + ln > N) g.fillRect(x, y - N, wd, ln); }
+  })));
+  // Lit rooms seen through a window: a few kinds of interior, so a facade never reads as evenly lit panels.
+  const winMap = i => once('win' + i, () => tex(cv(64, 96, g => {
+    const R = rng(300 + i), gr = (a, b) => { const q = g.createLinearGradient(0, 0, 0, 96); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
+    const kind = i % 7;
+    g.fillStyle = kind === 3 ? gr('#24314f', '#0d1120') : kind === 4 ? gr('#eef3f2', '#a9b4b0') : gr('#ffe2b0', '#9a5a2a'); g.fillRect(0, 0, 64, 96);
+    if (kind === 0 || kind === 5) { const q = g.createRadialGradient(20 + R() * 24, 22, 2, 32, 30, 40); q.addColorStop(0, 'rgba(255,250,230,.9)'); q.addColorStop(1, 'rgba(255,250,230,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 96); }
+    if (kind === 0) { g.fillStyle = 'rgba(40,22,12,.85)'; g.fillRect(0, 70, 64, 26); g.fillRect(8, 60, 30, 12); }          // sofa back, shelf
+    if (kind === 1 || kind === 6) { g.fillStyle = kind === 1 ? '#d9c39a' : '#e8e2d2'; const n = kind === 1 ? 60 : 30; for (let y = 0; y < n; y += 4) g.fillRect(0, y, 64, 2.6); }   // blinds part-way down
+    if (kind === 2) { g.fillStyle = '#5a1a14'; g.fillRect(0, 0, 18, 96); g.fillRect(46, 0, 18, 96); g.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 2; x < 64; x += 6) if (x < 18 || x > 46) g.fillRect(x, 0, 2, 96); }   // curtains
+    if (kind === 3) { const q = g.createRadialGradient(40, 56, 2, 40, 56, 34); q.addColorStop(0, 'rgba(150,200,255,.95)'); q.addColorStop(1, 'rgba(120,170,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 96); g.fillStyle = '#05070c'; g.fillRect(0, 74, 64, 22); }   // TV glow
+    if (kind === 4) { g.fillStyle = '#6a7270'; g.fillRect(0, 0, 64, 20); g.fillRect(0, 62, 64, 34); g.fillStyle = '#fff'; g.fillRect(4, 22, 56, 3); }   // kitchen, fluorescent
+    if (kind === 5) { g.fillStyle = '#14100c'; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(32 + (R() - .5) * 30, 66 + R() * 10, 3 + R() * 5, 9 + R() * 8, (R() - .5) * 1.4, 0, 7); g.fill(); } g.fillRect(22, 82, 20, 14); }   // plant on the sill
+    if (kind === 6) { g.fillStyle = 'rgba(20,12,8,.8)'; g.beginPath(); g.ellipse(36, 60, 9, 11, 0, 0, 7); g.fill(); g.fillRect(24, 68, 24, 28); }   // someone at the window
+  })));
+  const sootMap = () => once('soot', () => tex(cv(32, 128, g => {
+    const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,.5)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 128);
+    const h = g.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,1)'); h.addColorStop(.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = h; g.fillRect(0, 0, 32, 128);
+  })));
   const stoneMap = () => once('stone', () => tex(cv(256, 256, g => {
     const R = rng(9);
     g.fillStyle = '#8f8b85'; g.fillRect(0, 0, 256, 256);
@@ -118,10 +186,12 @@
     };
     const M = {
       matte: std(white, .86), paint: std(white, .55, .05), metal: std(white, .38, .72), iron: std(white, .62, .55),
-      glass: std(white, .22, .05, { envMapIntensity: .6 }), enamel: std(white, .28, .15), rubber: std(white, .92),
+      glass: std(white, .22, .05, { envMapIntensity: .6 }), pane: std(white, .3, 0, { envMapIntensity: .08 }), enamel: std(white, .28, .15), rubber: std(white, .92),
       lit: new T.MeshBasicMaterial({ color: white }),
       see: std(white, .05, .1, { transparent: true, opacity: .2, depthWrite: false, envMapIntensity: 1.5 }),
       brick: gridUV(std(white, .9, 0, { map: brickMap(), bumpMap: brickMap(), bumpScale: .045 }), 2.4),
+      brick2: gridUV(std(white, .88, 0, { map: brickMap2(), bumpMap: brickMap2(), bumpScale: .05 }), 2.7),
+      brick3: gridUV(std(white, .7, 0, { map: brickMap3(), bumpMap: brickMap3(), bumpScale: .03 }), 4.8),
       stone: gridUV(std(white, .82, 0, { map: stoneMap(), bumpMap: stoneMap(), bumpScale: .02 }), 1.6),
       tin: gridUV(std(white, .45, .4, { map: tinMap(), bumpMap: tinMap(), bumpScale: .03 }), .6),
       tile: gridUV(std(white, .35, 0, { map: floorMap() }), 1.3),
@@ -177,8 +247,8 @@
     const { x0, x1, z0, z1 } = o, W = x1 - x0, Dp = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const gh = o.ground ?? 4.3, fh = o.storey ?? 3.05, n = o.floors ?? 5, H = gh + fh * (n - 1), top = H + (o.parapet ?? .9);
     const brick = o.brick || '#8a4632', trim = o.trim || '#d8cfbf', sill = o.sill || '#b9ae9c', frameC = o.frame || '#ece6da';
-    const y0 = o.solidFrom || 0;
-    A.box(brick, cx, (top + y0) / 2, cz, W, top - y0, Dp, M.brick);
+    const y0 = o.solidFrom || 0, BM = [M.brick, M.brick2, M.brick3][o.brickStyle || 0];
+    A.box(brick, cx, (top + y0) / 2, cz, W, top - y0, Dp, BM);
     // roof: tar, coping, bulkhead, chimneys, vents
     A.box('#2c2b2a', cx, H + .05, cz, W - .5, .1, Dp - .5, M.matte);
     for (const s of sides) { A.box(sill, cx, top + .06, s > 0 ? z1 - .15 : z0 + .15, W + .04, .12, .34, M.stone); A.box(sill, s > 0 ? x1 - .15 : x0 + .15, top + .06, cz, .34, .12, Dp, M.stone); }
@@ -213,6 +283,12 @@
           for (let u = -len / 2 + .5; u <= len / 2 - .4; u += step / 2) A.box(o.corniceC || '#5c534b', u, H + .05, .3, .18, .55, .5, M.paint);
         }
       }); }
+      // weathering: repointed patches of slightly different brick, soot under the cornice and down from sills
+      for (let i = 0; i < 3 + (R() * 4 | 0); i++) {
+        const u = 1 + R() * (len - 2), y = gh + .5 + R() * (H - gh - 1.5), [x, , z] = place(u, 0, 0), pw = .8 + R() * 2.4, ph = .5 + R() * 1.6;
+        A.at(x, 0, z, ry, () => A.box(C(brick).offsetHSL((R() - .5) * .03, (R() - .5) * .1, (R() - .5) * .08), 0, y, .006, pw, ph, .02, BM));
+      }
+      { const [x, , z] = place(len / 2, 0, 0); A.at(x, 0, z, ry, () => A.card(sootMap(), 0, H - 1.2, .02, len, 2.4, { lit: true, col: '#000000' })); }
       // upper windows
       for (let fl = 1; fl < n; fl++) {
         const y0 = gh + (fl - 1) * fh + .85, wh = fh * .56, ww = Math.min(1.15, step * .52);
@@ -222,12 +298,19 @@
           A.at(x, 0, z, ry, () => {
             const lit = R() < (o.lit ?? .3), shade = R();
             A.box('#16181a', 0, y0 + wh / 2, -.06, ww, wh, .2, M.matte);                     // reveal
-            A.box(frameC, 0, y0 + wh / 2, .02, ww + .1, wh + .1, .06, M.paint);
+            // frame as four bars, so the pane and the room behind it show through the opening
+            A.box(frameC, 0, y0 + wh + .01, .02, ww + .1, .08, .06, M.paint); A.box(frameC, 0, y0 - .01, .02, ww + .1, .08, .06, M.paint);
+            for (const sd of sides) A.box(frameC, sd * (ww / 2 + .01), y0 + wh / 2, .02, .08, wh + .1, .06, M.paint);
             if (lit) {
-              const warm = ['#ffcf8a', '#ffd9a6', '#f6e6c8', '#ffc074', '#cfe0ff'][R() * 5 | 0];
-              A.box(C(warm).multiplyScalar(.22 + R() * .4), 0, y0 + wh / 2, .035, ww - .08, wh - .08, .02, M.lit);
-              if (shade < .65) A.box(['#7a5a34', '#5a2a22', '#8a8272', '#2d3f4a', '#1a1a1a'][R() * 5 | 0], 0, y0 + wh * (.8 - shade * .3), .05, ww - .08, wh * (.35 + shade * .5), .01, M.matte);
-            } else A.box(R() < .5 ? '#0e1216' : '#151a1f', 0, y0 + wh / 2, .035, ww - .08, wh - .08, .02, M.glass);
+              // a room behind the glass, at its own brightness: most dim, a few bright
+              const b = shade < .15 ? 1 : shade < .5 ? .55 + R() * .3 : .25 + R() * .3;
+              A.box('#0b0d10', 0, y0 + wh / 2, .03, ww - .08, wh - .08, .02, M.pane);
+              A.card(winMap(R() * 7 | 0), 0, y0 + wh / 2, .042, ww - .08, wh - .08, { lit: true, col: C(white).multiplyScalar(b) });
+            } else {
+              A.box(R() < .5 ? '#0e1216' : '#151a1f', 0, y0 + wh / 2, .035, ww - .08, wh - .08, .02, M.pane);
+              if (shade < .35) A.box(['#2a241e', '#3a2a22', '#1f2a30'][R() * 3 | 0], 0, y0 + wh * (.82 - shade), .045, ww - .1, wh * (.2 + shade), .01, M.matte);   // blind down, room dark
+            }
+            if (R() < .5) A.card(sootMap(), 0, y0 - .9, .03, ww * .7, 1.6, { lit: true, col: '#000000', ry: 0 });
             A.box(frameC, 0, y0 + wh / 2, .06, ww - .06, .05, .03, M.paint);              // meeting rail
             A.box(sill, 0, y0 - .06, .1, ww + .24, .1, .2, M.stone);
             A.box(o.lintel || trim, 0, y0 + wh + .14, .05, ww + .3, .26, .1, M.stone);
@@ -696,7 +779,7 @@
       A.cyl('#c9c2b0', 0, 4.8, 0, .09, 7.4, M.metal); A.box('#3a3a3a', 0, 8.3, 0, .3, .1, 2.2, M.metal);
       for (const s of [-.8, -.27, .27, .8]) { A.box('#2b2b2b', 0, 8.55, s, .22, .38, .45, M.metal, 0, 0, .5); A.box('#ffffff', -.12, 8.5, s, .02, .3, .38, M.lit, 0, 0, .5); }
     });
-    { const sp = new T.SpotLight('#eef3ff', 5, 70, .62, .6, 1); sp.position.copy(w(10.9, 8.6, 9)); sp.target.position.copy(w(-12, 2, 18)); sp.castShadow = true; sp.shadow.mapSize.setScalar(1024); sp.shadow.bias = -.0004; S.add(sp, sp.target); k.glow('#eef3ff', 7, 10.7, 8.5, 9.1, .9); }
+    { const sp = new T.SpotLight('#eef3ff', 4.2, 60, .3, 1, 1.4); sp.position.copy(w(10.9, 8.6, 9)); sp.target.position.copy(w(-15.4, 6.6, 11.6)); sp.castShadow = true; sp.shadow.mapSize.setScalar(1024); sp.shadow.bias = -.0004; S.add(sp, sp.target); k.glow('#eef3ff', 7, 10.7, 8.5, 9.1, .9); }
     A.at(2, 0, 37.2, PI, () => {   // generator trailer and screen, facing up the avenue
       A.box('#2a2c2f', 0, .9, 0, 3.4, 1.1, 1.8, M.paint); for (const t of sides) A.cyl('#111', 0, .38, t * .95, .38, .22, M.rubber, half);
       A.box('#1a1b1d', 0, 1.6, 0, .3, 1.0, .3, M.metal); A.box('#0d0e10', 0, 3.85, 0, 5.4, 3.3, .25, M.matte);
@@ -748,12 +831,12 @@
       live: (r, t, f) => { const s = Math.sin(t * 1.3); f.position.y = DD[1] + s * .1; },
     });
     if (dd) { const Pp = parts(), chip = std('#8f1622', .6); for (const [x, y, z] of [[.1, .5, .16], [-.12, .3, .15], [.06, .15, .14], [-.05, .58, .13]]) attach(dd.rig.trunk, mk(Pp.ball, chip, [.03, .02, .008]), x, y, z); }
-    k.light('#c8d8ff', 2.5, 14, -9, 6, 9);
+    k.light('#c8d8ff', 1.1, 10, -10.5, 8, 11);
     k.light('#ff6a4a', 1.2, 10, -13, 1.5, 8);
     k.mist([[-6, .6, 16], [-1, .5, 22], [4, .6, 10], [-10, .6, 28], [0, .6, -10], [-30, .6, 1], [20, .6, 1]], '#7d889a', 16, .16);
     K.rain(S, { box: [hero.x - 90, hero.x + 90, hero.z - 90, hero.z + 90, 60], n: 2600, col: '#a9b8cc' });
     k.wet([[-9, 8.7, -70, -4.5, .055], [-9, 8.7, 4.3, 70, .055], [-70, 60, -4.5, 4.3, .055]]);
-    { const eye = w(6, 12, -22).toArray(); for (const [x, z, c, o] of [[-6.95, 5, '#ffa24a', .5], [6.85, -5.4, '#ffa24a', .5], [-6.95, 31, '#ffa24a', .4], [6.85, 30, '#ffa24a', .4], [3.6, 18.5, '#ff2a3a', .5], [-2.5, 33.5, '#3a6aff', .45], [2, 36.5, '#d8e4ff', .4]]) k.streak(c, x, z, .07, 12, 2.2, eye, o); }
+    { const eye = w(14, 15, 0).toArray(); for (const [x, z, c, o] of [[-6.95, 5, '#ffa24a', .5], [6.85, -5.4, '#ffa24a', .5], [-6.95, 31, '#ffa24a', .4], [6.85, 30, '#ffa24a', .4], [3.6, 18.5, '#ff2a3a', .5], [-2.5, 33.5, '#3a6aff', .45], [2, 36.5, '#d8e4ff', .4]]) k.streak(c, x, z, .07, 12, 2.2, eye, o); }
 
     S.label('Daredevil', ...w(DD[0], 8.4, DD[2]).toArray());
     S.label('Anti-Vigilante Task Force checkpoint', ...w(0, 4.5, 27.5).toArray());
@@ -763,7 +846,7 @@
     // --- planned camera
     const W = (x, y, z) => w(x, y, z).toArray();
     const keys = [
-      { p: W(6, 12, -22), t: W(-8, 4, 14), fov: 46, hold: 11, move: 5 },          // wide: down Tenth Ave onto the checkpoint
+      { p: W(14, 15, 0), t: W(-8.5, 4.5, 17), fov: 46, hold: 11, move: 5 },          // wide: across Tenth Ave onto the checkpoint, over the street trees
       { p: W(-2, 5, 2.5), t: W(-12.6, 5.6, 11.6), fov: 42, hold: 8, move: 5 },  // push in: Daredevil dropping on them
       { p: W(-5.5, 1.5, 15.5), t: W(-11.3, 1.1, 20.4), fov: 46, hold: 7, move: 5 },     // street level: the curfew-breaker
       { p: W(1, 2.6, 23), t: W(2, 3.9, 36.8), fov: 42, hold: 7, move: 6 },           // the mayor on the screen
