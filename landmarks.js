@@ -602,7 +602,9 @@ window.L = (() => {
     return g;
   }
 
+  // The statue stands on the shared island (liberty-island.js), at true scale and facing the way it does.
   function liberty(S, x, z, sc = 1, o = {}) {
+    if (K.libertyIsland) return K.libertyIsland(S, x, z, o);
     const g = new T.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); g.rotation.y = o.ry || 0;
     const granite = std('#968d80', .9);
     const st = new T.Shape(); for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, r = i % 2 ? 46 : 62; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -986,5 +988,5 @@ window.L = (() => {
     return g;
   }
 
-  return { sanctum, tower, grandCentral, chrysler, portal, leviathan, swarm, liberty, oldCar, drone, unisphere, ferryHalf, arch, qship, gargantos, bus, glassTower, fireEscapes, rod, orient, V3 };
+  return { sanctum, tower, grandCentral, chrysler, portal, leviathan, swarm, liberty, libertyFigure, libertyMats, oldCar, drone, unisphere, ferryHalf, arch, qship, gargantos, bus, glassTower, fireEscapes, rod, orient, V3 };
 })();

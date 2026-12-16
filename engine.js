@@ -312,7 +312,7 @@
     await new Promise(r => setTimeout(r, 30));
     const small = innerWidth < 760;
     const met = K.ll(D0, 40.75352, -73.97653), san = K.ll(D0, 40.72906, -74.00057), lib = K.ll(D0, 40.68925, -74.04450);
-    const cuts = [[met, 50], [san, 9], [lib, 110]];
+    const cuts = [[met, 50], [san, 9], [lib, 320]];
     // One mesh per tile, so a landmark flight can cull whole neighborhoods.
     const tiles = [];
     for (const c of far) {
@@ -371,7 +371,7 @@
     L.liberty(S, lib[0], lib[1], 1, { ry: -2.4, copper: true });
     S.label('New Avengers Tower', met[0], 330, met[1]);
     S.label('Sanctum Sanctorum', san[0], 25, san[1]);
-    S.label('Statue of Liberty, restored copper', lib[0], 106, lib[1]);
+    S.label('Statue of Liberty, restored copper', lib[0], 97, lib[1]);
     // event pins
     S.pins = S.add(new T.Group());
     const pinM = new T.MeshBasicMaterial({ color: '#ec1d24', transparent: true, opacity: .85, depthWrite: false });
@@ -382,7 +382,7 @@
       city: ov,
       sanctum: { p: [san[0] + 45 * Math.sin(facing + .11), 22, san[1] + 45 * Math.cos(facing + .11)], t: [san[0], 12, san[1]], fov: 42 },
       tower: { p: [met[0] - 420, 260, met[1] + 560], t: [met[0], 180, met[1]], fov: 42 },
-      liberty: { p: [lib[0] - 150, 90, lib[1] - 165], t: [lib[0], 60, lib[1]], fov: 42 },
+      liberty: { p: [lib[0] + 60, 62, lib[1] + 235], t: [lib[0] - 25, 38, lib[1] - 30], fov: 42 },
     };
     return S;
   }
