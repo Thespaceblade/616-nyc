@@ -1,0 +1,36 @@
+name: Performance budget
+
+# Opens every scene in headless Chrome (software GL) and fails when one draws more triangles or calls, or
+# takes much longer to show, than tools/perf/budget.json allows. Frame rate is not checked here.
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Pages are committed unstamped; the deploy stamps them. This also proves the stamp tool can read them.
+      - name: Pages are committed unstamped
+        run: node tools/stamp.mjs --clean && git diff --exit-code -- index.html map.html
+      - name: Scenes within budget
+        run: node tools/perf/run.mjs --ci --out perf.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf
+          path: perf.json
