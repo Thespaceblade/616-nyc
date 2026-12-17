@@ -502,7 +502,7 @@
   }
 
   // ------------------------------------------------------------------ BUILD
-  SC.gargantos.build = function (S, D) {
+  SC.gargantos.build = async function (S, D) {
     const cG = Math.cos(SG), sG = Math.sin(SG);
     const toW = (x, z) => [x * cG + z * sG, -x * sG + z * cG];
     const toL = (x, z) => [x * cG - z * sG, x * sG + z * cG];
@@ -510,11 +510,13 @@
     S.streetCut = [cutW(16, .5, 13), cutW(-30, .5, 7), cutW(-10, 0, 6), cutW(-3, -3.7, 3), cutW(-9.5, 6, 5.5), cutW(-1.5, 2.5, 4)];
     S.season = 'summer';
     const hero = (x, z, h, y) => { const l = toL(x, z); return y > 0 && y < 1912 && Math.abs(l[0]) < 160 && Math.abs(l[1]) < 120; };
+    await SC._h.pause();
     // the loft buildings (before 1912) within the view take the cast-iron front
     const heroK = new Set(), key = (x, z) => x.toFixed(2) + ',' + z.toFixed(2);
     D.b.forEach(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); x /= r.length; z /= r.length; if (hero(x, z, 0, b[1])) heroK.add(key(x, z)); });
-    const B = H.base(S, D, 'sohoDay', { time: 'day', weather: 'clear', shadow: 220, at: [0, 0, 0], lit: .08, split: (x, z) => heroK.has(key(x, z)) });
+    const B = await SC._h.baseA(S, D, 'sohoDay', { time: 'day', weather: 'clear', shadow: 220, at: [0, 0, 0], lit: .08, split: (x, z) => heroK.has(key(x, z)) });
     const iron = castIron();
+    await SC._h.pause();
     // only the old loft buildings take the cast-iron front
     B.parts[0].group.traverse(o => { if (o.isMesh && o.name === 'Building walls') { o.material = iron; o.castShadow = o.receiveShadow = true; } });
     [...B.parts[0].group.children].forEach(o => { if (!/Building (walls|roofs)/.test(o.name)) B.parts[0].group.remove(o); });
@@ -525,6 +527,7 @@
     const A = workshop(root);
     const paint = std('#ffffff', .4, .2), glass = std('#ffffff', .1, .7), tyre = std('#ffffff', .9), lampM = emis('#ffffff', 1.2), redM = emis('#ffffff', .8), ironK = std('#ffffff', .55, .35), stone = std('#ffffff', .85);
 
+    await SC._h.pause();
     // ---------------- the block faces between Greene and Mercer (measured lots)
     const north = [[-30.2, -21.9, 29.2], [-21.9, -14.4, 29.7], [-14.4, -2.7, 25.0], [-2.7, 9.0, 26.9], [8.9, 31.6, 30.5]];
     const south = [[-29.7, -12.9, 29.0], [-12.9, -6.1, 7.7], [-6.1, .8, 28.4], [.7, 9.5, 28.1], [9.4, 31.5, 30.2]];
@@ -542,11 +545,13 @@
     };
     north.forEach(([a, b, h], i) => face(a, b, h, NF, 1, i));
     south.forEach(([a, b, h], i) => face(a, b, h, SF, -1, i + 2));
+    await SC._h.pause();
     // vault-light panels in the sidewalks (glass lenses in iron)
     const vaultT = canvasTex(256, 256, g => { g.fillStyle = '#4d4b47'; g.fillRect(0, 0, 256, 256); for (let y = 8; y < 256; y += 16) for (let x = 8; x < 256; x += 16) { g.fillStyle = '#9ab0b4'; g.beginPath(); g.arc(x, y, 5, 0, tau); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2, 0, tau); g.fill(); } });
     vaultT.wrapS = vaultT.wrapT = T.RepeatWrapping; vaultT.repeat.set(6, 1);
     const vaultM = std('#ffffff', .35, .4, { map: vaultT });
     for (const [x0, x1, zf, dir] of [[-29, -16, NF, 1], [10, 30, NF, 1], [-28, -14, SF, -1], [2, 9, SF, -1]]) { const v = new T.Mesh(new T.PlaneGeometry(x1 - x0, 1.2), vaultM); v.rotation.x = -Math.PI / 2; v.position.set((x0 + x1) / 2, .17, zf + dir * 2.1); v.receiveShadow = true; root.add(v); }
+    await SC._h.pause();
     // fire escapes on the Spring Street fronts
     const fireEscape = (x0, x1, h, zf, dir) => {
       const w = Math.min(6, x1 - x0 - 2), mid = (x0 + x1) / 2;
@@ -561,10 +566,12 @@
       A.box(ironK, '#17191b', mid + w / 2 - .5, 6.9, zf + dir * .9, .4, 4.2, .04);   // drop ladder
     };
     fireEscape(-21.9, -14.4, 29.7, NF, 1); fireEscape(-2.7, 9, 26.9, NF, 1); fireEscape(-29.7, -12.9, 29, SF, -1); fireEscape(.7, 9.5, 28.1, SF, -1);
+    await SC._h.pause();
     // sidewalk shed (scaffold) on the Mercer end of the south side
     { const x0 = 12, x1 = 29, zf = SF, z1 = CS + .3; A.box(std('#ffffff', .8), '#2f5a3a', (x0 + x1) / 2, 3.25, (zf + z1) / 2, x1 - x0, .25, zf - z1); A.box(std('#ffffff', .8), '#2f5a3a', (x0 + x1) / 2, 3.65, z1 + .05, x1 - x0, .7, .06);
       for (let x = x0; x <= x1; x += 2.4) { A.box(ironK, '#3f6a48', x, 1.6, z1 + .1, .12, 3.2, .12); A.box(ironK, '#3f6a48', x, 1.6, zf - .3, .12, 3.2, .12); } }
 
+    await SC._h.pause();
     // ---------------- the wedding reception: the roof court on the two-storey building, south side
     const TER = { x0: -12.7, x1: -6.3, y: 7.7, z0: SF + .2, z1: 20 };
     {
@@ -579,6 +586,7 @@
     }
     S.label('The wedding reception', ...W(-9.5, TER.y + 4.5, 12));
 
+    await SC._h.pause();
     // ---------------- traffic: stopped, wrecked, parked
     const parked = [[-26, 'sedan', '#2d3a4f'], [-20.5, 'suv', '#c9c6bf'], [-2, 'sedan', '#1b1c1f'], [3.5, 'sedan', '#7d1f1f'], [33, 'suv', '#44515a']];
     const place = (k, x, y, z, ry, rx = 0, rz = 0) => { k.position.set(x, y, z); k.rotation.set(rx, ry, rz); root.add(k); return k; };
@@ -587,27 +595,33 @@
     place(car('suv', '#e9e7e2'), 22, CAR.suv.top[5][1] + .02, -1.6, .6, 0, Math.PI);  // upside down
     place(car('sedan', '#f2b51d', { taxi: 1 }), 29, 0, 1.5, -.12);
     place(car('van', '#f2b51d', { taxi: 1 }), -44, 0, 1.2, 0); place(car('sedan', '#3a3f46'), -50, 0, -1.3, .03);
+    await SC._h.pause();
     // the car the invisible thing throws at the start
     const thrownCar = new T.Group(); root.add(thrownCar);
     { const k = car('sedan', '#8b8f94'); k.position.y = -.75; thrownCar.add(k); }
 
+    await SC._h.pause();
     // ---------------- the bus (two halves)
     const busL = busHalf(-1), busR = busHalf(1); root.add(busL, busR);
     S.label('The bus', ...W(-30, 4.5, 0));
 
+    await SC._h.pause();
     // ---------------- the lamp pole Strange tears out, and the stump it leaves
     const LP = [-3, CN + .45];
     const pole = lampPole(); root.add(pole);
     const stump = new T.Mesh(new T.CylinderGeometry(.16, .22, .5, 8), std('#585c60', .5, .5)); stump.position.set(LP[0], .25, LP[1]); root.add(stump);
 
+    await SC._h.pause();
     // ---------------- Gargantos
     const G = buildGargantos(S, root);
     S.label('Gargantos', ...W(14, 20, .5));
     const BC = V(14, 9.5, .6);
     const pool = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshPhysicalMaterial({ color: '#4a5a1c', roughness: .1, clearcoat: 1, transparent: true, opacity: .85 })); pool.rotation.x = -Math.PI / 2; pool.position.set(16, .19, .8); pool.scale.set(.01, .01, 1); root.add(pool);
+    await SC._h.pause();
     // arm bases on the underside ring, in body space (forward = +z)
     const ARM = [25, -25, 70, -70, 130, -130, 180, 100].map(d => d * Math.PI / 180);
 
+    await SC._h.pause();
     // ---------------- cast
     const shown = (f, v) => { if (f) f.visible = v; };
     const tuxStand = person(S, root, -9.3, TER.y + .06, TER.z0 + .8, { outfit: 'tux', ry: Math.PI, pose: 'watch', skin: '#e0b494', hair: '#3a2c24' });
@@ -618,6 +632,7 @@
     const wong = fig(S, root, 'wong', -15.5, 0, -2.2, { pose: 'cast', ry: Math.PI / 2 + .15 });
     const amRun = person(S, root, 0, 0, 1.8, { outfit: 'chavez', pose: 'run', ry: -Math.PI / 2, skin: '#b07a55', hair: '#1c1512' });
     const amHide = person(S, root, -14.6, 0, 1.9, { outfit: 'chavez', pose: 'crouch', ry: Math.PI / 2 - .3, skin: '#b07a55', hair: '#1c1512' });
+    await SC._h.pause();
     // Christine and the wedding guests at the parapet
     person(S, root, -8.1, TER.y + .06, TER.z0 + .85, { outfit: 'gown', ry: Math.PI, pose: 'hold', skin: '#ecc4a6', hair: '#9b7448' });
     const guests = [];
@@ -628,12 +643,14 @@
       if (f && i % 3 === 0) repaint(f, { '#282b39': std(['#7a2a3a', '#2a4a6a', '#c8a27a', '#1c4a3a'][i % 4], .6) });
       guests.push(f);
     }
+    await SC._h.pause();
     // people running from it
     const runners = [];
     for (let i = 0; i < 16; i++) {
       const lane = [CN - 1.4, CS + 1.5, CN - .6, CS + .8, 1.0][i % 5], f = fig(S, root, 'civilian', 0, 0, lane, { outfit: ['casual', 'tailored', '', 'student', ''][i % 5], pose: 'run', ry: -Math.PI / 2, phase: R() * 6 });
       runners.push({ f, x0: 4 - R() * 10, v: 3.6 + R() * 1.6, ph: R() * 20, lane });
     }
+    await SC._h.pause();
     // people who stopped to look, at Greene and Mercer
     for (let i = 0; i < 12; i++) {
       const west = i < 7, x = west ? -38 - R() * 6 : 44 + R() * 5, z = (R() - .5) * 12;
@@ -643,6 +660,7 @@
     S.label('Greene Street', ...W(-37, 8, -18));
     S.label('Mercer Street', ...W(42, 8, -18));
 
+    await SC._h.pause();
     // ---------------- spells
     const spellG = (col, r, spin) => { const g = new T.Group(); root.add(g); K.spell({ add: o => g.add(o), up: f => S.up(f) }, 0, 0, 0, r, { col, spin }); g.visible = false; return g; };
     const saw = spellG('#ff8a24', 2.1, 9); saw.position.set(STR.x + 1.4, 2.0, STR.z); saw.rotation.y = Math.PI / 2;
@@ -650,10 +668,12 @@
     const lift = spellG('#ffa040', 1.2, 2.5);
     const portal = new T.Group(); root.add(portal); portal.position.set(-19.5, 1.25, -2.2); portal.rotation.y = Math.PI / 2;
     { const n = 420, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = i / n * tau, r = 1.25 + (Math.random() - .5) * .1; p.set([Math.cos(a) * r, Math.sin(a) * r, 0], i * 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); portal.add(new T.Points(g, new T.PointsMaterial({ color: '#ffb040', size: .09, map: K.dotTex || null, transparent: true, blending: T.AdditiveBlending, depthWrite: false }))); portal.add(K.glow({ add: o => portal.add(o) }, '#ff9a30', 4, 0, 0, 0, .5)); }
+    await SC._h.pause();
     // spell whips: glowing tubes, rewritten every frame
     const whipM = new T.MeshBasicMaterial({ color: '#ffc46a', transparent: true, opacity: .95, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     const glowM = new T.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: .32, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     const whips = [0, 1, 2].map(() => { const w = liveTube(28, 8, whipM, '#ffffff', '#ffffff'), h = liveTube(28, 8, glowM, '#ffffff', '#ffffff'); w.mesh.castShadow = h.mesh.castShadow = false; root.add(w.mesh, h.mesh); w.halo = h; return w; });
+    await SC._h.pause();
     // ichor when the pole goes in; dust and grit where arms hit the street
     const burstN = 600, burstG = new T.BufferGeometry(), burstP = new Float32Array(burstN * 3), burstV = [];
     for (let i = 0; i < burstN; i++) burstV.push(V(Math.random() - .5, Math.random() * .8, Math.random() - .5).normalize().multiplyScalar(2 + Math.random() * 7));
@@ -663,12 +683,14 @@
     for (let i = 0; i < dustN; i++) { const a = Math.random() * tau, r = 3 + Math.random() * 12; dustP.set([16 + Math.cos(a) * r, Math.random() * 4, .5 + Math.sin(a) * r * .45], i * 3); }
     dustG.setAttribute('position', new T.BufferAttribute(dustP, 3));
     const dust = new T.Points(dustG, new T.PointsMaterial({ color: '#cfc4b0', size: 2.4, map: K.smokeTex || null, transparent: true, opacity: .22, depthWrite: false })); root.add(dust);
+    await SC._h.pause();
     // the severed arm
     const cutArm = liveTube(30, 14, G.skin, '#56653a', '#d3c6a0', 3); root.add(cutArm.mesh);
     { const pts = []; for (let i = 0; i < 30; i++) { const u = i / 29; pts.push(V(4 + u * 7.5, .35 + Math.sin(u * 9) * .08, 3.4 - Math.sin(u * 4.2) * 1.6 + u * .4)); } cutArm.update(pts, u => lerp(.55, .07, u), V(0, -1, 0)); }
 
     A.finish();
 
+    await SC._h.pause();
     // ---------------- animation
     const frozen = Q.has('vt') ? +Q.get('vt') : null;
     const clock = t => frozen ?? (t % LOOP);
@@ -830,6 +852,7 @@
       for (const r of runners) if (r.f) { const x = r.x0 - ((t * r.v + r.ph * r.v) % 52); r.f.position.x = x; r.f.visible = x > -46; }
     });
 
+    await SC._h.pause();
     // ---------------- camera: a planned 48 s loop with push-ins; any drag hands the camera to the viewer
     const KEYS = {
       open: [[-78, 15, 1.2], [12, 9, .5], 40],

@@ -535,14 +535,15 @@
   // Planned loop (shared with the Roosevelt Island scene).
   const beats = (S, keys) => SC.roosevelt.beats(S, keys);
 
-  SC.dodc = { at: [LAT, LON], r: 500, sky: 1500, build(S, D) {
+  SC.dodc = { at: [LAT, LON], r: 500, sky: 1500, async build(S, D) {
     S.year = 2028; S.key = 'dodc'; S.season = 'summer';
     piers.length = 0; bars.length = 0;
+    await SC._h.pause();
     // 26 Federal Plaza's lot (its centroid in this frame) gives way to the DODC tower.
     const lot = [-3, -21];
     const site = new T.Group(); site.position.set(12, 0, -8); site.rotation.y = -.57; S.add(site); site.updateMatrixWorld(true);
     const toW = (x, y, z) => V(x, y, z).applyMatrix4(site.matrixWorld).toArray();
-    base(S, D, 'bndMorning', { cut: [[lot[0], lot[1], 30]], shadow: 260, at: [12, 40, -8] });
+    await SC._h.baseA(S, D, 'bndMorning', { cut: [[lot[0], lot[1], 30]], shadow: 260, at: [12, 40, -8] });
     const hz = tower(S, site);
     smoke(S, site, [FRONT + 1, 90, hz]);
     const { hip } = fall(S, site, hz);
@@ -553,6 +554,7 @@
     lab('The Savage Hulk', FRONT + 2, hip.y + 3, hz);
     lab('Spider-Man', FRONT + 5.2, hip.y + 1, hz - 3);
 
+    await SC._h.pause();
     // Wide from over Foley Square; the breach; close on the fall; behind the crowd at the cordon; back.
     const WIDE = [toW(185, 78, 30), toW(FRONT, 56, 0), 42];
     const BREACH_V = [toW(FRONT + 40, 92, hz - 30), toW(FRONT, 88, hz), 36];
@@ -567,5 +569,5 @@
     beats(S, [[0, WIDE], [10, WIDE], [17, BREACH_V], [25, BREACH_V], [31, FALL], [43, FALL_C], [50, STREET], [61, STREET], [70, WIDE]]);
   } };
   // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
-  { const d = SC.dodc, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
+  { const d = SC.dodc, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); SC._h?.batchScene?.(S); }; }
 })();

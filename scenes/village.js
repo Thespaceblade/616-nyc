@@ -332,16 +332,18 @@
 
   // ---------------------------------------------------------------- the scene
   SC.village.data = 'sanctum';
-  SC.village.build = function (S, D) {
+  SC.village.build = async function (S, D) {
     S.camPlanned = true;
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
+    await SC._h.pause();
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
     // After the film frame (the heroes turn the corner and look up the side street): the ring stands edge-on to Thompson,
     // its plane along the street just west of it (RU), low, its bottom about rooftop height, its emitter over
     // Washington Square South (W 4th Street) at RV. From the corner its near rim rises huge on the left.
     const TU = 151.75, RU = 106, RV = 248, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
-    const B = base(S, D, 'village18', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 330, at: st(150, 0, 0) });
+    const B = await SC._h.baseA(S, D, 'village18', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 330, at: st(150, 0, 0) });
+    await SC._h.pause();
     // Bleecker Street and Washington Square are the city's own (districts/greenwich.js); the stretch under the ship is left
     // clear for this scene's wrecks. The Sanctum comes from the MCU registry.
     const under = st(172, 0, 0), thom = st(TU, 0, 55), low = st(RU, 0, RV - 14);
@@ -349,6 +351,7 @@
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
 
+    await SC._h.pause();
     // --- the Q-ship, upright and edge-on to Thompson Street, its axis across the street (along Bleecker), the keel-fin
     // swung to the south side so it hangs toward the corner; the emitter 30 m over W 4th Street. It holds station with a
     // slow heave and a faint roll, its lights breathing round the ring.
@@ -361,17 +364,22 @@
     const bp = st(RU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
     shipDust(S, q, st, [RU, RV]);
 
+    await SC._h.pause();
     // --- wrecked and thrown cars between the two sides
     const wreck = [[126, -2.6, .5, 0], [131, 2.6, -.9, 0], [158.5, -4.6, 2.6, PI], [171, 5.4, .2, 0], [176, -5.2, .9, 0], [208, 3.6, -.6, 0], [216, -3.6, 1.9, 0]];
     wreck.forEach(([u, v, a, roll], i) => { const [x, , z] = st(u, 0, v); SANCTUM.car(A, ['sedan', 'taxi', 'suv', 'nv200', 'sedan', 'van', 'sedan'][i], x, z, ry + a, SANCTUM.CAR[i % SANCTUM.CAR.length], { rz: roll }); });
+    await SC._h.pause();
     // parked cars along the curbs east of Thompson, left where they were
     for (let u = 162; u < 228; u += 6.3) for (const v of [Sx.curbN - 1.15, Sx.curbS + 1.15]) { if (R() < .3) continue; const [x, , z] = st(u, 0, v); SANCTUM.car(A, R() < .2 ? 'taxi' : R() < .3 ? 'suv' : 'sedan', x, z, ry + (R() - .5) * .3, SANCTUM.CAR[Math.floor(R() * 11)]); }
+    await SC._h.pause();
     // debris: asphalt slabs, bricks, paper
     for (let i = 0; i < 160; i++) { const u = 146 + R() * 76, v = (R() - .5) * 16, [x, , z] = st(u, 0, v); const s = .06 + R() * .28; A.box(R() < .5 ? '#3c3c3e' : R() < .5 ? '#8a5040' : '#b9b2a4', x, s * .3, z, s * 1.6, s * .5, s, 'matte', R(), R() * 3, R()); }
     for (let i = 0; i < 80; i++) { const u = 100 + R() * 130, v = (R() - .5) * 18, [x, , z] = st(u, 0, v); A.box('#ece8dc', x, .02, z, .3, .005, .22, 'cloth', 0, R() * 3, 0); }
+    await SC._h.pause();
     // Thompson Street north of the corner, where they come down: two wrecks, slabs and paper
     [[TU - 2.2, 48, .3, 'taxi'], [TU + 2.3, 63, -.4, 'sedan']].forEach(([u, v, a, k], i) => { const [x, , z] = st(u, 0, v); SANCTUM.car(A, k, x, z, ry + half + a, SANCTUM.CAR[(i + 3) % SANCTUM.CAR.length]); });
     for (let i = 0; i < 120; i++) { const u = TU + (R() - .5) * 7, v = 10 + R() * 90, [x, , z] = st(u, 0, v); const s = .06 + R() * .28; A.box(R() < .5 ? '#3c3c3e' : R() < .5 ? '#8a5040' : '#b9b2a4', x, s * .3, z, s * 1.6, s * .5, s, 'matte', R(), R() * 3, R()); }
+    await SC._h.pause();
     // street furniture at the corner, after the film frame: light poles with blue banners, a ONE WAY sign, and the
     // corner's traffic signal on its mast arm (the head swings in the ship's wind, below)
     const pole = (u, v, h) => { const [x, , z] = st(u, 0, v); A.cyl('#3b3f3d', x, h / 2, z, .11, h, 'metal', 0, 0, 10); A.cyl('#3b3f3d', x, .25, z, .2, .5, 'metal', 0, 0, 10); return [x, z]; };
@@ -385,6 +393,7 @@
       for (const a of [0, PI / 2, PI, -PI / 2]) { const dx = Math.sin(a) * .26, dz = Math.cos(a) * .26; Ak.box('#b5672e', dx, -.62, dz, .34, 1.05, .34, 'matte', 0, a, 0); for (let k = 0; k < 3; k++) Ak.cyl(k === 0 ? '#ff3a24' : '#2a1a12', dx * 1.75, -.28 - k * .34, dz * 1.75, .1, .05, k === 0 ? 'lit' : 'matte', PI / 2, 0, 10); }
       Ak.box('#3b3f3d', 0, -.04, 0, .06, .1, .06, 'metal'); Ak.finish(false); }
     { const c = st(153.5, 0, 11); sig.position.set(c[0], 6.52, c[2]); sig.rotation.y = ry; S.add(sig); }
+    await SC._h.pause();
     // grey dust and paper blowing down Thompson toward the corner, and banks of dust rolling along it
     const pn = 240, paper = new T.InstancedMesh(new T.PlaneGeometry(.28, .21), new T.MeshStandardMaterial({ color: '#eae6da', roughness: .9, side: T.DoubleSide }), pn), pd = [];
     for (let i = 0; i < pn; i++) pd.push([TU + (R() - .5) * 14, R() * 150, R() * R() * 14, R(), .6 + R() * .8]);
@@ -412,6 +421,7 @@
     }
     A.finish(true);
 
+    await SC._h.pause();
     // --- cars Maw is holding in the air, turning slowly
     const lifted = [];
     for (const [u, v, y, k] of [[TU + 2.2, 24, 7.5, 'sedan'], [TU - 3, 28, 11.5, 'taxi'], [TU + 3.2, 16, 4.6, 'suv']]) {
@@ -421,6 +431,7 @@
     const chunks = new T.InstancedMesh(new T.IcosahedronGeometry(.6, 0), std('#fff', .9), 40), cm = new T.Matrix4(), cq = new T.Quaternion(), ce = new T.Euler();
     const cdat = []; for (let i = 0; i < 40; i++) { cdat.push([TU + (R() - .5) * 10, 14 + R() * 20, 1 + R() * 12, .15 + R() * .5, R() * 6]); chunks.setColorAt(i, C(['#3e3d3c', '#5b5852', '#8a5644', '#a39d90'][i % 4])); }
     chunks.castShadow = true; S.add(chunks);
+    await SC._h.pause();
     // --- the arrival, on the camera loop's clock: Maw and Cull come down the beam from the emitter, step out to their
     // places, Maw lifts the cars; at the end of the loop the beam flares and takes them back up. A pinned camera beat
     // (?beat=) holds the moment it shows: 1 the descent, 2 just under the emitter, any other one the fight.
@@ -429,6 +440,7 @@
     const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const clock = t => pin != null ? ({ 1: 11, 2: 6 }[pin] ?? 55) : still ? 55 : t % LOOP;
     const order = { maw: null, cullDown: null, cull: null };
+    await SC._h.pause();
     // a point a fraction f of the way along a polyline of world points (east along W 4th, then down Thompson)
     const along = (pts, f) => { const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { L.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])); tot += L[i - 1]; }
       let d = f * tot, i = 0; while (i < L.length - 1 && d > L[i]) { d -= L[i]; i++; } const k = L[i] ? Math.min(1, d / L[i]) : 1; return [mix(pts[i][0], pts[i + 1][0], k), 0, mix(pts[i][2], pts[i + 1][2], k)]; };
@@ -445,6 +457,7 @@
       chunks.instanceMatrix.needsUpdate = true;
     });
 
+    await SC._h.pause();
     // --- the fight: heroes at the Bleecker corner looking north up Thompson; the Black Order come down the street
     const face = (u0, v0, u1, v1) => { const a = st(u0, 0, v0), b = st(u1, 0, v1); return Math.atan2(b[0] - a[0], b[2] - a[2]); };
     const fig = (fn, u, v, y, to, o) => { const [x, , z] = st(u, 0, v); return fn(S, x, z, { y, ry: face(u, v, to[0], to[1]), ...o }); };
@@ -466,11 +479,13 @@
       for (let i = 0; i < 8; i++) { const u = 92 + R() * 50, v = (R() - .5) * 15; at('civilian', u, v, 0, [u - 30, v + (R() - .5) * 8], 'run', { phase: R() * 6, lod: u < 120 ? 1 : 0 }); }
       for (let i = 0; i < 5; i++) { const u = 60 + R() * 30, v = (R() - .5) * 15; at('civilian', u, v, 0, [u + 20, v], 'watch', { lod: 1 }); }
     }
+    await SC._h.pause();
     // shields: Strange's great mandala in front of the group, Wong's beside it
     const sh = (u, v, y, r, col, spin) => { const [x, , z] = st(u, 0, v); K.spell(S, x, y, z, r, { ry, col, spin }); };
     sh(FRONT, 0, 1.6, 1.6, '#ff9a30', .9);
     sh(FRONT - 1.4, 4, 1.5, 1.3, '#ffb042', -.7);
 
+    await SC._h.pause();
     // --- dust and paper blowing west down Bleecker
     const n = 900, dpos = new Float32Array(n * 3), dd = [];
     for (let i = 0; i < n; i++) dd.push([R() * 140, (R() - .5) * 17, R() * R() * 9, R()]);
@@ -483,6 +498,7 @@
     S.label('Q-ship', ...st(RU, qc[1] + q.userData.outer + 20, RV));
     S.label('Thompson Street', ...st(151, 14, -12));
 
+    await SC._h.pause();
     // --- camera. The opening reproduces the film frame: round the corner from Bleecker, at street level on Thompson's
     // east side, looking north up the side street with the ring's near rim and keel rising huge on the left through
     // the dust. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays in the street.
@@ -499,6 +515,7 @@
       { p: st(TU + 40, 140, -380), t: st(RU, 150, RV), fov: 50 },             // 7 edge-on from the south, the keel toward us
     ]);
     S.near = .3;
+    await SC._h.pause();
     // The establishing shot looks up from the street, past the viewer's usual polar limit: each view that shows this
     // scene lets the orbit go that far (as the Incursion does for its flat shot).
     const adopted = new WeakSet();

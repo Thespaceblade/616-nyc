@@ -222,20 +222,22 @@
   }
 
   SC.josie.data = 'kitchen';
-  SC.josie.build = function (S, D) {
+  SC.josie.build = async function (S, D) {
     const { base } = SC._h;
     const k = HK.kit(S, D, I_JOSIE), F = k.F, w = F.w;
+    await SC._h.pause();
     // Footprints whose centre falls on the hand-built block are left out of the real neighbourhood.
     const inv = new T.Matrix4().copy(F.O).invert(), tmp = new T.Vector3();
     const onBlock = (x, z) => { tmp.set(x, 0, z).applyMatrix4(inv); return tmp.x > BLOCK[0] - .5 && tmp.x < BLOCK[1] + .5 && tmp.z > BLOCK[2] - .5 && tmp.z < BLOCK[3] + .5; };
     const hero = w(20, 0, -10);
-    base(S, D, 'hkJosie', { shadow: 120, at: hero.toArray(), wet: true, lit: 1.5, filter: (x, z) => !onBlock(x, z), land: { rough: .25, metal: .5, land: '#25272b' } });
+    await SC._h.baseA(S, D, 'hkJosie', { shadow: 120, at: hero.toArray(), wet: true, lit: 1.5, filter: (x, z) => !onBlock(x, z), land: { rough: .25, metal: .5, land: '#25272b' } });
     S.near = .2;
     const R = rng(48);
     const A = HK.workshop(S, F.O), M = A.M;
     josie(A, k, R);
     neighbours(A, R);
 
+    await SC._h.pause();
     // ---------------- the street
     const lamps = [[9.3, -17, -half], [31, -5.5, 0], [9.3, 6.2, -half], [-12.6, -14, half]];
     for (const [x, z, ry] of lamps) { HK.streetlamp(A, x, z, ry); const p = new T.Vector3(0, 9.2, 2.75).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(new T.Vector3(x, 0, z)); k.light('#ffa24a', 2.8, 26, p.x, p.y - .3, p.z); k.glow('#ffad5a', 4.2, p.x, p.y, p.z, .5); }
@@ -244,9 +246,11 @@
     HK.trash(A, 33, -9.6, 8, R); HK.trash(A, 12.3, -31.5, 6, R);
     HK.steamStack(A, S, k, 2.5, -2, R);
     k.steam(S, w(26, 0, -1.5), .9);
+    await SC._h.pause();
     // newspaper boxes and a bike rack by the corner
     for (const [i, c] of [[0, '#c8102e'], [1, '#1d4f91'], [2, '#f2f0ea']]) A.box(c, 10.2, .55, -12.4 - i * .6, .45, 1.1, .5, M.paint);
     for (let i = 0; i < 3; i++) A.rod('#888', [10, 0, -34 - i * 1.1], [10, .85, -34.2 - i * 1.1], .03, M.metal);
+    await SC._h.pause();
     // parked cars; a cruiser rolling up the avenue, lights going
     const pal = ['#1d1f23', '#c9ccd1', '#6b0f14', '#22344f', '#e8e6e0', '#3d4246', '#7a7f85'];
     const pc = (x, z, ry) => HK.car(A, x, z, ry, { col: pal[R() * pal.length | 0], type: R() < .3 ? 'suv' : 'sedan', lights: false });
@@ -260,6 +264,7 @@
     k.flash(flash);
     HK.car(A, -6.5, -30, half, { type: 'taxi', col: '#f2c318' });
 
+    await SC._h.pause();
     // ---------------- across 48th Street: Bullseye's nest on the roof of the low building
     const RY = 10.5;
     A.at(21.5, RY, 8.95, 0, () => {
@@ -271,19 +276,23 @@
     });
     A.finish();
 
+    await SC._h.pause();
     // ---------------- people
     const P = (x, y, z) => w(x, y, z);
+    await SC._h.pause();
     // Foggy, down on the sidewalk outside the door, head in Karen's lap
     HK.pose(S, 'civilian', P(16.1, .3, -7.5), F.ry(-half), { outfit: 'tailored',
       set: (r, f) => { dressFoggy(f); f.rotation.set(-half + .12, F.ry(-half), 0, 'YXZ'); r.arms[0].reach(-.3, .2, .12); r.arms[1].reach(.18, .32, .22); r.legs[1].rotation.x = -.3; r.knees[1].rotation.x = .5; r.head.rotation.x = -.35; r.head.rotation.y = .5; } });
     HK.pose(S, 'civilian', P(18.55, .16, -7.5), F.ry(-half - .1), { outfit: 'mj',
       set: (r, f) => { dressKaren(f); r.body.position.y = -.5; for (const i of [0, 1]) { r.legs[i].rotation.x = .25; r.knees[i].rotation.x = 1.75; r.feet[i].rotation.x = .9; } r.trunk.rotation.x = .78; r.head.rotation.x = .2; r.arms[0].reach(-.16, .02, .5, -1, -1, 0); r.arms[1].reach(.14, -.05, .55, 1, -1, 0); } });
+    await SC._h.pause();
     // Bullseye, thrown off the roof, falling past the second floor toward the street behind Karen
     // He goes out over the sidewalk, well clear of the fire escape (x 12.8-18.1), toward the spot behind Karen.
     const by = 5.0;
     const bull = HK.pose(S, 'bullseye', P(21.4, by, -6.5), F.ry(-.3), { pose: 'fall' });
     if (bull) { bull.rotation.set(-1.15, F.ry(-.3), .35, 'YXZ'); S.up(t => { bull.position.y = by + Math.sin(t * 1.1) * .06; }); }
     { const pool = new T.Mesh(new T.CircleGeometry(.5, 20), std('#2a0306', .15, .1)); pool.rotation.x = -half; pool.scale.set(1.3, .8, 1); pool.position.copy(w(17.1, .186, -7.6)); S.add(pool); }
+    await SC._h.pause();
     // Daredevil up on the parapet coping, the throw just finished, arms still out over the street
     HK.pose(S, 'daredevil', P(21.4, TOP + .12, -10.4), F.ry(.08), {
       set: r => {
@@ -292,11 +301,13 @@
         r.body.position.y = -.1; r.body.position.z = -.05;
         r.arms[0].reach(-.2, .36, .56, -1, -1, 0); r.arms[1].reach(.24, .28, .55, 1, -1, 0);
       } });
+    await SC._h.pause();
     // Cherry out of the roof door; a regular in the bar door; the bartender up from behind the bar
     HK.pose(S, 'civilian', P(23.2, H + .06, -15.6), F.ry(-.25), { outfit: 'casual', set: r => { r.arms[1].reach(.26, .4, .35, 1, -1, -.3); r.legs[0].rotation.x = -.3; r.knees[0].rotation.x = .2; } });
     HK.pose(S, 'civilian', P(14.25, .2, -10.6), F.ry(.3), { set: r => { r.arms[0].reach(-.3, .45, .2); r.trunk.rotation.x = .12; } });
     HK.pose(S, 'civilian', P(25.4, .2, -20), F.ry(-half), { outfit: 'tailored', set: r => { r.body.position.y = -.25; r.legs[0].rotation.x = -.7; r.knees[0].rotation.x = 1; r.legs[1].rotation.x = -.7; r.knees[1].rotation.x = 1; r.arms[0].reach(-.2, .3, .4); r.arms[1].reach(.2, .3, .4); } });
     HK.pose(S, 'civilian', P(18.3, .2, -14.8), F.ry(2.4), { pose: 'crouch' });
+    await SC._h.pause();
     // roof-door light on Daredevil and Cherry; cold moon fill
     k.light('#ffd8a0', 2.2, 9, 23.5, H + 2, -16.2); k.glow('#ffd8a0', 2, 23.2, H + 1.4, -15.3, .5);
     k.light('#9ab0ff', 2.2, 14, 21, H + 2.5, -6.5);

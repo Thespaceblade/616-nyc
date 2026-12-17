@@ -459,10 +459,11 @@
   const TL = { sink: [9, 15], grab: [13, 16.5], rise: [16.5, 23], wind: [31, 32.3], rel: 32.8, fly: 2.6, jump: [33.0, 34.2], swap: 39.5, swat: [39.6, 40.8], tip: [40.8, 42.8], reach: [44.3, 48.3], nano: [45.5, 53], blue: 53.5, haul: [48, 54], gob: [54, 64], bomb: 57.6, land: 59.4 };
 
   // ------------------------------------------------------------------ the scene
-  SC.bridge.build = function (S, D) {
+  SC.bridge.build = async function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
     const origLand = D.land.map(p => { const r = K.toPts(p[0]); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; r.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return { r, holes: p.slice(1).map(K.toPts), b: [x0, x1, z0, z1] }; });
     const dry = (x, z) => origLand.some(({ r, holes, b }) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && pip(x, z, r) && !holes.some(h => pip(x, z, h)));
+    await SC._h.pause();
     // The bridge axis from the main-span carriageway ends (OpenStreetMap), centred over the river.
     const A = ll(40.84604, -73.93031), Bn = ll(40.84524, -73.92773), uL = Math.hypot(Bn[0] - A[0], Bn[1] - A[1]);
     const dir = [(Bn[0] - A[0]) / uL, (Bn[1] - A[1]) / uL], mid = [(A[0] + Bn[0]) / 2, (A[1] + Bn[1]) / 2];
@@ -475,6 +476,7 @@
     const toW = p => { const [x, z] = W2(p[0], p[2]); return [x, p[1], z]; };
     const root = new T.Group(); root.position.set(C0[0], 0, C0[1]); root.rotation.y = ang;
 
+    await SC._h.pause();
     // ---- the river's banks in local coordinates, every 25 m along the river
     const ZS = [], XL = [], XR = [];
     let guess = 0;
@@ -491,6 +493,7 @@
     }
     const shore = (arr, z) => { const f = clamp((z - ZS[0]) / 25, 0, ZS.length - 1.001), i = Math.floor(f); return lerp(arr[i], arr[i + 1], f - i); };
     const xl = z => shore(XL, z), xr = z => shore(XR, z);
+    await SC._h.pause();
     // ---- carve bands: Manhattan bluff (60 m: slope + Harlem River Drive terrace), Bronx (95 m: slope, Major Deegan, Metro-North)
     const GM = 60, GB = 95, SM = 36, SB = 42, TER = -26.6;
     const quads = [], edges = [];
@@ -505,6 +508,7 @@
     const dOut = (x, z) => { let d = 1e9; for (const [a, b] of edges) d = Math.min(d, segDist(x, z, a, b)); return d; };
     const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
     const noise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(hash(xi, zi), hash(xi + 1, zi), u), lerp(hash(xi, zi + 1), hash(xi + 1, zi + 1), u), v) * 2 - 1; };
+    await SC._h.pause();
     // Terrain height in local coordinates (0 on the bluffs, the terraces at TER, the river bed under WY).
     function hgt(x, z, info) {
       if (!inQuad(x, z)) return 0;
@@ -518,19 +522,22 @@
       if (info) { info.man = man; info.dW = dW; info.d = d; info.slope = d < sl; }
       return Math.min(0, y);
     }
+    await SC._h.pause();
     // carve the shared ground and drop what stood in the gorge
     const Qw = quads.map(q => q.map(([x, z]) => W2(x, z)));
     for (const key of ['land', 'parks', 'road', 'walk']) if (D[key]) for (const q of Qw) D[key] = carve(D[key], q);
     { const tr = []; for (let i = 0; i < D.tr.length; i += 4) { const [lx, lz] = L2(D.tr[i] / 10, D.tr[i + 1] / 10); if (!inQuad(lx, lz) && !(Math.abs(lz) < 24 && Math.abs(lx) < 430)) tr.push(D.tr[i], D.tr[i + 1], D.tr[i + 2], D.tr[i + 3]); } D.tr = tr; }
 
+    await SC._h.pause();
     // ---- the Washington Bridge (1888) and the High Bridge (1848/1928) axes, for their corridors
     const WBa = ll(40.84794, -73.93057), WBb = ll(40.84440, -73.92331), HBa = ll(40.84242, -73.93158), HBb = ll(40.84203, -73.92737);
     const corr = (P0, P1, half, x, z) => { const dx = P1[0] - P0[0], dz = P1[1] - P0[1], Lc = Math.hypot(dx, dz), u = ((x - P0[0]) * dx + (z - P0[1]) * dz) / Lc; return u > -30 && u < Lc + 30 && Math.abs(((x - P0[0]) * dz - (z - P0[1]) * dx) / Lc) < half; };
     const keep = (x, z) => { const [lx, lz] = L2(x, z); return !inQuad(lx, lz) && !(Math.abs(lz) < 26 && Math.abs(lx) < 430) && !corr(WBa, WBb, 16, x, z) && !corr(HBa, HBb, 9, x, z); };
 
     S.lookAs = 'overcast';   // the film's grey autumn daylight; look.js lights it
-    base(S, D, 'grey', { shadow: 90, at: toW([-4, DY, 10]), land: { wy: WY }, filter: (x, z) => keep(x, z) });
+    await SC._h.baseA(S, D, 'grey', { shadow: 90, at: toW([-4, DY, 10]), land: { wy: WY }, filter: (x, z) => keep(x, z) });
     S.near = .2; S.add(root);
+    await SC._h.pause();
     // The carve splits the shared land into pieces, and lib.js raises a shore wall on every ring edge: keep only the walls
     // that face real water outside the gorge (seams and band edges have land, or the gorge terrain, on both sides).
     {
@@ -553,6 +560,7 @@
     }
     const R = rng(616), k = kit();
 
+    await SC._h.pause();
     // ================================================================ the gorge
     {
       // 3 m cells near the bridge, 6 m rows toward the band ends (far off in the haze)
@@ -618,6 +626,7 @@
       S.treeCount = nt;
     }
 
+    await SC._h.pause();
     // ================================================================ the riverside: Harlem River Drive, Metro-North, the Major Deegan
     const ribbonGeo = (off, w, man) => {   // a strip along the river at a distance off from the shore
       const pos = [], uv = [], idx = [];
@@ -643,6 +652,7 @@
       { const c = xr(z) + 38, c2 = xr(z + 12) + 38; k.box(Mt.conc, '#a9a59b', (c + c2) / 2, TER + .5, z + 6, .6, .9, 12.02, 0, Math.atan2(c2 - c, 12), 0); }
       { const c = xl(z) - 13, c2 = xl(z + 12) - 13; k.box(Mt.conc, '#a9a59b', (c + c2) / 2, TER + .45, z + 6, .5, .8, 12.02, 0, Math.atan2(c2 - c, 12), 0); }
     });
+    await SC._h.pause();
     // moving traffic on the riverside roads (the jam is up on the Cross Bronx)
     const flows = [];
     {
@@ -666,6 +676,7 @@
       });
     }
 
+    await SC._h.pause();
     // ================================================================ the Alexander Hamilton Bridge
     const AC = -8;                                                     // the arch is centred 8 m toward Manhattan
     const dy = x => Math.abs(x) < 262 ? DY : lerp(DY, .25, sm((Math.abs(x) - 262) / 138));
@@ -696,6 +707,7 @@
         k.box(Mt.paint, STEEL2, 0, -1.9, 0, .3, 1.5, 37.5);   // floor beam / diaphragm
       }, 0, pitch);
     }
+    await SC._h.pause();
     // the torn-up deck where Ock came up through it: lanes 1-2 eastbound around x 11
     {
       const H0 = [8.2, 13.4], Hz = [2.2, 8.6];
@@ -706,8 +718,10 @@
       for (let i = 0; i < 18; i++) { const a = R() * pi * 2, r = 2.5 + R() * .6; k.rod(Mt.metal, '#5a4a3c', [10.8 + Math.cos(a) * r, DY - .3, 5.4 + Math.sin(a) * r * 1.2], [10.8 + Math.cos(a) * (r - .9 - R()), DY + .2 + R() * .8, 5.4 + Math.sin(a) * (r - .9) * 1.2], .018); }
       for (let i = 0; i < 40; i++) k.stone('#a29d94', 4 + R() * 18, DY + .08, 1.5 + R() * 13, .1 + R() * .28, R() * 3, .6);
     }
+    await SC._h.pause();
     // finger joints at the ends of the arch span and of the level deck
     for (const x of [AC - 86, AC + 86, -262, 262]) k.box(Mt.metal, '#2c2d2e', x, dy(x) + .014, 0, .55, .02, 37.6);
+    await SC._h.pause();
     // light poles on the median: twin davit arms, cobra-head lanterns
     for (let x = -372; x <= 385; x += 45) {   // poles at -12, 33: clear of Ock and the tracking camera
       const y = dy(x);
@@ -717,6 +731,7 @@
         k.box(Mt.metal, '#5d6366', x, y + 12.95, s * 4.0, .48, .2, 1.0, 0, 0, 0); k.box(Mt.lit, '#e8ecef', x, y + 12.84, s * 4.0, .36, .03, .8);
       }
     }
+    await SC._h.pause();
     // overhead sign bridges: Bronx-bound at x 58 (facing Manhattan), Manhattan-bound at x -62
     const signs = [];
     const gantry = (x, s, list) => {
@@ -729,6 +744,7 @@
     gantry(58, 1, [[['Major Deegan Expwy', 'Albany'], { shield: '87', dir: 'NORTH', exit: 'EXIT 1C', arrow: 1 }, 13.6, 7.2], [['Cross Bronx Expwy', 'New Haven'], { shield: '95', dir: 'NORTH' }, 5.4, 7.6]]);
     gantry(-62, -1, [[['George Washington Br', 'New Jersey'], { shield: '95', dir: 'SOUTH' }, 5.4, 7.6], [['Harlem River Dr', 'Amsterdam Av'], { exit: 'EXIT 1', arrow: 1, size: 82 }, 13.6, 7.2]]);
 
+    await SC._h.pause();
     // ---- the arch: two parallel steel arches (one per carriageway), each a pair of box ribs, braced, with open spandrels
     const YS = -24.5, YC = -.6, HS = SPAN / 2;
     const arch = x => YS + (YC - YS) * (1 - ((x - AC) / HS) ** 2), depth = x => 3.2 + 1.1 * ((x - AC) / HS) ** 2;
@@ -759,6 +775,7 @@
       for (const z of [-15.4, -4.6, 4.6, 15.4]) k.box(Mt.conc, CONC, xt, (yb + top) / 2, z, 2.6, top - yb, 2.6);
       k.box(Mt.conc, CONC, xt, top - 1.1, 0, 3, 2.2, 39); k.box(Mt.conc, CONC, xt, (yb + top) / 2, 0, 1.2, 3, 31);
     }
+    await SC._h.pause();
     // approach spans: concrete pier bents every 34 m out to the deck ends
     for (const s of [-1, 1]) for (let j = 1; ; j++) {
       const x = AC + s * (HS + 4.5 + j * 34); if (Math.abs(x) > XE - 6) break;
@@ -767,6 +784,7 @@
       k.box(Mt.conc, CONC, x, top + .8, 0, 2.6, 1.6, 38.6);
     }
 
+    await SC._h.pause();
     // ================================================================ the Washington Bridge (1888), just upstream
     // Two 510 ft two-hinged steel arches of six riveted plate-girder ribs (13 ft deep, 14 ft apart) on granite piers,
     // the west arch over the river, the east one over the railroad and the Major Deegan; masonry arch approaches;
@@ -837,6 +855,7 @@
       wk.finish(F.g, true);
       S.label('Washington Bridge', ...(() => { const P = [WBa[0] + (WBb[0] - WBa[0]) * (sC / Lb), WBa[1] + (WBb[1] - WBa[1]) * (sC / Lb)]; return [P[0], WD + 16, P[1]]; })());
     }
+    await SC._h.pause();
     // ================================================================ the High Bridge (1848; steel arch 1928) and its water tower
     {
       const F = bridgeFrame(HBa, HBb), hk = kit(), HD = WY + 43, GR = '#b3ab9a', GR2 = '#9f9785', ST = '#8a8f8b';
@@ -872,6 +891,7 @@
       wk2.finish(tw, true);
     }
 
+    await SC._h.pause();
     // ================================================================ the jam: the Cross Bronx at a dead stop, both ways
     const OCK = V(10.6, DY + 1.35, 5.6);            // Ock walking on his arms, body 2-3 m up, over the hole he came up through
     const SPA = V(-6, DY, LANES[2]);                // Spider-Man's perch: a white SUV in lane 3, facing Ock
@@ -902,11 +922,14 @@
         x += len + 1.4 + R() * 2.6;
       }
     }
+    await SC._h.pause();
     // police cruisers working up the Manhattan-bound shoulder from the Bronx end
     const bars = [];
     for (const x of [64, 74]) { vehicle(k, x, DY, -17.1, -pi / 2, '#f4f4f2', 'police', { hi: 1 }); bars.push(x); }
+    await SC._h.pause();
     // Spider-Man's SUV and the administrator's sedan sit in their lanes until the action needs them
     vehicle(k, SPA.x, DY, SPA.z, pi / 2, '#eeeeec', 'suv', { hi: 1 });
+    await SC._h.pause();
     // ---- the work zone: water-filled barrels, drums and cones closing lanes 1-2, the pipe truck, an arrow board
     for (let x = -46; x > -100; x -= 3.2) { const z = 8.4 - Math.max(0, (x + 60) / 14 * 0) ; k.cyl(Mt.paint, '#ef6a1d', x, DY + .5, z, .29, 1); for (const yy of [.3, .7]) k.cyl(Mt.paint, '#f3f0e8', x, DY + yy, z, .295, .1); k.cyl(Mt.matte, '#1c1c1c', x, DY + .05, z, .38, .1); }
     for (let x = -100; x < -46; x += 2.6) k.at(x, DY, 1.4, 0, () => { k.box(Mt.matte, '#1c1c1c', 0, .02, 0, .36, .04, .36); k.part(new T.ConeGeometry(.15, .72, 8), Mt.paint, '#ff6a1a', k.mat(0, .4, 0, 1, 1, 1)); k.cyl(Mt.paint, '#f2f2ee', 0, .42, 0, .1, .07); });
@@ -921,10 +944,12 @@
     // arrow board trailer at the taper, amber lamps
     k.box(Mt.paint, '#f2a516', -102, DY + 1.6, 4.2, .2, 1.6, 3); k.box(Mt.matte, '#151515', -101.9, DY + 1.6, 4.2, .05, 1.4, 2.8); k.box(Mt.paint, '#f2a516', -102.5, DY + .55, 4.2, 2, .5, 1.6);
     const arrowLamps = []; for (let i = 0; i < 7; i++) arrowLamps.push(K.glow({ add: o => root.add(o) }, '#ffb020', .5, -101.8, DY + 1.6, 4.2 + 1.2 - i * .4, .9));
+    await SC._h.pause();
     // glass and grit where cars have been thrown
     for (let i = 0; i < 70; i++) k.box(Mt.glass, '#b9c6cc', -44 + R() * 60, DY + .02, 1 + R() * 17, .05 + R() * .2, .02, .05 + R() * .2, 0, R() * 3, 0);
     k.finish(root, true);
 
+    await SC._h.pause();
     // ---- the parapet section the administrator's car goes through: whole until it is hit, then broken
     const paraWhole = new T.Group(), paraBroken = new T.Group(); root.add(paraWhole, paraBroken);
     { const pk = kit(); pk.part(paraG, Mt.conc, '#b3afa5', pk.mat(-4.2, DY, 19.2, .6, 1, 1)); pk.box(Mt.metal, '#8d9496', -4.2, DY + 1.43, 19.35, 6, .07, .12); pk.box(Mt.metal, '#8d9496', -4.2, DY + 1.2, 19.35, 6, .05, .06); for (let i = 0; i < 3; i++) pk.box(Mt.metal, '#8d9496', -6.2 + i * 2, DY + 1.25, 19.35, .08, .36, .08); pk.finish(paraWhole, true); }
@@ -932,6 +957,7 @@
       pk.box(Mt.metal, '#8d9496', -6.3, DY + 1.3, 19.9, 2.6, .07, .12, 0, .5, -.3); pk.box(Mt.metal, '#8d9496', -2.2, DY + 1.0, 20.0, 2.2, .07, .12, 0, -.6, .4);
       for (let i = 0; i < 8; i++) pk.rod(Mt.metal, '#5a4a3c', [-6.8 + i * .75, DY + .1, 19.1], [-6.9 + i * .75 + R() * .3, DY - .2 - R() * .5, 19.5 + R() * .5], .016); pk.finish(paraBroken, true); }
 
+    await SC._h.pause();
     // ---- the water barrels (they burst when the thrown car lands)
     const barrels = [];
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
@@ -941,16 +967,19 @@
     }
     const spray = (() => { const n = 260, pos = new Float32Array(n * 3), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); const m = new T.PointsMaterial({ map: K.dotTex, color: '#dfe9ee', size: .32, transparent: true, opacity: .85, depthWrite: false }); const o = new T.Points(geo, m); o.frustumCulled = false; root.add(o); const vel = []; for (let i = 0; i < n; i++) vel.push(V((R() - .8) * 10, 1 + R() * 6, (R() - .5) * 8)); return { o, pos, geo, vel, m, n }; })();
 
+    await SC._h.pause();
     // ---- the cars that move: the one Ock throws, the administrator's, the one in his claw while he rises
     const mkCar = (ty, col) => { const g = new T.Group(), ck = kit(); vehicle(ck, 0, 0, 0, 0, col, ty, { brake: true, hi: 1 }); ck.finish(g, true); root.add(g); return g; };
     const thrown = mkCar('sedan', '#b9bdc0'), vcar = mkCar('compact', '#3d434b');
     const hooks = [V(-.55, 1.32, -.9), V(.55, 1.32, -.9)].map(p => { const o = new T.Object3D(); o.position.copy(p); vcar.add(o); return o; });
     const strands = [V(-.8, .9, -2.0), V(.8, .9, -2.0), V(-.75, .45, .4), V(.75, .45, .4)].map(p => { const o = new T.Object3D(); o.position.copy(p); vcar.add(o); return o; });
 
+    await SC._h.pause();
     // ================================================================ the cast
     const q0 = new URLSearchParams(location.search), pin = q0.has('bt') ? +q0.get('bt') : null;
     let clock = 0;   // loop time, shared by the action and the camera
     const fig = (parent, kind, o) => { try { return CH.figure({ add: x => parent.add(x), up: f => S.up(f), scene: S.scene }, kind, 0, 0, o); } catch (e) { console.warn('bridge figure', kind, e); return null; } };
+    await SC._h.pause();
     // ---- Doctor Octopus: long dark coat, round dark glasses, the harness at his back; raised on his arms
     const og = new T.Group(); root.add(og);
     const ock = window.CH ? fig(og, 'docock', { pose: 'hover', externalArms: true, phase: .6 }) : null;
@@ -961,6 +990,7 @@
     }
     const arms = [0, 1, 2, 3].map(() => tentacle(root, 64));
     const SIDE = [-1, 1, 1, -1], UPPER = [true, false, true, false];
+    await SC._h.pause();
     // ---- Spider-Man, Iron Spider, waldoes out: on the SUV (crouched), then at the broken parapet (pulling)
     const spA = new T.Group(), spAflip = new T.Group(), spC = new T.Group(); root.add(spA, spC); spA.add(spAflip);
     const peterA = window.CH ? fig(spAflip, 'spiderman-iron', { pose: 'crouch', spiderLegs: true, phase: .2 }) : null;
@@ -968,32 +998,39 @@
     const SPC = V(-4.3, DY, 17.3);
     spC.position.copy(SPC);
     const peterC = window.CH ? fig(spC, 'spiderman-iron', { pose: 'web-pull', spiderLegs: true, phase: .3, targets: hooks }) : null;
+    await SC._h.pause();
     // the waldoes planted: the lower pair braced on the deck behind him, the upper pair on the parapet stubs
     if (peterC && peterC.rig && peterC.rig.spiderLegs) S.up(() => peterC.rig.spiderLegs.forEach(({ socket, knee, tip, s }, i) => { const hi = i % 2 === 0; socket.rotation.set(hi ? -.35 : .55, s * (hi ? .5 : -.2), 0); knee.rotation.z = s * (hi ? -.25 : .35); tip.rotation.x = hi ? .5 : .9; }));
+    await SC._h.pause();
     // ---- drivers abandoning their cars, running for the Manhattan end
     const runners = [];
     if (window.CH) {
       const Rp = rng(5), spots = abandoned.filter(([x]) => x < 40).slice(0, 10).map(([x, z, s]) => [x - 1.5, z + s * 1.6]).concat([[-6, 16.8], [-11, 17.2], [-18, 16.6], [-3, -17.0], [-15, -16.8], [8, -17.4], [-30, 15.9], [-26, -1.6], [-40, 9.2], [-12, -9.1]]);
       spots.forEach(([x, z], i) => { const g = new T.Group(); root.add(g); const f = fig(g, 'civilian', { pose: i % 6 === 5 ? 'watch' : 'run', phase: Rp() * 3, outfit: ['casual', 'tailored', 'student', 'uniform', 'crew', ''][i % 6] }); if (f) runners.push({ g, x, z, v: i % 6 === 5 ? 0 : 3.6 + Rp() * 1.8, ph: Rp() * 40 }); });
     }
+    await SC._h.pause();
     // ---- the Goblin and his pumpkin bomb
     const gob = goblin(S), bomb = pumpkin(root);
     const gPath = new T.CatmullRomCurve3([[300, DY + 50, 330], [120, DY + 30, 150], [10, DY + 15, 30], [-30, DY + 13, -5], [-140, DY + 30, -160], [-320, DY + 70, -330]].map(p => V(...toW(p))), false, 'centripetal');
+    await SC._h.pause();
     // ---- web lines (Spider-Man's hands to the car come from the figure; these pin the car to the deck)
     const webM = std('#eef3f6', .5, 0, { emissive: '#8a9096', emissiveIntensity: .35, transparent: true, opacity: .92 });
     const webG = new T.CylinderGeometry(1, 1, 1, 6, 1, true), webs = [];
     const anchors = [V(-7.6, DY + .05, 16.8), V(-1.0, DY + .05, 16.4), V(-6.4, DY + 1.0, 19.0), V(-2.0, DY + .9, 19.1)];
     strands.forEach((s, i) => { const m = new T.Mesh(webG, webM); m.scale.set(.02, 1, .02); root.add(m); webs.push([s, anchors[i], m]); });
     anchors.forEach(a => { const sp = new T.Mesh(new T.CircleGeometry(.32, 10), webM); sp.rotation.x = -pi / 2; sp.position.copy(a).add(V(0, .01, 0)); root.add(sp); webs.push([null, null, sp]); });
+    await SC._h.pause();
     // ---- nanotech: gold flecks pouring off the suit up the arms that hold him
     const NN = 160, nanoPts = new Float32Array(NN * 3), nanoG = new T.BufferGeometry(); nanoG.setAttribute('position', new T.BufferAttribute(nanoPts, 3));
     const nanoM = new T.PointsMaterial({ map: K.dotTex, color: '#ffb84a', size: .1, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
     const nanoP = new T.Points(nanoG, nanoM); nanoP.frustumCulled = false; root.add(nanoP);
     const nanoSeed = []; for (let i = 0; i < NN; i++) nanoSeed.push([R(), (R() - .5) * .4, (R() - .5) * .4, (R() - .5) * .4, R() < .5 ? 2 : 3]);
+    await SC._h.pause();
     // ---- police lights, flashing
     const glows = [];
     bars.forEach(x => { for (const [dz, col] of [[-.38, '#ff2a2a'], [.38, '#2a5cff']]) glows.push([K.glow({ add: o => root.add(o) }, col, 2.2, x - .15, DY + 1.85, -17.1 + dz, .9), col]); });
 
+    await SC._h.pause();
     // ================================================================ the action, on one loop clock
     const ph = (t, a, b) => sm((t - a) / (b - a));
     const back = V(), side = V(), sock = V(), tip = V(), tmp = V(), Yv = V(0, 1, 0), Dn = V(0, -1, 0);
@@ -1093,6 +1130,7 @@
     S.up(() => { clock = pin != null ? pin : ((S.t % TOT) + TOT) % TOT; update(clock); });
     update(0);
 
+    await SC._h.pause();
     // ================================================================ labels, camera
     S.label('Alexander Hamilton Bridge', ...toW([-150, DY + 16, 0]));
     S.label('Harlem River', ...toW([0, WY + 4, 70]));

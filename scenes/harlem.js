@@ -176,11 +176,12 @@
   }
 
   SC.harlem.data = 'harlem';
-  SC.harlem.build = function (S, D) {
+  SC.harlem.build = async function (S, D) {
     if (!kit) return;   // scenes/times.js supplies the shared workshop and figure tools
     const { workshop, vehicle, recolor, legs, bake, crowd, POSE, at2, toEU, head } = kit;
     S.camPlanned = true;
     const R = rng(808);
+    await SC._h.pause();
     // Night, dry (the 125th Street fight was shot over four nights). Global light comes from the shared look;
     // the burning wrecks, the searchlight and the street lamps are the only local lights.
     // 125th Street: the roadway centre runs at u = -31 in this frame; the Apollo's front is the north building line.
@@ -188,14 +189,16 @@
     const FE = 26;                     // the fight, just east of the Apollo marquee
     const F = at2(FE, UC), CR = at2(64, UC + 2);   // fight centre, Banner's crater
     S.streetCut = [[F[0], F[1], 16], [CR[0], CR[1], 10]];
+    await SC._h.pause();
     // The Apollo's own lot is rebuilt below (front, auditorium and the neighbour), so leave it out of the survey city.
     const apAt = at2(10, 15), apHit = (x, z, h) => Math.abs(h - 20.9) < 1 && Math.hypot(x - apAt[0], z - apAt[1]) < 24;
-    const B = SC._h.base(S, D, 'night', { shadow: 220, at: [F[0], 0, F[1]], filter: (x, z, h) => !apHit(x, z, h) });
+    const B = await SC._h.baseA(S, D, 'night', { shadow: 220, at: [F[0], 0, F[1]], filter: (x, z, h) => !apHit(x, z, h) });
     const ix = B.ix;
 
     const A = workshop(S, true), Far = workshop(S, false);
     const M = A.M;
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the Apollo Theater, 253 W 125th St
     // Three-storey front of white glazed terracotta over a glass ground floor: four bays between fluted pilasters,
     // dentil cornice; the marquee across the front; the vertical blade sign near the west end.
@@ -271,6 +274,7 @@
     }
     S.label('Apollo Theater', ap[0], 18, ap[1]);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Hotel Theresa, 125th St & Adam Clayton Powell Jr. Blvd
     // Thirteen storeys of white terracotta (1913) on the south-west corner; the "HOTEL THERESA" sign at the top.
     const thLot = ix.inside(...at2(150, -76)) || ix.near(...at2(150, -76));
@@ -293,6 +297,7 @@
       S.label('Hotel Theresa', q[0], H + 6, q[1]);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the wrecked street
     // Banner's impact crater: a dished hole with heaved slabs of asphalt round the rim.
     const crater = new T.Mesh(new T.CircleGeometry(4.2, 28), std('#0b0b0b', 1)); crater.rotation.x = -PI / 2; crater.position.set(CR[0], .21, CR[1]); S.add(crater);
@@ -301,12 +306,14 @@
       const a = i / 22 * 6.283 + R() * .2, r = 4.4 + R() * 1.4, x = CR[0] + Math.cos(a) * r, z = CR[1] + Math.sin(a) * r;
       A.at(x, .3, z, a, () => A.box('#2c2b2a', 0, 0, 0, 1.2 + R() * 1.6, .32, .9 + R() * 1.2, M.matte), .35 + R() * .5, (R() - .5) * .6);
     }
+    await SC._h.pause();
     // loose debris along the block: asphalt, masonry, glass
     for (let i = 0; i < 170; i++) {
       const e = FE - 70 + R() * 150, u = UC - 9 + R() * 18, [x, z] = at2(e, u); if (ix.inside(x, z, .3)) continue;
       const s = .15 + Math.pow(R(), 2.5) * 1.3, W = e > FE - 15 && e < FE + 50 ? A : Far;
       W.at(x, s * .3, z, R() * 6.28, () => W.box(R() < .5 ? '#3a3734' : R() < .5 ? '#8b8277' : '#5d5246', 0, 0, 0, s * (1 + R()), s * .6, s, W.M.matte), (R() - .5) * 1.2, (R() - .5) * 1.2);
     }
+    await SC._h.pause();
     // overturned, burnt and burning vehicles: cabs, 2008 NYPD Crown Victorias, an MTA bus on its side
     const fires = [];
     const charred = '#211d1a';
@@ -331,11 +338,13 @@
       fires.forEach(([x, z, k]) => K.fire(S, x, 1.2, z, k));
       S.scene.traverse(o => { if (o.isPointLight && !before.has(o)) { o.distance = 30; o.decay = 2; o.color.set('#ff8a3c'); } });   // local warm pools, not an orange street
     }
+    await SC._h.pause();
     // the torn police car: the halves are the Hulk's gloves; the axle and frame lie at his feet
     {
       const [x, z] = at2(FE - 4.5, UC + 2.2);
       A.at(x, 0, z, EAST + .5, () => { A.box('#2b2c2e', 0, .35, 0, 1.2, .25, 1.5, M.metal); A.whl('#151516', .8, .35, .2, .35, .25); A.whl('#151516', -.8, .35, .2, .35, .25); for (let i = 0; i < 6; i++) A.box(i % 2 ? '#f2f3f4' : '#1f47a0', (R() - .5) * 3, .05, (R() - .5) * 3, .5 + R() * .6, .04, .3 + R() * .4, M.paint, 0, R() * 6); });
     }
+    await SC._h.pause();
     // a heavy chain lying in the street (the fight ends with the Hulk choking the Abomination with a chain)
     {
       const link = new T.TorusGeometry(.16, .045, 6, 12); link.scale(1, 1.6, 1);
@@ -347,11 +356,13 @@
       }
       im.castShadow = true; im.name = 'Chain'; S.add(im);
     }
+    await SC._h.pause();
     // roll-down shutters on the shopfronts near the fight, and a street vendor's table knocked over
     for (const [e, u] of [[FE - 26, UC + 13], [FE + 34, UC + 13], [FE + 52, UC - 13], [FE - 40, UC - 13]]) {
       const [x, z] = at2(e, u); A.at(x, 0, z, u > UC ? SOUTH : NORTH, () => { A.box('#8d8c87', 0, 1.6, 0, 6, 3.1, .12, M.metal); for (let i = 0; i < 10; i++) A.box('#6a6964', 0, .3 + i * .3, .07, 6, .03, .02, M.metal); });
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the Army: Humvees and soldiers holding the block ends
     const humvee = (W, x, z, ry) => W.at(x, 0, z, ry, () => {
       const sand = '#6d6a52', m = W.M;
@@ -380,6 +391,7 @@
     }
     crowd(S, troops, [0, 1, 2].map(soldierV), false);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- people running from the fight
     const runPose = (f, s) => { legs(f, [-.75 * s, .35, .55 * s, 1.0], .06); f.rig.arms[0].reach(-.3, .1, .3 * s); f.rig.arms[1].reach(.3, .1, -.25 * s); f.rig.trunk.rotation.x = .18; };
     const fleeT = ['#2b3442', '#7a2c2a', '#c8c1b3', '#3d5f3a', '#1d1f24', '#b46b2c', '#253f66', '#8b8f96'];
@@ -396,12 +408,14 @@
     }
     crowd(S, fleeing, [0, 1, 2, 3, 4, 5, 6, 7].map(fleeV), false);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Hulk vs Abomination
     // Film heights: Hulk 9 ft (2.74 m), Abomination 11 ft (3.35 m); characters.js builds them at 2.62 and 2.93 m.
     const hp = at2(FE - 2.1, UC + .6), bp = at2(FE + 2.2, UC - .5);
     const hulk = CH.figure(S, 'hulk', hp[0], hp[1], { ry: head(bp[0] - hp[0], bp[1] - hp[1]), scale: 1.046, pose: 'punch' });
     const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'stand' });
     dressHulk(hulk); dressAbomination(abom, S);
+    await SC._h.pause();
     // the two halves of the squad car crushed round his fists; each follows its forearm every frame
     const gloves = [0, 1].map(i => { const c = crushedHalf(i === 1, 900 + i); S.add(c); return c; });
     const E = new T.Vector3(), W = new T.Vector3(), Dz = new T.Vector3(), Xa = new T.Vector3(), Ya = new T.Vector3(), Mb = new T.Matrix4(), Yup = new T.Vector3(0, 1, 0);
@@ -420,6 +434,7 @@
     S.label('Banner\'s impact crater', CR[0], 2.5, CR[1]);
     { const [x, z] = at2(FE + 46, UC + 3.5); S.label('MTA bus, burning', x, 5, z); }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the Army helicopter with its searchlight
     const heli = K.heli({ col: '#343a2e' }); heli.scale.setScalar(.92); S.add(heli);
     const beam = new T.Mesh(new T.ConeGeometry(7, 1, 28, 1, true), new T.MeshBasicMaterial({ color: '#fff4dc', transparent: true, opacity: .05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
@@ -444,6 +459,7 @@
     { const [x, z] = at2(190, UC - 30); S.label('Adam Clayton Powell Jr. Blvd', x, 3, z); }
     S.stats = { troops: troops.length, fleeing: fleeing.length, fires: fires.length };
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- camera
     S.near = .3;
     const Fc = new T.Vector3(F[0], 2.4, F[1]);

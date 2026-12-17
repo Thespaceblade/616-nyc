@@ -278,12 +278,13 @@
       gl_FragColor = vec4(col, 1.);
     }`;
 
-  function build(S, D) {
+  async function build(S, D) {
     S.year = 2027; S.key = 'incursion'; S.anchors = S.anchors || {};
     const small = innerWidth < 760;
     const MIST = [14 / 255, 23 / 255, 28 / 255], lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
     const hazeU = { mistOut: { value: new T.Vector3(...MIST) }, glowCol: { value: new T.Color(.05, .02, .005) }, hazeD: { value: 16000 } };
 
+    await SC._h.pause();
     // ---------- sky: near-black teal, a shade lighter at the horizon; no moon, no stars to speak of
     K.sky(S, { top: new T.Color(.0006, .0022, .0032), mid: new T.Color(.0018, .0046, .006), bot: new T.Color(.002, .004, .005), fog: new T.Color(...MIST.map(lin)), near: 2500, far: 52000 });
     S.exposure = 1; S.near = 4; S.far = 90000;
@@ -292,6 +293,7 @@
     const cam0 = new T.Vector3(...SHOT.p), B = basis();
     const target = cam0.clone().addScaledVector(B.f, SHOT.reach);
 
+    await SC._h.pause();
     // ---------- ground: land, water, and the glow of the street grid
     const lines = decodeLines(D.st || '');
     const mapSize = small ? 1024 : 2048;
@@ -332,6 +334,7 @@
     const landMat = groundMat(0); landMat.side = T.DoubleSide;
     S.add(flat(D.land2 || [], 1, 0), flat(D.land || [], .1, .12));
 
+    await SC._h.pause();
     // ---------- the measured city round the Trade Center
     // Buildings the still singles out. [x, z, radius, share of windows lit, crown: 1 white 2 warm 3 red 4 blue, crown depth as a share of height]
     const wtcLot = D.b.map((b, i) => ({ i, h: b[0] / 10, r: K.toPts(b[2]) })).filter(l => l.h > 400).sort((a, b) => b.h - a.h)[0];
@@ -384,6 +387,7 @@
       const mesh = new T.Mesh(g, wallMat); mesh.name = 'Lower Manhattan'; S.add(mesh);
     }
 
+    await SC._h.pause();
     // ---------- everything else, as lit boxes: Midtown behind the lens, Brooklyn, the far shores
     {
       const raw = atob(D.far || ''), n = raw.length / 12 | 0, u16 = o => raw.charCodeAt(o) | raw.charCodeAt(o + 1) << 8;
@@ -414,6 +418,7 @@
       }
     }
 
+    await SC._h.pause();
     // ---------- One World Trade Center
     const pts = [];   // x, y, z, r, g, b, size (m), phase
     const light = (x, y, z, c, size, k = 1) => pts.push(x, y, z, c[0] * k, c[1] * k, c[2] * k, size, hash(x * .37 + y, z * .91));
@@ -462,9 +467,11 @@
       S.anchors.wtc = [W[0], TOP, W[1]];
     }
 
+    await SC._h.pause();
     // ---------- lights
     const AMBER = [1, .5, .16], SODIUM = [1, .62, .26], WHITE = [1, .92, .78], COOL = [.8, .93, 1.1], RED = [1, .08, .04];
     for (const [x, y, z] of beacons) light(x, y, z, RED, 3.2, 1.6);
+    await SC._h.pause();
     // street lamps along the real centrelines
     const cars = [];
     for (const l of lines) {
@@ -486,6 +493,7 @@
         }
       }
     }
+    await SC._h.pause();
     // far shores: lights scattered over the land that lies beyond the modelled streets. New York is drawn as land;
     // the New Jersey side is not, and shows only as a dimmer field of lights across the Hudson.
     {
@@ -510,6 +518,7 @@
         else light(x, 5 + R() * 14, z, r < .55 ? SODIUM : r < .8 ? AMBER : r < .95 ? WHITE : r < .985 ? COOL : RED, 5 + R() * 3, (.5 + R() * .7) * jersey);
       }
     }
+    await SC._h.pause();
     // the East River bridges, as their night-time necklaces
     const E = (lat, lon) => K.ll(D, lat, lon);
     const bridge = (a, b, t1, t2, towerH, deckH, col) => {
@@ -528,6 +537,7 @@
     bridge([40.7140, -73.9945], [40.7005, -73.9858], [40.7098, -73.9920], [40.7049, -73.9888], 102, 45, COOL);    // Manhattan Bridge
     bridge([40.7172, -73.9860], [40.7104, -73.9620], [40.7153, -73.9768], [40.7118, -73.9680], 102, 43, WHITE);   // Williamsburg Bridge
 
+    await SC._h.pause();
     // ---------- the Statue of Liberty, floodlit
     const lib = E(40.68925, -74.0445);
     try {
@@ -539,6 +549,7 @@
     for (let k = 0; k < 14; k++) light(lib[0] + Math.cos(k * .449) * 70, 6, lib[1] + Math.sin(k * .449) * 70, WHITE, 3.5, .35);
     S.label('Statue of Liberty', lib[0], 100, lib[1]);
 
+    await SC._h.pause();
     // ---------- boats on the harbour
     const boats = [[-1500, 3300, 1], [-2900, 4700, 0], [-600, 5200, 0], [-3900, 2500, 0], [900, 4300, 1], [-2100, 6800, 0], [-5200, 6100, 0], [-1700, 1500, 0], [1500, 2600, 0]];
     const boatPts = [];
@@ -548,6 +559,7 @@
       for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * (ferry ? 9 : 14); boatPts.push({ x: x + Math.cos(a) * u, z: z + Math.sin(a) * u, i: pts.length / 8 }); light(x + Math.cos(a) * u, ferry ? 9 : 6 + k * 3, z + Math.sin(a) * u, ferry ? [1, .78, .45] : k === 0 ? [.2, 1, .3] : WHITE, ferry ? 5 : 4, ferry ? 1.6 : 1.2); }
     }
 
+    await SC._h.pause();
     // bloom, without a second pass: wide, faint halos beside the brightest lit blocks and along the main streets
     const halo = [], glowAt = (x, y, z, c, size, k) => halo.push(x, y, z, c[0] * k, c[1] * k, c[2] * k, size, .5);
     const beside = (x, z, r, ys, c, size, k) => { for (const y of ys) for (let a = 0; a < 4; a++) glowAt(x + Math.cos(a * 1.571 + .5) * r, y, z + Math.sin(a * 1.571 + .5) * r, c, size, k); };
@@ -586,6 +598,7 @@
       const m = new T.Points(g, pointMat({ CARS: 1 })); m.frustumCulled = false; m.name = 'Traffic'; S.add(m);
     }
 
+    await SC._h.pause();
     // ---------- the two Earths
     // Bodies in the sky, not in the frame: each has a fixed direction in the world, as the moon would, far beyond
     // everything else. Push in, drift or look around and the city moves against them; turn away and they are gone.
@@ -599,12 +612,14 @@
       S.add(m); return { m, dir, o };
     });
 
+    await SC._h.pause();
     // ---------- time
     S.up(t => {
       pointU.uT.value = t;
       planets.forEach(p => { p.m.material.uniforms.turn.value = t * p.o.spin; p.m.material.uniforms.uT.value = t; });
     });
 
+    await SC._h.pause();
     // ---------- camera: the still's framing, then a slow push toward the tower
     S.cam = { p: cam0.toArray(), t: target.toArray(), fov: 2 * Math.atan(tanV(1.78)) * 180 / Math.PI };
     S.camPlanned = true; S.swing = 1e-6;   // no auto-rotate and no swing: the lens only pushes in
@@ -646,5 +661,5 @@
 
   SC.incursion = { data: 'incursion', build, noClear: true };
   // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
-  { const d = SC.incursion, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
+  { const d = SC.incursion, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); SC._h?.batchScene?.(S); }; }
 })();

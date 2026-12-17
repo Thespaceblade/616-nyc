@@ -931,10 +931,11 @@
     };
   }
 
-  SC.liberty.build = function (S, D) {
-    const B = base(S, D, 'libertyNWH', { shadow: 190, at: [0, 50, 0], cut: [[0, 0, 320]], lit: 2.4, land: { water: '#0e1c30', park: '#22332f' } });
+  SC.liberty.build = async function (S, D) {
+    const B = await SC._h.baseA(S, D, 'libertyNWH', { shadow: 190, at: [0, 50, 0], cut: [[0, 0, 320]], lit: 2.4, land: { water: '#0e1c30', park: '#22332f' } });
     S.scene.fog.far = 6400;
     const root = new T.Group(); root.rotation.y = RY; root.scale.setScalar(FIT.s); root.position.y = FIT.y; S.add(root);
+    await SC._h.pause();
     // In 2024 the refit has stripped the patina: the statue stands in bare, new copper.
     const statue = L.liberty(S, 0, 0, 1, { ry: RY, copper: true, year: 2024, season: 'fall', night: true });
     statue.traverse(o => { if (o.isSprite) o.material.opacity = .6; });
@@ -942,11 +943,13 @@
 
     const camP = toWorld(CAM), camT = toWorld(AIM);
     rift(S, v(camT).sub(v(camP)).toArray());
+    await SC._h.pause();
     // Moon behind the crown and a soft fill from the camera side.
     const fill = new T.DirectionalLight('#aab4e6', .55); fill.position.set(-150, 120, 320); fill.target.position.set(0, 60, 0); S.add(fill, fill.target);
     const upl = new T.DirectionalLight('#ffd9a8', .5); upl.position.set(...toWorld([-30, -20, 80])); upl.target.position.set(0, 70, 0); S.add(upl, upl.target);
     const moonDir = v(P.libertyNWH.sky.sun).normalize();
     const moon = K.glow(S, '#dfe6ff', 520, moonDir.x * 3600, moonDir.y * 3600, moonDir.z * 3600, .55); moon.renderOrder = -950;
+    await SC._h.pause();
     // One World Trade's spire and beacon across the water.
     const w = K.ll(D, 40.71274, -74.01338), lot = B.lots.filter(l => Math.hypot(l.x - w[0], l.z - w[1]) < 150).sort((a, b) => b.h - a.h)[0];
     if (lot) { const sp = K.cyl(.9, 3, 113, std('#9cacc4', .4, .5), 8); sp.position.set(lot.x, lot.h + 56, lot.z); S.add(sp); K.glow(S, '#ff452c', 60, lot.x, lot.h + 114, lot.z, .9); S.label('Lower Manhattan', lot.x, lot.h + 130, lot.z); }

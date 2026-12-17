@@ -495,14 +495,16 @@
   //   47-58  Whiplash drops in; the whips; crossed repulsors and the blast
   //   58-66  the drones' chest lights blink red and they self-destruct across the Expo; Iron Man lifts out
   const PER = 72;
-  SC.expo.build = function (S, D) {
+  SC.expo.build = async function (S, D) {
     // The site is the city's own: Flushing Meadows as surveyed (districts/flushing.js). The Expo stands round its Unisphere.
     const FMD = K.districts.get('flushing'), u = K.ll(D, ...(FMD ? FMD.toLL(FMD_UNI[0], FMD_UNI[1]) : [40.7464, -73.8451])), ux = u[0], uz = u[1];
     const near = (x, z, r) => (x - ux) ** 2 + (z - uz) ** 2 < r * r;
+    await SC._h.pause();
     // ILM rebuilt the fairground digitally: drop the real park buildings inside the Expo and anything built after 2010.
     // street trees more than a mile off are lost in the night: leave them out
     if (D.tr) { const tr = []; for (let i = 0; i < D.tr.length; i += 4) if (near(D.tr[i], D.tr[i + 1], 1600)) tr.push(D.tr[i], D.tr[i + 1], D.tr[i + 2], D.tr[i + 3]); D.tr = tr; }
-    base(S, D, 'night', { land: { park: '#1b2719' }, shadow: 260, at: [ux, 0, uz + 30], filter: (x, z, h, y) => !near(x, z, 330) && !(y > 2010) });
+    await SC._h.baseA(S, D, 'night', { land: { park: '#1b2719' }, shadow: 260, at: [ux, 0, uz + 30], filter: (x, z, h, y) => !near(x, z, 330) && !(y > 2010) });
+    await SC._h.pause();
     // The scene brings its own Unisphere (lit for the show), fountains, crowd and lamps; ILM's fairground covers the museum's ground.
     const FM = K.districts.use(S, D, 'flushing', { without: ['crowd', 'unisphere', 'fountain', 'museum', 'train'], clear: [[ux, uz, 300]] }), GY = FM.ctx.groundY;
     const R = rng(2010);
@@ -510,6 +512,7 @@
     const clock = t => PIN != null ? PIN : ((t % PER) + PER) % PER;
     const sm = smooth, win = (T, a, b) => T >= a && T < b;
 
+    await SC._h.pause();
     // frame: the home camera looks south-west across the Unisphere from the north-east
     const a0 = 2.36, f = [-Math.sin(a0), -Math.cos(a0)], rv = [-f[1], f[0]];
     const at = (al, ri) => [ux + f[0] * al + rv[0] * ri, uz + f[1] * al + rv[1] * ri];
@@ -520,6 +523,7 @@
     const fxS = FX(S, 1600, false, 5), fxA = FX(S, 9000, true, 6);
     S.up((t, dt) => { const T = clock(t); fxS.begin(); fxA.begin(); for (const s of sims) s(T, t, dt); fxS.end(); fxA.end(); });
 
+    await SC._h.pause();
     // shared materials
     const white = mat({ roughness: .45, metalness: .1 }), conc = mat({ roughness: .85 }), metal = mat({ roughness: .32, metalness: .85 });
     const dark = mat({ roughness: .6, metalness: .3 }), neon = neonMat();
@@ -529,6 +533,7 @@
     const glowAt = (x, y, z, s, col, a = .8) => { const c = new T.Color(col); glows.push([x, y, z, s, c.r, c.g, c.b, a]); };
     sims.push((T, t) => { for (const g of glows) fxA.p(g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7] * (.92 + .08 * Math.sin(t * 3 + g[0]))); });
 
+    await SC._h.pause();
     // key places
     const AV = [...Array(8)].map((_, k) => .07 + k * PI / 4);
     const HALL = at(78, 100), MAIN = at(215, 40), DOME = at(4, -106), HALL_FACE = at(-70, 20);
@@ -539,6 +544,7 @@
     const KAZ = 2.61, KID = PO(KAZ, 77), KD = PO(KAZ, 71.2), IMK = PO(KAZ, 80.4);   // the boy, his drone, Iron Man
     const KCAM = PO(KAZ + .042, 88.5, 1.55), KAIM = PO(KAZ - .006, 75.5, 1.3);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- grounds
     {
       const N = 2048, px = (x, z) => [((x - ux) / GR + 1) / 2 * N, ((z - uz) / GR + 1) / 2 * N], sc = N / (2 * GR);
@@ -564,6 +570,7 @@
       plz.rotation.x = -PI / 2; plz.position.set(ux, GY + .09, uz); plz.receiveShadow = true; plz.renderOrder = 1; S.add(plz);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Unisphere, pool, fountains
     const US = unisphere(S, ux, uz);
     {
@@ -576,6 +583,7 @@
       fountains(S, ux, uz, sims, fxA);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- light masts with Stark Expo banners, lamp posts, kiosks, barriers
     const banner = K.sign('STARK EXPO', { w: 128, h: 1024, vertical: true, col: '#ffffff', bg: '#b3121c', size: 104 });
     const people = [];
@@ -614,6 +622,7 @@
       br.castShadow = true; S.add(br);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Expo pavilions (the 1964 fair updated: saucers, shells, cones, light boxes, arches)
     const accents = ['#39c6ff', '#ff3bd2', '#ffb43a', '#ffffff', '#4d7bff', '#ff4646', '#3dffb0'];
     const pav = [];
@@ -663,6 +672,7 @@
       if (i % 4 === 1) fires.push([x + Math.cos(az) * 6, type === 0 ? 14 : 2, z - Math.sin(az) * 6, 1 + (i % 3) * .3]);
     });
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Stark Expo main pavilion
     {
       const [x, z] = MAIN, ry = yawTo(x, z, ux, uz);
@@ -694,6 +704,7 @@
       S.label('Stark Expo main pavilion', ...fx(0, 38, 20));
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Hammer Industries presentation hall (roof torn open where Iron Man broke out)
     let stagePads = [], hallFx;
     {
@@ -745,6 +756,7 @@
       for (let i = 0; i < 150; i++) { const zone = i % 3, lx = zone === 1 ? (R() - .5) * 3.4 : (R() - .5) * (w - 10), lz = zone === 0 ? 4.6 + R() * 2.8 : zone === 1 ? 8 + R() * 12 : 23 + R() * 24; const q = fx(lx, 0, lz), out = fx(lx * .7, 0, d / 2 + 40); people.push({ x: q[0], z: q[2], a: Math.atan2(out[0] - q[0], out[2] - q[2]) + (R() - .5) * .5, sp: 3 + R() * 2, L: zone === 2 ? 14 + R() * 20 : 10 + R() * 8, ph: R() * 40 }); }
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- New York State Pavilion: the real one is the district's (tent, towers, Theaterama);
     // the Expo relit it and gave the tent its coloured roof back
     {
@@ -778,6 +790,7 @@
       S.label('New York State Pavilion', cx, 42, cz);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the Japanese garden under a glass dome
     // A real set for the first 20 feet, the rest digital (CGW): raked gravel court, koi pond, vermilion
     // moon bridge, stone lanterns, a tea house, Japanese maples, flowering cherries and cloud-pruned pines.
@@ -935,6 +948,7 @@
       S.label('Japanese garden', x, DR + 6, z);
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- searchlights
     {
       const bm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { c: { value: new T.Color('#cfdfff') } },
@@ -947,6 +961,7 @@
 
     kit.build(S);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- heroes (true scale)
     const IM = hero(S, 'ironman-mk6', 1.061, ['fly', 'hover', 'blast']);
     const WM = hero(S, 'warmachine', 1.035, ['fly', 'hover', 'fight', 'crouch']);
@@ -959,6 +974,7 @@
     S.labelObj('Iron Man, Mark VI', IM.g, 2.6); S.labelObj('War Machine', WM.g, 2.8); S.labelObj('Whiplash', WH.g, 2.9);
     const imL = new T.PointLight('#cfe6ff', 2.2, 18, 1.6), wmL = new T.PointLight('#ffe2c0', 1.6, 16, 1.6); S.add(imL, wmL);
 
+    await SC._h.pause();
     // Paths: timed Hermite splines through key positions (holds have zero tangent), closed over the loop.
     function track(keys) {
       keys.sort((a, b) => a[0] - b[0]); const n = keys.length;
@@ -986,6 +1002,7 @@
     wk.push([8.4, imAt(7.4).add(V(0, 7, 0))]);
     wk.push([9.6, PO(-3.05, 108, 42)], [12.2, PO(-3.5, 98, 38)]);
     for (const t of [15.6, 17.1, 18.6, 20.1, 21.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
+    await SC._h.pause();
     // wingman for the tracking shot: War Machine closes up on Iron Man's outside shoulder
     // (Iron Man is doing about 40 m/s here, so the offsets are taken from his position at the same instant)
     for (const t of [23.6, 24.6, 25.6, 26.6, 27.6]) wk.push([t, wing(t, 3.6, 1.6, 2)]);
@@ -993,6 +1010,7 @@
     const wmAt = track(wk);
     const WL0 = GCU.clone().addScaledVector(side, -4.6).addScaledVector(toU, -2.4);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- drones (true scale: ~2.3 m)
     const DS = .96, DY = 1.25 * DS, types = ['army', 'navy', 'air', 'marine'];
     const dmat = new T.MeshStandardMaterial({ vertexColors: true, map: PANEL.map, bumpMap: PANEL.bump, bumpScale: .12, metalness: .34, roughness: .4, envMapIntensity: 1.3 }), lmat = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -1005,6 +1023,7 @@
       banks[k] = b; return b;
     };
     for (const ty of types) { bank(ty + ':fly', 16); bank(ty + ':hover', 24); bank(ty + ':hover:lo', 8); bank(ty + ':hover:hi', 8); }
+    await SC._h.pause();
     // the laser's cut faces: white-hot slabs on both halves that cool to a dull red over a few seconds
     const capIM = new T.InstancedMesh(RAGGED, new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, toneMapped: false, side: T.DoubleSide }), 32), qCap = new T.Quaternion(), YA = V(0, 1, 0);
     capIM.frustumCulled = false; capIM.count = 0; for (let i = 0; i < 32; i++) capIM.setColorAt(i, WHITE); S.add(capIM);
@@ -1013,10 +1032,12 @@
     const heat = (c, t) => { let i = 0; while (i < HEAT.length - 2 && t > HEAT[i + 1][0]) i++; const [a, ...p] = HEAT[i], [b, ...q] = HEAT[i + 1], w = clamp((t - a) / (b - a), 0, 1); return c.setRGB(p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w, p[2] + (q[2] - p[2]) * w); };
     const drones = [];
     const ring = [...Array(12)].map((_, k) => { const a = k / 12 * TAU + .2; return { a, p: GCU.clone().add(V(Math.sin(a) * 7.2, DY, Math.cos(a) * 7.2)), yaw: a + PI }; });
+    await SC._h.pause();
     // the laser: two beams from the wrists sweep a full turn in 0.7 s; each ring drone is cut as a beam passes it
     const LZ = 44.7, LSPAN = .7, laserA0 = ring[0].a - .3;
     const sliceT = a => LZ + (((a - laserA0) % PI + PI) % PI) / PI * LSPAN;
     const st = { pos: V(), yaw: 0, pitch: 0, roll: 0, pose: 'hover', alive: false, blink: 0, half: null, fire: null };
+    await SC._h.pause();
     // chasers: Air Force drones on Iron Man's tail, then in the ring
     const wv = V(), up = V(0, 1, 0), tA = V(), tB = V(), tC = V(), tD = V();
     for (let k = 0; k < 7; k++) {
@@ -1040,6 +1061,7 @@
         if (wr > .9 && T > 34 && T < this.cut - .3 && fract(T * .55 + k * .37) < .3) o.fire = (k % 2 ? WMH : IMH).clone().setY(1.3);
       } });
     }
+    await SC._h.pause();
     // walkers: Army, Navy and Marine drones that drop outside the garden and close in on foot
     [1, 3, 6, 8, 10].forEach((si, k) => {
       const slot = ring[si], start = GCU.clone().add(V(Math.sin(slot.a) * 26, DY, Math.cos(slot.a) * 26)), sky = start.clone().setY(40), cut = sliceT(slot.a);
@@ -1051,6 +1073,7 @@
         o.fire = T > 36 && T < this.cut - .3 && fract(T * .5 + k * .31) < .3 ? (k % 2 ? IMH : WMH).clone().setY(1.3) : null;
       } });
     });
+    await SC._h.pause();
     // plaza drones: dropped onto the plaza and avenues at the start, firing at the Expo until they self-destruct
     const plaza = [], hits = [];
     for (let k = 0; k < 10; k++) {
@@ -1065,6 +1088,7 @@
         o.fire = T > 4 && fract(T * .45 + k * .23) < .3 ? tD.set(p.x + Math.sin(o.yaw) * 40, .2, p.z + Math.cos(o.yaw) * 40).clone() : null;
       } });
     }
+    await SC._h.pause();
     // three more on Iron Man's tail in the chase, each shot down as he fires back over his shoulder
     const victims = [];
     [[0, 4.3], [0, 7.3], [14.4, 18.6], [14.4, 21.1], [14.4, 23.6]].forEach(([t0, die], k) => {
@@ -1080,6 +1104,7 @@
       } };
       drones.push(d); victims.push(d);
     });
+    await SC._h.pause();
     // the drone that corners the boy
     const kSky = PO(KAZ - .3, 60, 30);
     drones.push({ type: 'army', die: 11.75, f(T, o) {
@@ -1087,6 +1112,7 @@
       o.alive = true; o.pose = 'hover'; o.blink = 0; o.half = null; o.pitch = o.roll = 0;
       o.pos.copy(kSky).lerp(V(KD.x, DY, KD.z), sm(3.5, 7, T)); o.yaw = Math.atan2(KID.x - KD.x, KID.z - KD.z); o.fire = null;
     } });
+    await SC._h.pause();
     // drones still on Hammer's stage, firing into the seats
     stagePads.filter((_, i) => i % 7 === 3).forEach((p, k) => drones.push({ type: types[k % 4] === 'air' ? 'navy' : types[k % 4], die: 62 + k * .7, f(T, o) {
       if (T > this.die) return o.alive = false;
@@ -1094,6 +1120,7 @@
       o.pos.set(p[0], p[1] + DY, p[2]); o.yaw = hallFx.ry + Math.sin(T * .6 + k) * .6;
       o.fire = fract(T * .4 + k * .3) < .3 ? V(p[0] + Math.sin(o.yaw) * 20, 2.5, p[2] + Math.cos(o.yaw) * 20) : null;
     } }));
+    await SC._h.pause();
     // Air Force drones circling high over the fairground
     for (let k = 0; k < 6; k++) drones.push({ type: k % 3 ? 'air' : 'navy', die: 63 + k * .5, f(T, o) {
       if (T > this.die) return o.alive = false;
@@ -1101,6 +1128,7 @@
       const w = (k % 2 ? 1 : -1) * (.16 + hash(k + 2) * .06), a = T * w + k * 1.1, r = 110 + hash(k) * 90, y = 55 + hash(k + 1) * 40 + Math.sin(T * .5 + k) * 6;
       o.pos.set(ux + Math.sin(a) * r, y, uz + Math.cos(a) * r); o.yaw = a + (w > 0 ? PI / 2 : -PI / 2); o.pitch = 0; o.roll = w > 0 ? -.45 : .45; o.fire = null;
     } });
+    await SC._h.pause();
     // explosions are fixed in the loop too: each drone's self-destruct (or kill) where it stands at that moment
     const booms = [];
     for (const d of drones) { const o = { pos: V() }; d.f(d.die - .02, o); booms.push({ te: d.die, x: o.pos.x, y: o.pos.y, z: o.pos.z, k: o.k || .6, seed: (booms.length * 37) % 1000 }); }
@@ -1163,6 +1191,7 @@
       for (const k in banks) { const b = banks[k]; b.body.count = b.n; b.body.instanceMatrix.needsUpdate = true; if (b.lit) { b.lit.count = b.n; b.lit.instanceMatrix.needsUpdate = true; b.lit.instanceColor.needsUpdate = true; } }
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- explosions: fireball, sparks, debris, smoke, flash
     const lights = [0, 1, 2].map(() => { const l = new T.PointLight('#ff8a3a', 0, 70, 1.6); S.add(l); return l; });
     const nDeb = 10 * 10, debris = new T.InstancedMesh(new T.TetrahedronGeometry(.22, 0), std('#3a3d42', .45, .75), nDeb); debris.castShadow = true; debris.frustumCulled = false; S.add(debris);
@@ -1204,6 +1233,7 @@
       debris.count = di; debris.instanceMatrix.needsUpdate = true;
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- burning wreckage, pavilion fires and smoke
     function drawFires(t) {
       for (const [x, y, z, s] of fires) {
@@ -1212,10 +1242,12 @@
         for (let k = 0; k < 8; k++) { const q = fract(t * .06 + k / 8); fxS.p(x + Math.sin(k * 7) * 2 - q * 6, y + 3 + q * 50 * s, z + Math.cos(k * 3) * 2 - q * 8, (5 + q * 22) * s, .08, .08, .09, .55 * Math.sin(q * PI), 2, hash(k)); }
       }
     }
+    await SC._h.pause();
     // burning kiosks on the plaza where drones have hit
     plaza.slice(0, 4).forEach((p, k) => fires.push([p.x + Math.sin(k * 2) * 14, .4, p.z + Math.cos(k * 2) * 14, .55]));
     const fireLights = fires.slice(0, 4).map(([x, y, z, s]) => { const l = new T.PointLight('#ff7a2a', 2.5 * s, 30 * s, 1.6); l.position.set(x, y + 2, z); S.add(l); return l; });
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the boy in the toy Iron Man mask
     let kid = null;
     if (window.CH) {
@@ -1228,6 +1260,7 @@
       for (const s of sides) { const e = new T.Mesh(BOX, K.emis('#dff6ff', 2)); e.scale.set(.03, .008, .01); e.position.set(s * .032, .025, .135); mask.add(e); }
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- crowd (characters.js civilians, baked; same figure as the heroes)
     {
       // where people are: round the pool and on the plaza, down the avenues, out of the hall; all running from the drones
@@ -1257,12 +1290,14 @@
       for (const p of people) { if (p.k >= 0) cap[p.k]++; else for (let f2 = 0; f2 < NF; f2++) cap[p.v * NF + f2]++; }
       const mk = (geo, n, l) => { const m = new T.InstancedMesh(geo, mat0, Math.max(1, n)); m.count = 0; m.frustumCulled = false; m.castShadow = l === 0; m.receiveShadow = true; m.setColorAt(0, WHITE); S.add(m); return m; };
       for (let v = 0; v < NV; v++) for (let f2 = 0; f2 < NF; f2++) {
+        await SC._h.pause();
         const [sh, lg, hr, sx, sz] = OUTFITS[v], map = { e4e0d8: sh, '161922': lg, '3d5577': lg, '704834': hr }, ph = f2 / NF * TAU / 7;
         // Near level from the full figure, far levels from its light build.
         const g = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 0 }, ph, map), gl = bakeFig('civilian', sx, sz, { pose: 'run', outfit: 'casual', lod: 1 }, ph, map);
         LOD.forEach(([c], l) => { banksC[l][v * NF + f2] = mk(thin(l ? gl : g, c), cap[v * NF + f2], l); });
         g.dispose(); gl.dispose();
       }
+      await SC._h.pause();
       STILL.forEach((pose, s) => { const lg = ['#24314c', '#1c1d21', '#6b6150'][s], map = { e4e0d8: ['#a8323a', '#e0dcd2', '#2b3f5c'][s], '161922': lg, '3d5577': lg }, at = [7 + s * 13, 5 + s * 3];
         const g = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 0 }, .4, map), gl = bakeFig('civilian', ...at, { pose, outfit: 'casual', lod: 1 }, .4, map);
         LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(l ? gl : g, c), cap[NV * NF + s], l); }); g.dispose(); gl.dispose(); });
@@ -1285,10 +1320,12 @@
       S._expoCrowd = crowd;
     }
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- per frame: heroes, fights, drones, explosions
     const imP = V(), imQ = V(), wmP = V(), wmQ = V(), fw = V();
     const thrust = (H, dir, s) => { s *= vis(H.g.position); for (const m of H.cur.userData.mk.feet) { m.getWorldPosition(tA); fxA.p(tA.x, tA.y, tA.z, .7 * s, 1, .95, .85, .95, 0); fxA.s(tA.x + dir.x * .6 * s, tA.y + dir.y * .6 * s, tA.z + dir.z * .6 * s, dir.x * 1.2 * s, dir.y * 1.2 * s, dir.z * 1.2 * s, .32 * s, .7, .85, 1, .8, 0); fxA.p(tA.x + dir.x * .9 * s, tA.y + dir.y * .9 * s, tA.z + dir.z * .9 * s, 1.6 * s, 1, .55, .25, .22, 0); } };
     const beam = (from, to, w, r, g, b, a = .95) => { tC.copy(to).sub(from); fxA.s(from.x + tC.x / 2, from.y + tC.y / 2, from.z + tC.z / 2, tC.x, tC.y, tC.z, w, r, g, b, a, 0); fxA.p(to.x, to.y, to.z, w * 6, r, g, b, a * .8, 0); fxA.p(from.x, from.y, from.z, w * 4, r, g, b, a, 0); };
+    await SC._h.pause();
     // pose a hero: flying (horizontal, along its velocity) when fast, else upright facing `face`
     function place(H, p, q, T, face, upright, lean = 0) {
       fw.copy(p).sub(q); const spd = fw.length() / .05;
@@ -1395,6 +1432,7 @@
       lastT = T;
     });
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- fireworks over the Expo (the show was on when the attack began)
     {
       const cols = [[1, .25, .2], [1, .8, .35], [1, 1, 1], [.4, .6, 1], [.4, 1, .5], [1, .45, .9]];
@@ -1426,6 +1464,7 @@
     }
     S.label('Unisphere', ux, US.cy + 24, uz);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- camera: planned loop, in step with the action
     const narrow = window.innerWidth < 760, Rc = narrow ? 240 : 175, WT = V(ux + f[0] * 25, 26, uz + f[1] * 25);
     const WP = V(WT.x - f[0] * Rc, narrow ? 70 : 58, WT.z - f[1] * Rc), WF = narrow ? 52 : 46;
@@ -1439,6 +1478,7 @@
       o.p.copy(tA).addScaledVector(v, -7).addScaledVector(out, 6.5).add(V(0, 2.2, 0)); if (o.p.y < 1.5) o.p.y = 1.5;
       o.q.copy(tA).addScaledVector(v, 3).addScaledVector(out, -1.5); o.fov = 50; return o;
     };
+    await SC._h.pause();
     // wide-to-medium tracking shot: Iron Man and War Machine side by side over the plaza, Expo behind them
     const pairCam = (T, o) => {
       imAt(T, tA); wmAt(T, tB); const mid = tA.clone().lerp(tB, .45); imAt(T - .3, tC); wmAt(T - .3, tD); const v = mid.clone().sub(tC.lerp(tD, .45)).setY(0).normalize();
