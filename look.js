@@ -654,6 +654,7 @@ window.LOOK = (() => {
         { vec3 nycE = normalize( vViewPosition ); float nycG = pow( 1. - clamp( dot( nycE, normal ), 0., 1. ), 3. );
           totalEmissiveRadiance += mix( vec3( .012, .018, .03 ), vec3( .05, .032, .015 ), nycV( vNycWet * .045 + 3. ) ) * nycG * nycPool; }`);
     };
+    Object.assign(mat.onBeforeCompile, { batchSafe: true, prev });   // world-space only: K.batch may merge (lib.js)
     mat.customProgramCacheKey = () => key + '-nycWet';
     return mat;
   }
