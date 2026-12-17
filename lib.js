@@ -271,6 +271,45 @@ window.K = (() => {
     ok = !!m && !Array.isArray(m) && !m.isShaderMaterial && !m.transparent && !m.displacementMap && !m.userData.keep && safePatch(m.onBeforeCompile);
     safeMat.set(m, ok); return ok;
   }
+  // Materials made one per object with the same settings draw as one: grouped by what they hold, drawn with
+  // the first one's material. A member whose material stops matching the batch's (or the batch's changes
+  // under it) is handed back that frame (watch()).
+  const PROTO_PK = T.Material.prototype.customProgramCacheKey, matKeys = new WeakMap(), matFP = new WeakMap();
+  const SKIP = new Set(['uuid', 'name', 'id', 'version', 'userData', 'type', 'defines']);   // defines: changed only with a version bump
+  function keysOf(m) {
+    let k = matKeys.get(m.constructor);
+    if (!k) { k = Object.keys(m).filter(n => !SKIP.has(n) && n[0] !== '_' && typeof m[n] !== 'function'); matKeys.set(m.constructor, k); }
+    return k;
+  }
+  const shareable = m => m.onBeforeCompile === T.Material.prototype.onBeforeCompile && m.customProgramCacheKey === PROTO_PK && !m.isShaderMaterial &&
+    !(m.clippingPlanes && m.clippingPlanes.length);
+  function matKey(m) {
+    let f = matFP.get(m); if (f !== undefined) return f;
+    if (!shareable(m)) f = 'm' + m.id;
+    else {
+      f = m.type + JSON.stringify(m.defines || null);
+      for (const n of keysOf(m)) {
+        const v = m[n];
+        f += '|' + (v == null ? '' : v.isColor ? v.getHexString() + (v.r % (1 / 255)).toFixed(6) + (v.g % (1 / 255)).toFixed(6) + (v.b % (1 / 255)).toFixed(6) : v.isTexture ? v.uuid :
+          v.isVector2 ? v.x + ',' + v.y : v.isEuler || v.isVector3 ? v.toArray().join() : typeof v === 'object' ? JSON.stringify(v) : v);
+      }
+    }
+    matFP.set(m, f); return f;
+  }
+  // Exact comparison, every frame, of a member's material with the batch's.
+  function sameMat(a, b) {
+    if (a === b) return true;
+    if (a.constructor !== b.constructor) return false;
+    for (const n of keysOf(a)) {
+      const x = a[n], y = b[n]; if (x === y) continue;
+      if (x == null || y == null) return false;
+      if (x.isColor) { if (x.r !== y.r || x.g !== y.g || x.b !== y.b) return false; }
+      else if (x.isVector2) { if (x.x !== y.x || x.y !== y.y) return false; }
+      else if (x.isEuler || x.isVector3) { if (x.x !== y.x || x.y !== y.y || x.z !== y.z) return false; }
+      else return false;
+    }
+    return true;
+  }
   const stop = x => x.userData.keep || x.userData.dynamic || x.userData.batch || x.isInstancedMesh || x.isSkinnedMesh || x.isPoints || x.isLine || x.isSprite || x.isLight || x.isCamera;
   function candidate(x) {
     const g = x.geometry, pos = g && g.attributes.position;
@@ -322,7 +361,7 @@ window.K = (() => {
       if (x.rig) inRig = true;
       if (inRig && x.parent && x.parent !== scene && candidate(x)) {
         const g = x.geometry, m = x.material;
-        const key = m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow + '|' + x.renderOrder + '|' + x.layers.mask + '|' + sigOf(g);
+        const key = matKey(m) + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow + '|' + x.renderOrder + '|' + x.layers.mask + '|' + sigOf(g);
         let L = groups.get(key); if (!L) groups.set(key, L = []); L.push(x);   // one per material: split by block, the figures cost more draws than culling saved
       }
       for (const c of x.children) walk(c, inRig);
@@ -339,7 +378,7 @@ window.K = (() => {
       const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4);
       const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
       const bones = [];
-      const b = { mesh: null, rig: true, members: [], arrs, bones, lo: Infinity, hi: -1 };
+      const b = { mesh: null, rig: true, members: [], arrs, bones };
       let v0 = 0, i0 = 0;
       for (const x of L) {
         const g = x.geometry, n = g.attributes.position.count;
@@ -347,16 +386,16 @@ window.K = (() => {
         for (let k = 0; k < n; k++) { si[(v0 + k) * 4] = bi; sw[(v0 + k) * 4] = 1; }
         for (const nm of names) if (nm !== 'position' && nm !== 'normal') { const a = g.attributes[nm]; arrs[nm].set(a.array.subarray(0, n * a.itemSize), v0 * a.itemSize); }
         if (!g.boundingSphere) g.computeBoundingSphere();
-        const mem = { o: x, v0, n, ch: [], bi, neg: flip, c: g.boundingSphere.center, r: g.boundingSphere.radius, bm: ID16, mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
-        bake(arrs, mem);
+        const mem = { o: x, alt: x.material !== x0.material, av: x.material.version, v0, n, ch: [], bi, neg: flip, c: g.boundingSphere.center, r: g.boundingSphere.radius, bm: ID16, mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
+        bake(arrs, mem); mem.i0 = i0; mem.ni = g.index ? g.index.count : n;
         if (g.index) { const s = g.index.array; for (let k = 0; k < s.length; k += 3) { index[i0 + k] = s[k] + v0; index[i0 + k + 1] = s[flip ? k + 2 : k + 1] + v0; index[i0 + k + 2] = s[flip ? k + 1 : k + 2] + v0; } i0 += s.length; }
         else { for (let k = 0; k < n; k += 3) { index[i0 + k] = v0 + k; index[i0 + k + 1] = v0 + (flip ? k + 2 : k + 1); index[i0 + k + 2] = v0 + (flip ? k + 1 : k + 2); } i0 += n; }
         b.members.push(mem); v0 += n;
       }
       geo.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(sw, 4));
-      geo.setIndex(new T.BufferAttribute(index, 1));
+      b.idx = index; geo.setIndex(new T.BufferAttribute(index.slice(), 1));
       geo.computeBoundingSphere(); geo.computeBoundingBox();
-      const mesh = b.mesh = new T.SkinnedMesh(geo, x0.material);
+      const mesh = b.mesh = new T.SkinnedMesh(geo, x0.material); b.mv = x0.material.version;
       mesh.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), ID4);
       mesh.name = 'Batch (figures)'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
       mesh.frustumCulled = false; mesh.userData.batch = true;   // culled once the watcher keeps its bounds (bounds()) mesh.userData.noContact = true;
@@ -364,7 +403,7 @@ window.K = (() => {
       if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
       b.bad = new Uint8Array(0);
       for (const m of b.members) { m.o.layers.mask = 0; if (under(m.o, scene) !== 1) { m.vis = false; fold(b, m); } }
-      b.lo = Infinity; b.hi = -1;
+      relive(b);
       scene.add(mesh); S.own?.(geo); S.own?.(mesh.skeleton); B.batches.push(b);
       B.stats.merged += L.length; B.stats.into++;
     }
@@ -375,13 +414,18 @@ window.K = (() => {
     if (R.t0 == null) {
       if (!attached(R.root, scene) && R.root !== scene) return false;
       R.t0 = S.t; R.nodes = [];
-      const walk = x => { if (stop(x)) return; R.nodes.push(x); for (const c of x.children) walk(c); };
+      R.ims = [];
+      const walk = x => { if (stop(x)) { if (x.isInstancedMesh && !x.userData.keep && !x.userData.dynamic && !x.userData.batch) R.ims.push(x); return; } R.nodes.push(x); for (const c of x.children) walk(c); };
       walk(R.root);
+      R.isnap = R.ims.map(imSig); R.imoved = new Set(); R.imset = new Set(R.ims);
       R.snap = new Float64Array(R.nodes.length * 16); R.moved = new Uint8Array(R.nodes.length);
       R.nodes.forEach((x, i) => R.snap.set(x.matrix.elements, i * 16));
       return false;
     }
-    if (++R.n % OBS_EVERY === 0) R.nodes.forEach((x, i) => { if (!R.moved[i] && !sameM(x.matrix.elements, R.snap, i * 16)) R.moved[i] = 1; });
+    if (++R.n % OBS_EVERY === 0) {
+      R.nodes.forEach((x, i) => { if (!R.moved[i] && !sameM(x.matrix.elements, R.snap, i * 16)) R.moved[i] = 1; });
+      R.ims.forEach((x, i) => { if (imSig(x) !== R.isnap[i]) R.imoved.add(x); });
+    }
     return S.t - R.t0 >= OBS_T && R.n >= OBS_EVERY * 4 || R.n > 600;
   }
   // Group what held still by frame (nearest moving ancestor, else the root's top-level node) and material.
@@ -391,13 +435,20 @@ window.K = (() => {
     let top0 = R.root; while (top0.parent && top0.parent !== scene) top0 = top0.parent;
     const base = R.root === scene ? scene : top0;
     const walk = (x, frame, chain) => {
-      if (stop(x)) return;
+      if (stop(x)) {
+        if (x.isInstancedMesh && x !== frame && R.imset.has(x) && !R.imoved.has(x) && instOK(x)) {
+          const m = x.material, key = 'I|' + x.geometry.id + '|' + m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' +
+            +x.castShadow + +x.receiveShadow + '|' + x.renderOrder + '|' + x.layers.mask + '|f' + frame.id;
+          let L = groups.get(key); if (!L) { groups.set(key, L = []); L.frame = frame; L.inst = true; } L.push([x, chain]);
+        }
+        return;
+      }
       if (x.parent === scene && base === scene && !x.isMesh) frame = x, chain = [];
       if (x !== frame && !moved.has(x) && candidate(x)) {
         const g = x.geometry, m = x.material, world = !(frame.parent && moved.has(frame)) && frame !== x;
         let where = 'f' + frame.id;
         if (world) { if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox).applyMatrix4(x.matrixWorld).getCenter(cen); where += ':' + Math.floor(cen.x / CELL) + ',' + Math.floor(cen.z / CELL); }
-        const key = m.id + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow +
+        const key = matKey(m) + '|' + (x.customDepthMaterial ? x.customDepthMaterial.id : '') + '|' + (x.customDistanceMaterial ? x.customDistanceMaterial.id : '') + '|' + +x.castShadow + +x.receiveShadow +
           '|' + x.renderOrder + '|' + x.layers.mask + '|' + +x.frustumCulled + '|' + where + '|' + sigOf(g);
         let L = groups.get(key); if (!L) { groups.set(key, L = []); L.frame = frame; } L.push([x, chain]);
       }
@@ -406,12 +457,13 @@ window.K = (() => {
     };
     walk(R.root, base, []);
     for (const L of groups.values()) if (L.length > 1) B.queue.push(L);
-    R.nodes = R.snap = R.moved = null;
+    R.nodes = R.snap = R.moved = R.ims = R.isnap = R.imoved = R.imset = null;
   }
   const nm3 = new T.Matrix3(), bm4 = new T.Matrix4(), bm5 = new T.Matrix4(), binv = new T.Matrix4(), bv = new T.Vector3();
   function merge(S, L) {
     const B = S._bt, frame = L.frame;
     if (!frame.parent && frame !== S.scene) return;
+    if (L.inst) return mergeInst(S, L);
     const inv = frame === S.scene || isIdentity(frame.matrixWorld) ? null : binv.copy(frame.matrixWorld).invert();
     const x0 = L[0][0], g0 = x0.geometry, names = Object.keys(g0.attributes);
     let nv = 0, ni = 0;
@@ -419,29 +471,29 @@ window.K = (() => {
     const geo = new T.BufferGeometry(), arrs = {};
     for (const n of names) { const a = g0.attributes[n]; arrs[n] = new a.array.constructor(nv * a.itemSize); geo.setAttribute(n, new T.BufferAttribute(arrs[n], a.itemSize, a.normalized)); }
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    const b = { mesh: null, frame, members: [], arrs, nodes: [], nsnap: null, bad: null, lo: Infinity, hi: -1 }, nodeIx = new Map();
+    const b = { mesh: null, frame, members: [], arrs, nodes: [], nsnap: null, bad: null }, nodeIx = new Map();
     let v0 = 0, i0 = 0;
     for (const [x, chain] of L) {
       const g = x.geometry, n = g.attributes.position.count;
       const M = inv ? bm4.multiplyMatrices(inv, x.matrixWorld) : x.matrixWorld, flip = M.determinant() < 0;
       for (const nm of names) if (nm !== 'position' && nm !== 'normal') { const a = g.attributes[nm]; arrs[nm].set(a.array.subarray(0, n * a.itemSize), v0 * a.itemSize); }
       const ch = chain.map(c => { let i = nodeIx.get(c); if (i == null) { nodeIx.set(c, i = b.nodes.length); b.nodes.push(c); } return i; });
-      const mem = { o: x, v0, n, ch, mw: new Float64Array(x.matrix.elements), bm: new Float32Array(M.elements), mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
-      bake(arrs, mem);
+      const mem = { o: x, alt: x.material !== x0.material, av: x.material.version, v0, n, ch, mw: new Float64Array(x.matrix.elements), bm: new Float32Array(M.elements), mat: x.material, geo: g, pv: g.attributes.position.version, cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false };
+      bake(arrs, mem); mem.i0 = i0; mem.ni = g.index ? g.index.count : n;
       if (g.index) { const s = g.index.array; for (let k = 0; k < s.length; k += 3) { index[i0 + k] = s[k] + v0; index[i0 + k + 1] = s[flip ? k + 2 : k + 1] + v0; index[i0 + k + 2] = s[flip ? k + 1 : k + 2] + v0; } i0 += s.length; }
       else { for (let k = 0; k < n; k += 3) { index[i0 + k] = v0 + k; index[i0 + k + 1] = v0 + (flip ? k + 2 : k + 1); index[i0 + k + 2] = v0 + (flip ? k + 1 : k + 2); } i0 += n; }
       b.members.push(mem); v0 += n;
     }
     b.nsnap = new Float64Array(b.nodes.length * 16); b.nodes.forEach((c, i) => b.nsnap.set(c.matrix.elements, i * 16)); b.bad = new Uint8Array(b.nodes.length);
-    geo.setIndex(new T.BufferAttribute(index, 1));
+    b.idx = index; geo.setIndex(new T.BufferAttribute(index.slice(), 1));
     geo.computeBoundingSphere(); geo.computeBoundingBox();
-    const mesh = b.mesh = new T.Mesh(geo, x0.material);
+    const mesh = b.mesh = new T.Mesh(geo, x0.material); b.mv = x0.material.version;
     mesh.name = 'Batch'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
     mesh.frustumCulled = x0.frustumCulled; mesh.userData.batch = true; mesh.userData.noContact = true;
     if (x0.customDepthMaterial) mesh.customDepthMaterial = x0.customDepthMaterial;
     if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
     for (const m of b.members) { m.o.layers.mask = 0; if (under(m.o, frame) !== 1) { m.vis = false; fold(b, m); } }
-    b.lo = Infinity; b.hi = -1;
+    relive(b);
     frame.add(mesh); mesh.updateMatrixWorld(true);
     S.own?.(geo); B.batches.push(b);
     B.stats.merged += L.length; B.stats.into++;
@@ -463,10 +515,55 @@ window.K = (() => {
       }
     }
   }
-  function fold(b, mem) {
-    const p = b.arrs.position, a = mem.v0 * 3, x = p[a], y = p[a + 1], z = p[a + 2];
-    for (let j = a + 3, e = (mem.v0 + mem.n) * 3; j < e; j += 3) { p[j] = x; p[j + 1] = y; p[j + 2] = z; }
-    b.lo = Math.min(b.lo, mem.v0); b.hi = Math.max(b.hi, mem.v0 + mem.n);
+  // Instanced meshes that hold still (no new instance matrices or colours, same count, not moved), drawn
+  // unculled, with the same geometry and material under one frame, become one instanced mesh: kits that
+  // finish() per ride or stall make hundreds of small ones.
+  const imSig = x => x.instanceMatrix.version + '/' + (x.instanceColor ? x.instanceColor.version : -1) + '/' + x.count + '/' + x.matrix.elements.join();
+  function instOK(x) {
+    const g = x.geometry;
+    return x.frustumCulled === false && x.count > 0 && x.count <= x.instanceMatrix.count && !x.morphTexture && batchable(x.material) && !!x.layers.mask &&
+      x.onBeforeRender === PROTO_BR && x.onAfterRender === PROTO_AR && !!g && !g.morphAttributes.position && x.instanceMatrix.itemSize === 16 && !x.instanceMatrix.isInterleavedBufferAttribute;
+  }
+  const im4 = new T.Matrix4(), im5 = new T.Matrix4();
+  function mergeInst(S, L) {
+    const B = S._bt, frame = L.frame, x0 = L[0][0];
+    const inv = frame === S.scene || isIdentity(frame.matrixWorld) ? null : binv.copy(frame.matrixWorld).invert();
+    let total = 0; for (const [x] of L) total += x.count;
+    const colour = L.some(([x]) => x.instanceColor);
+    const mesh = new T.InstancedMesh(x0.geometry, x0.material, total);
+    if (colour) mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(total * 3), 3);
+    const b = { mesh, frame, inst: true, members: [], nodes: [], nsnap: null, bad: null }, nodeIx = new Map();
+    for (const [x, chain] of L) {
+      const n = x.count, M = inv ? bm4.multiplyMatrices(inv, x.matrixWorld) : x.matrixWorld, arr = new Float32Array(n * 16), src = x.instanceMatrix.array;
+      for (let i = 0; i < n; i++) im5.multiplyMatrices(M, im4.fromArray(src, i * 16)).toArray(arr, i * 16);
+      const col = colour ? (x.instanceColor ? x.instanceColor.array.slice(0, n * 3) : new Float32Array(n * 3).fill(1)) : null;
+      const ch = chain.map(c => { let i = nodeIx.get(c); if (i == null) { nodeIx.set(c, i = b.nodes.length); b.nodes.push(c); } return i; });
+      b.members.push({ o: x, im: true, iv: x.instanceMatrix.version, cv: x.instanceColor ? x.instanceColor.version : -1, arr, col, n, ch, mw: new Float64Array(x.matrix.elements), mat: x.material, geo: x.geometry, pv: x.geometry.attributes.position.version,
+        cs: x.castShadow, rs: x.receiveShadow, mask: x.layers.mask, vis: true, gone: false });
+    }
+    b.nsnap = new Float64Array(b.nodes.length * 16); b.nodes.forEach((c, i) => b.nsnap.set(c.matrix.elements, i * 16)); b.bad = new Uint8Array(b.nodes.length);
+    mesh.name = 'Batch (instanced)'; mesh.castShadow = x0.castShadow; mesh.receiveShadow = x0.receiveShadow; mesh.renderOrder = x0.renderOrder; mesh.layers.mask = x0.layers.mask;
+    mesh.frustumCulled = false; mesh.userData.batch = true; mesh.userData.noContact = true;
+    if (x0.customDepthMaterial) mesh.customDepthMaterial = x0.customDepthMaterial;
+    if (x0.customDistanceMaterial) mesh.customDistanceMaterial = x0.customDistanceMaterial;
+    for (const m of b.members) { m.o.layers.mask = 0; if (under(m.o, frame) !== 1) { m.vis = false; fold(b, m); } }
+    reliveInst(b);
+    frame.add(mesh); mesh.updateMatrixWorld(true);
+    S.own?.(mesh); B.batches.push(b);
+    B.stats.merged += L.length; B.stats.into++;
+  }
+  function reliveInst(b) {
+    const mesh = b.mesh, A = mesh.instanceMatrix, C = mesh.instanceColor; let c = 0;
+    for (const m of b.members) if (!m.gone && m.vis) { A.array.set(m.arr, c * 16); if (C) C.array.set(m.col, c * 3); c += m.n; }
+    mesh.count = c; A.needsUpdate = true; if (C) C.needsUpdate = true; b.dirty = false;
+  }
+  // A hidden or handed-back member leaves the merged index; relive() rebuilds it (once a frame at most).
+  function fold(b, mem) { b.dirty = true; }
+  function relive(b) {
+    if (b.inst) return reliveInst(b);
+    const live = b.mesh.geometry.index; let c = 0;
+    for (const m of b.members) if (!m.gone && m.vis) { live.array.set(b.idx.subarray(m.i0, m.i0 + m.ni), c); c += m.ni; }
+    b.mesh.geometry.setDrawRange(0, c); live.updateRange.offset = 0; live.updateRange.count = c; live.needsUpdate = true; b.dirty = false;
   }
   // A figure batch's bounds, from where its parts are this frame: the camera and the sun's shadow pass skip
   // the figures of a block that is out of their view, as they skipped each part before.
@@ -499,7 +596,7 @@ window.K = (() => {
       for (let i = 0; i < ms.length; i++) {
         const m = ms[i]; if (m.gone) continue;
         const o = m.o; if (o._vis !== undefined) continue;   // being drawn out of sight (engine.js prime/stage)
-        let moved = o.material !== m.mat || o.geometry !== m.geo || o.castShadow !== m.cs || o.receiveShadow !== m.rs || m.geo.attributes.position.version !== m.pv || o.layers.mask !== 0 || (!rig && !sameM(o.matrix.elements, m.mw, 0));
+        let moved = o.material !== m.mat || o.geometry !== m.geo || o.castShadow !== m.cs || o.receiveShadow !== m.rs || m.geo.attributes.position.version !== m.pv || o.layers.mask !== 0 || (!rig && !sameM(o.matrix.elements, m.mw, 0)) || (m.alt && (o.material.version !== m.av || b.mesh.material.version !== b.mv || !sameMat(o.material, b.mesh.material))) || (m.im && (o.instanceMatrix.version !== m.iv || (o.instanceColor ? o.instanceColor.version : -1) !== m.cv || o.count !== m.n));
         if (!moved) { if (rig) moved = (o.matrixWorld.determinant() < 0) !== m.neg; else for (const j of m.ch) if (bad[j]) { moved = true; break; } }
         let vis = moved ? 0 : under(o, top);
         if (rig && vis < 0) vis = 0;   // taken out of the scene with its figure: nothing to draw
@@ -512,15 +609,11 @@ window.K = (() => {
         }
         if (!!vis !== m.vis) {
           m.vis = !!vis;
-          if (vis) { bake(b.arrs, m); b.lo = Math.min(b.lo, m.v0); b.hi = Math.max(b.hi, m.v0 + m.n); } else fold(b, m);
+          fold(b, m);   // positions stay baked while hidden
         }
       }
       if (rig) bounds(b);
-      if (b.hi >= 0) {
-        const g = b.mesh.geometry;
-        for (const n of ['position', 'normal']) { const a = g.attributes[n]; if (!a) continue; a.updateRange.offset = b.lo * 3; a.updateRange.count = (b.hi - b.lo) * 3; a.needsUpdate = true; }
-        b.lo = Infinity; b.hi = -1;
-      }
+      if (b.dirty) relive(b);
     }
   }
 
