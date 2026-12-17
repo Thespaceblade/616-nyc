@@ -454,7 +454,7 @@ window.K.city = (() => {
     S.cityFirst = new Promise(r => { openFirst = r; });
     const go = new Promise(r => { start = r; }); S.cityGo = start;
     S.cityRest = (async () => {
-      const ix = await index(); if (!live()) return;
+      const ix = await index(); if (S.built) { await S.built; await K.slice?.(true); } if (!live()) return;   // a sliced builder may not be done yet: wait, then a frame
       const C = cfg(), F = D.frame, year = o.year ?? S.year, rule = ruler(F, year);
       const near = o.near ?? D.near ?? D.r ?? 600, sky = Math.max(near, o.sky ?? D.sky ?? near);
       const fog = S.scene.fog, reach = Math.max(near, Math.min(C.far, (fog?.far || 3000) + 150)); // nothing shows past full fog
@@ -491,10 +491,12 @@ window.K.city = (() => {
       };
       for (const k of ring(F.gx, F.gz, reach, XT, ix.s)) get(`data/t/s/${k}.bin`, async u8 => {
         const part = emptyD(F, 0); readSky(u8, part, F, sky * sky, reach * reach, rule, year);
+        await K.slice?.();
         if (part.b.length) { const g = await city(part); if (g) g.userData.layer = 'skyline'; }
       });
       for (const k of fk) get(`data/t/f/${k}.bin`, async u8 => {
         const part = emptyD(F, 0); readFoot(u8, part, F, near * near, mid * mid, rule, year);
+        await K.slice?.();
         if (part.b.length) await city(part);
       });
       const material = boxMaterial(ctx.lit);

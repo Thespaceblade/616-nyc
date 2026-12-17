@@ -228,8 +228,8 @@
   // this one (SLICE ms), whenever something is on screen; with nothing on screen it runs straight through.
   // K.steps(it) runs a generator (lib.js K.realCityParts, scenes.js base) the same way, slicing between its steps.
   const SLICE = 8; let sliceT = 0;
-  K.slice = () => {
-    if (!live() || performance.now() - sliceT < SLICE) return;
+  K.slice = force => {   // force: a frame now, whatever is left of this one's share
+    if (!live() || (!force && performance.now() - sliceT < SLICE)) return;
     return new Promise(r => { const t = setTimeout(go, 50); function go() { clearTimeout(t); sliceT = performance.now(); r(); } requestAnimationFrame(go); });
   };
   K.steps = async it => { let r; while (!(r = it.next()).done) await K.slice(); return r.value; };
@@ -254,6 +254,8 @@
     await turn;
     const S = K.ctx({ seed: key.length * 31, cam: null });
     S.at = D.c; const t0 = performance.now();
+    // The city around the scene (city.js) reads what the builder leaves (its fog, its options): it waits for this.
+    let built; S.built = new Promise(r => { built = r; });
     try {
       await def.build(S, D);
     } catch (error) {
@@ -263,7 +265,7 @@
       console.warn('Incomplete scene', key, error);
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
-    } finally { done(); }
+    } finally { done(); built(); }
     S.ms = { build: performance.now() - t0 };
     // The far ground closes the horizon before the scene shows; the rest of the city is built
     // tile by tile once the scene is on screen (two frames from now).
@@ -557,6 +559,8 @@
   // sight first, a few milliseconds a frame, and only then shown: K.stage(S, group, done).
   const staging = [];
   K.stage = (S, group, done) => {
+    // A scene that has not been looked over yet (prime) takes it in with the rest.
+    if (!S.drawn && !S.warm) { done && done(); return; }
     const seen = new Set(), first = [], rest = [];
     group.traverse(o => {
       if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return;
