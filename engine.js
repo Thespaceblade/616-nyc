@@ -634,7 +634,8 @@
         if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
       });
       const list = first.concat(rest);
-      const kick = ms < 1e6 ? ahead(S, cam0(S), list.concat(glass)) : null;
+      // Off the frame only when there are frames to keep: with nothing on screen the passes build them at once.
+      const kick = ms < 1e6 && live() ? ahead(S, cam0(S), list.concat(glass)) : null;
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
