@@ -253,18 +253,22 @@ window.K = (() => {
   const PROTO_BR = T.Object3D.prototype.onBeforeRender, PROTO_AR = T.Object3D.prototype.onAfterRender;
   const OBS_T = 2.5, OBS_EVERY = 4, CELL = 240, MAXV = 20000, BUDGET = 3;
   const safeMat = new WeakMap();
-  // Patches that read object-space position or normals would see the baked vertices.
+  // Patches that read object-space position or normals would see the baked vertices. A patch that only works
+  // in world space can say so: f.batchSafe = true, with the patch it wraps as f.prev (checked in turn).
+  function safePatch(f) {
+    if (!f || f === T.Material.prototype.onBeforeCompile) return true;
+    if (f.batchSafe) return safePatch(f.prev);
+    const src = String(f);
+    if (/\.call\(|\.apply\(/.test(src) || !/^\s*(function\s*)?\(?\s*\w+\s*\)?\s*(=>)?\s*\{/.test(src)) return false;
+    if (/vertexShader/.test(src)) {
+      const rest = src.replace(/modelMatrix\s*\*\s*vec4\(\s*transformed\s*,\s*1\.?0*\s*\)/g, '');
+      if (/\btransformed\b|\bposition\b|objectNormal|\bmodelMatrix\b|instanceMatrix|\bnormal\b/.test(rest)) return false;
+    }
+    return true;
+  }
   function batchable(m) {
     let ok = safeMat.get(m); if (ok !== undefined) return ok;
-    ok = !!m && !Array.isArray(m) && !m.isShaderMaterial && !m.transparent && !m.displacementMap && !m.userData.keep;
-    if (ok && m.onBeforeCompile && m.onBeforeCompile !== T.Material.prototype.onBeforeCompile) {
-      const src = String(m.onBeforeCompile);
-      if (/\.call\(|\.apply\(/.test(src) || !/^\s*(function\s*)?\(?\s*\w+\s*\)?\s*(=>)?\s*\{/.test(src)) ok = false;
-      else if (/vertexShader/.test(src)) {
-        const rest = src.replace(/modelMatrix\s*\*\s*vec4\(\s*transformed\s*,\s*1\.?0*\s*\)/g, '');
-        if (/\btransformed\b|\bposition\b|objectNormal|\bmodelMatrix\b|instanceMatrix|\bnormal\b/.test(rest)) ok = false;
-      }
-    }
+    ok = !!m && !Array.isArray(m) && !m.isShaderMaterial && !m.transparent && !m.displacementMap && !m.userData.keep && safePatch(m.onBeforeCompile);
     safeMat.set(m, ok); return ok;
   }
   const stop = x => x.userData.keep || x.userData.dynamic || x.userData.batch || x.isInstancedMesh || x.isSkinnedMesh || x.isPoints || x.isLine || x.isSprite || x.isLight || x.isCamera;
@@ -1509,6 +1513,7 @@ window.K = (() => {
           gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,mist);
         #endif`);
     };
+    Object.assign(mat.onBeforeCompile,{batchSafe:true,prev:compile});   // world-space only: K.batch may merge
     mat.customProgramCacheKey=()=>key+'-edgeMist';
     return mat;
   }
