@@ -79,6 +79,7 @@
   // kept shares (that would only be sent to the GPU again). Left alone, every scene ever visited stayed in memory:
   // its buffers on the GPU, and its arrays through three's attribute cache.
   function drop(S) {
+    S.dropped = true;
     if (S.dispose) S.dispose();
     window.LOOK?.forget?.(S);
     const keep = new Set(); for (const L of built.values()) L.scene.traverse(o => { if (o.geometry) keep.add(o.geometry); });
@@ -173,6 +174,7 @@
     if (S.flys) { v.controls.minDistance = 40; v.controls.maxDistance = 40000; }
     v.opts.onReady?.(v);
     if (S.flys) soonPaint();
+    if (!skyWarm) setTimeout(() => idle(warmSky), 600);
     if (v.pin) { const id = v.pin; v.pin = null; if (S.flys) flyToEvent(v, id); }
   }
 
@@ -203,7 +205,7 @@
         // notice: nothing is left to build in the first frame or in the middle of the story.
         try {
           prime(S, 1);   // starts the programs on the driver's threads, where it can
-          while (S.warm && S.warm.kick && !S.warm.kick.done() && v.key === key && v.state === 'loading') await new Promise(r => setTimeout(r, 30));
+          while (S.warm && S.warm.kick && !(S.warm.kick.step(12) && S.warm.kick.done()) && v.key === key && v.state === 'loading') await new Promise(r => setTimeout(r, 30));
           while (!S.drawn) prime(S, 1e9);
         } catch (e) { console.warn(e); if (S.warm) unprime(S); }
         if (v.key !== key || v.state !== 'loading') return;
@@ -222,10 +224,20 @@
     await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
     breath = performance.now();
   };
+  // Builds in slices. A builder that awaits K.slice() at its seams lets a frame through once it has had its share of
+  // this one (SLICE ms), whenever something is on screen; with nothing on screen it runs straight through.
+  // K.steps(it) runs a generator (lib.js K.realCityParts, scenes.js base) the same way, slicing between its steps.
+  const SLICE = 8; let sliceT = 0;
+  K.slice = () => {
+    if (!live() || performance.now() - sliceT < SLICE) return;
+    return new Promise(r => { const t = setTimeout(go, 50); function go() { clearTimeout(t); sliceT = performance.now(); r(); } requestAnimationFrame(go); });
+  };
+  K.steps = async it => { let r; while (!(r = it.next()).done) await K.slice(); return r.value; };
   const calm = () => new Promise(r => {
     const t0 = performance.now();
     (function wait() { if (!views.some(v => v.trip && v.trip.leg && v.trip.speed > .15) || performance.now() - t0 > 5000) r(); else setTimeout(wait, 30); })();
   });
+  let builder = Promise.resolve();
   async function buildScene(key) {
     await need(key);
     const def = SC[key];
@@ -234,12 +246,16 @@
     const D = await K.city.scene(def, key, g => progress(key, `Loading real buildings… ${fmt(Math.round(g / 1024))} KB`));
     progress(key, `Building ${fmt(D.b.length)} real buildings`);
     await new Promise(r => setTimeout(r, 20));
-    // A builder runs in one piece (about half a second). Hold it until any flight on screen is hovering.
-    await calm();
+    // A builder that does not slice (a plain function) runs in one piece: hold it until any flight on screen is
+    // hovering. The sliced ones (async, scenes.js) start at once and let the flight's frames through.
+    if (!(def.sliced ?? def.build.constructor.name === 'AsyncFunction')) await calm();
+    // One builder at a time: a sliced one leaves the page between its steps, and builders share state of their own.
+    const turn = builder; let done; builder = new Promise(r => { done = r; });
+    await turn;
     const S = K.ctx({ seed: key.length * 31, cam: null });
     S.at = D.c; const t0 = performance.now();
     try {
-      def.build(S, D);
+      await def.build(S, D);
     } catch (error) {
       // Event details are added after the neighborhood. Keep that usable
       // if a landmark builder fails before the scene supplies its camera.
@@ -247,7 +263,7 @@
       console.warn('Incomplete scene', key, error);
       const radius = Math.min(D.r, 450);
       S.cam ??= { p: [-.55 * radius, radius, radius], t: [0, 20, 0], fov: 45 };
-    }
+    } finally { done(); }
     S.ms = { build: performance.now() - t0 };
     // The far ground closes the horizon before the scene shows; the rest of the city is built
     // tile by tile once the scene is on screen (two frames from now).
@@ -366,30 +382,121 @@
   // driver has linked them all, the materials are told to read their uniforms again when first drawn, which
   // no longer waits. No browser program cache is relied on (it missed for most programs during a flight).
   const NOU = { seq: [], map: {} };
-  function ahead(S, cam) {
-    const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile');
-    if (!ext || /[?&]ahead=0/.test(location.search)) return null;
+  // quiet(run, roots): run() asks three for programs (renderer.compile) without drawing; they are started on the
+  // driver's threads and the materials under roots read their uniforms again when first drawn. Returns
+  // { done(), end() } to poll, or null when nothing was started (or the browser cannot compile on its own threads).
+  const parallel = () => !/[?&]ahead=0/.test(location.search) && renderer.getContext().getExtension('KHR_parallel_shader_compile');
+  // Programs quiet() started whose link may still be running. A later quiet() answers for them too: a material
+  // that meets one of them again (another object, another part of the scene) does not wait on it either.
+  const pend = new Set();
+  // How many of them the driver is still building. Kept low: a frame that needs a program of its own (the flight
+  // drawing something new) waits behind every one queued before it.
+  const inflight = () => { const gl = renderer.getContext(), ext = parallel(); let n = 0; if (ext) for (const p of pend) if (!p.program || gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) pend.delete(p); else n++; return n; };
+  const QUEUE = 4;
+  function quiet(run, roots) {
+    const gl = renderer.getContext(), ext = parallel();
+    if (!ext) return null;
+    for (const p of pend) if (!p.program || gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) pend.delete(p);
     const list = renderer.info.programs, made = [], check = renderer.debug.checkShaderErrors;
+    const held = [...pend].map(p => [p, p.getUniforms]);
+    for (const [p] of held) p.getUniforms = () => NOU;
     list.push = function (p) { made.push([p, p.getUniforms]); p.getUniforms = () => NOU; return Array.prototype.push.call(this, p); };
     renderer.debug.checkShaderErrors = false;
-    const post = aside(S);
-    try { renderer.compile(S.scene, cam); } catch (e) { console.warn(e); }
-    if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; }
-    try { shade(S, cam); } catch (e) { console.warn(e); }
+    try { run(); } catch (e) { console.warn(e); }
     renderer.debug.checkShaderErrors = check; delete list.push;
+    for (const [p, real] of made.concat(held)) p.getUniforms = real;
+    for (const [p] of made) pend.add(p);
+    const P = renderer.properties, stub = new Set(made.concat(held).map(m => m[0])), seen = new Set();
+    for (const r of roots) r.traverse(o => { for (const m of [].concat(o.material || [], o.customDepthMaterial || [], o.customDistanceMaterial || [])) if (m && !seen.has(m)) { seen.add(m); const q = P.get(m); if (stub.has(q.currentProgram)) { q.currentProgram = null; q.uniformsList = null; q.__version = -1; } } });
     if (!made.length) return null;
-    const P = renderer.properties, stub = new Set(made.map(m => m[0])), seen = new Set();
-    for (const [p, real] of made) p.getUniforms = real;
-    S.scene.traverse(o => { for (const m of [].concat(o.material || [], o.customDepthMaterial || [], o.customDistanceMaterial || [])) if (m && !seen.has(m)) { seen.add(m); const q = P.get(m); if (stub.has(q.currentProgram)) { q.currentProgram = null; q.uniformsList = null; q.__version = -1; } } });
     const t0 = performance.now();
     return {
-      done: () => performance.now() - t0 > 20000 || made.every(([p]) => gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)),
-      end: () => {
-        // The errors three would have reported, now that asking no longer waits.
-        if (check) for (const [p] of made) if (gl.getProgramParameter(p.program, gl.LINK_STATUS) === false) console.error('THREE.WebGLProgram: Shader Error', p.name, gl.getProgramInfoLog(p.program));
-        if (S.ms) { S.ms.ahead = Math.round(performance.now() - t0); S.ms.aheadN = made.length; }
-      },
+      n: made.length, progs: made.map(m => m[0]),
+      done: () => performance.now() - t0 > 20000 || made.every(([p]) => !p.program || gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)),
+      // The errors three would have reported, now that asking no longer waits.
+      end: () => { if (check) for (const [p] of made) if (p.program && gl.getProgramParameter(p.program, gl.LINK_STATUS) === false) console.error('THREE.WebGLProgram: Shader Error', p.name, gl.getProgramInfoLog(p.program)); },
     };
+  }
+  // Compiles S as drawn (its lights, fog, target and shadow passes) but only for the objects in `objs`: three's
+  // compile visits every object with a material, so the others lend theirs out for the moment.
+  // Glass that transmits (MeshPhysicalMaterial.transmission) has three draw the opaque objects once more first, into
+  // a plain linear target with no tone mapping: in a scene with any, they need that program too.
+  let glassRT = null;
+  const clear = m => m && !m.transparent && !(m.transmission > 0);
+  // Materials clipped by their own planes are left to prime()'s passes: three works out their clipping only as it
+  // draws, so a compile would build them a variant no frame uses.
+  const clipped = o => [].concat(o.material || []).some(m => m && m.clippingPlanes && m.clippingPlanes.length);
+  function compileOnly(S, cam, objs) {
+    const keep = new Set(objs.filter(o => !clipped(o))), lent = [];
+    S.scene.traverse(o => { if (o.material && !keep.has(o)) { lent.push([o, o.material]); o.material = null; } });
+    try {
+      const post = aside(S);
+      try { renderer.compile(S.scene, cam); } finally { if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; } }
+      if (S._glassy === undefined) { S._glassy = false; for (const [, m] of lent.concat(objs.map(o => [o, o.material]))) if ([].concat(m || []).some(x => x && x.transmission > 0)) S._glassy = true; }
+      if (S._glassy) {
+        const more = []; for (const o of objs) if (![].concat(o.material || []).every(clear)) { more.push([o, o.material]); o.material = null; }
+        if (!glassRT) glassRT = new T.WebGLRenderTarget(1, 1);
+        renderer.setRenderTarget(glassRT);
+        try { renderer.compile(S.scene, cam); } finally { renderer.setRenderTarget(null); for (const [o, m] of more) o.material = m; }
+      }
+      shade(S, cam);
+    } finally { for (const [o, m] of lent) o.material = m; }
+  }
+  // ahead(S, cam, objs): the programs for every object of S, started a few objects at a time (step(ms) does a
+  // frame's share), then polled. Returns { step, done, end } or null.
+  // Then, once linked, each program's uniforms are read (three asks the driver for them on first use, a call per
+  // uniform), a few programs a frame, so the first frames that draw with them do not.
+  function readUniforms(progs, ms, force) {
+    const gl = renderer.getContext(), ext = parallel(), t = performance.now();
+    while (progs.length && performance.now() - t < ms) {
+      const p = progs[0];
+      if (!force && p.program && !gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) return false;
+      progs.shift(); if (p.program && p.usedTimes > 0) try { p.getUniforms(); } catch (e) { console.warn(e); }
+    }
+    return !progs.length;
+  }
+  function ahead(S, cam, objs) {
+    if (!parallel()) return null;
+    let i = 0, n = 16, made = 0; const qs = [], read = [], seen = new Set(), t0 = performance.now();
+    return {
+      step(ms) {
+        const t = performance.now();
+        while (i < objs.length && performance.now() - t < ms) {
+          const busy = inflight(); if (busy >= QUEUE) return false;
+          // Objects with materials met before cost little; a new material is a new program or two: only as many
+          // of those as the queue has room for.
+          let j = i, fresh = 0;
+          while (j < objs.length && j - i < n) {
+            const ms2 = [].concat(objs[j].material || []), nu = ms2.some(m => m && !seen.has(m));
+            if (nu && fresh >= QUEUE - busy) break;
+            if (nu) fresh++; for (const m of ms2) if (m) seen.add(m); j++;
+          }
+          if (j === i) j = i + 1;
+          const part = objs.slice(i, j), t1 = performance.now(); i = j;
+          const q = quiet(() => compileOnly(S, cam, part), [S.scene]);
+          if (q) { qs.push(q); made += q.n; read.push(...q.progs); }
+          const dt = performance.now() - t1; n = dt < 2 ? Math.min(2048, n * 2) : dt > 5 ? Math.max(1, n >> 1) : n;
+        }
+        if (i < objs.length) return false;
+        return readUniforms(read, Math.max(1, ms - (performance.now() - t)), performance.now() - t0 > 20000);
+      },
+      done: () => i >= objs.length && !read.length && qs.every(q => q.done()),
+      end: () => { for (const q of qs) q.end(); if (S.ms) { S.ms.ahead = Math.round(performance.now() - t0); S.ms.aheadN = made; } },
+    };
+  }
+  // The sky's own programs (sky.js: the cloud march, long to compile, and the reflection sky) are started while
+  // the map is idle, so no flight waits on them; sky.js keeps one material per variant holding each program.
+  let skyRT = null, skyWarm = false;
+  function warmSky() {
+    if (skyWarm || !K.sky?.warm) return; skyWarm = true;
+    const roots = [];
+    if (!skyRT) skyRT = new T.WebGLRenderTarget(1, 1);
+    // The flight's crossfade (mixM below), drawn on screen.
+    quiet(() => renderer.compile(mixS, mixC), [mixS]);
+    quiet(() => K.sky.warm((scene, cam) => {
+      roots.push(scene); renderer.setRenderTarget(skyRT);   // both are drawn into plain linear targets
+      try { renderer.compile(scene, cam); } finally { renderer.setRenderTarget(null); }
+    }), roots);
   }
   // The shadow passes draw every caster with a depth material of their own choosing (three's WebGLShadowMap
   // getDepthMaterial), which renderer.compile never sees. Stand-ins with the same program parameters are
@@ -418,8 +525,11 @@
     renderer.setRenderTarget(shadeRT); S.scene.fog = null;   // a shadow pass draws with no scene, so no fog
     try {
       for (const kind of kinds) {
-        S.scene.traverseVisible(o => {   // a shadow pass skips hidden objects
-          if (!o.castShadow || !o.material || !(o.isMesh || o.isLine || o.isPoints)) return;
+        // Every object that casts a shadow, also one hidden for now (prime() shows each in turn); the others
+        // lend their materials out, or three would build them a fogless, untoned variant no frame draws with.
+        S.scene.traverse(o => {
+          if (!o.material) return;
+          if (!o.castShadow || !(o.isMesh || o.isLine || o.isPoints)) { keep.push([o, o.material]); o.material = null; return; }
           const c = kind === 'dist' ? o.customDistanceMaterial : o.customDepthMaterial;
           keep.push([o, o.material]); o.material = c || (Array.isArray(o.material) ? o.material.map(m => stand(m, kind)) : stand(o.material, kind));
         });
@@ -455,16 +565,32 @@
       if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
     });
     group.visible = false;
-    staging.push({ S, group, done, list: first.concat(rest), solo: first.length, i: 0, n: 1 });
+    staging.push({ S, group, done, list: first.concat(rest), solo: first.length, i: 0, n: 1, kick: null });
   };
+  // The programs a staged model needs, started on the driver's threads and their uniforms read, before its
+  // first pass: () => true once ready (or when they cannot be started off the frame).
+  function prep(S, objs) {
+    const q = quiet(() => compileOnly(S, cam0(S), objs), [S.scene]);
+    if (!q) return () => true;
+    const read = q.progs.slice(), t0 = performance.now();
+    return () => { if (!q.done() || !readUniforms(read, 4, performance.now() - t0 > 20000)) return false; q.end(); return true; };
+  }
   function stage(ms) {
     const w = staging[0], S = w.S, t0 = performance.now(), v = views.find(v => v.S === S || (v.trip && v.trip.S === S));
     const cam = v && (v.cam || (v.trip && v.trip.cams.get(S)));
     const end = () => { staging.shift(); for (const o of w.list) { o.visible = o._vis; o.frustumCulled = o._fc; delete o._vis; delete o._fc; } };
-    if (!cam || !w.group.parent) { end(); if (w.group.parent) { w.group.visible = true; w.done && w.done(); } return; }
+    const later = () => { if (staging.length > 1) staging.push(staging.shift()); };
+    if (!w.group.parent || S.dropped) { end(); return; }
+    // A scene not on screen yet (still being drawn out of sight, or flown towards): wait for it.
+    if (!cam || !S.drawn) return later();
+    if (!w.kick) w.kick = prep(S, w.list);
+    if (!w.kick()) return later();
     // Only the new model and the lights are drawn in these passes.
     let top = w.group; while (top.parent && top.parent !== S.scene) top = top.parent;
-    const others = S.scene.children.filter(o => o !== top && o.visible && !o.isLight); for (const o of others) o.visible = false;
+    const others = S.scene.children.filter(o => o !== top && o.visible && !o.isLight);
+    // and whatever shares a parent with it on the way up (a city tile sits among the tiles before it)
+    for (let p = w.group; p.parent && p.parent !== S.scene; p = p.parent) for (const o of p.parent.children) if (o !== p && o.visible && !o.isLight) others.push(o);
+    for (const o of others) o.visible = false;
     const chain = []; for (let p = w.group; p && p !== S.scene; p = p.parent) { chain.push([p, p.visible]); p.visible = true; }
     const post = aside(S);
     while (w.i < w.list.length && performance.now() - t0 < ms) {
@@ -503,19 +629,21 @@
         if (o.visible && [].concat(o.material).some(m => m && m.transmission > 0)) { o._fc = o.frustumCulled; o.frustumCulled = false; glass.push(o); return; }
         if (seen.has(key)) rest.push(o); else { seen.add(key); first.push(o); }
       });
-      const kick = ms < 1e6 ? ahead(S, cam0(S)) : null;
       const list = first.concat(rest);
+      const kick = ms < 1e6 ? ahead(S, cam0(S), list.concat(glass)) : null;
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
-      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark, kick };
+      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark, kick, clips: list.some(clipped) };
+      if (kick) { w.ms += performance.now() - t0; return; }   // this frame's share went on looking the scene over
     }
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
     // Programs depend on where the scene is drawn. look.js draws it into a linear target and tone-maps on
     // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
     // Wait (without blocking) for the programs started on the driver's own threads.
-    if (w.kick) { if (!w.kick.done() && ms < 1e6) return; w.kick.end(); w.kick = null; }
-    const post = aside(S), tone = post && post.tone;
+    if (w.kick) { const started = w.kick.step(Math.max(2, ms - (performance.now() - t0))); if ((!started || !w.kick.done()) && ms < 1e6) { w.ms += performance.now() - t0; return; } w.kick.end(); w.kick = null; }
+    const post = aside(S), tone = post && post.tone, local = renderer.localClippingEnabled;
+    if (w.clips) renderer.localClippingEnabled = true;   // as the scene sets it when drawn (scenes/grc.js cuts its pit so)
     while (w.i < w.list.length && performance.now() - t0 < ms) {
       const a = w.i, b = ms > 1e6 ? w.list.length : a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();   // all at once when nothing is on screen to keep moving
       for (let i = a; i < b; i++) w.list[i].visible = true;
@@ -524,6 +652,7 @@
       const dt = performance.now() - t; w.i = b; w.n = dt < 3 ? Math.min(512, w.n * 2) : dt > 9 ? Math.max(1, w.n >> 1) : w.n;
     }
     if (post) { renderer.setRenderTarget(null); renderer.toneMapping = tone; }
+    renderer.localClippingEnabled = local;
     w.ms += performance.now() - t0;
     if (w.i < w.list.length) return;
     unprime(S);
@@ -536,14 +665,15 @@
     // The shadow passes have taken the depth programs they draw with; let the stand-ins' other variants go.
     if (S._shade) setTimeout(() => { if (S._shade) { for (const m of S._shade.values()) m.dispose(); S._shade.clear(); } }, 10000);
   }
-  // More of it a frame while the camera hovers than while it flies.
+  // More of it a frame while the camera hovers than while it flies, but never past the frame (16 ms: with the
+  // frame's own drawing, under 50).
   const set = (key, ms = 9) => { const S = built.get(key); if (S && !S.drawn) prime(S, ms); return S && S.drawn ? S : undefined; };
   function nextLeg(v) {
-    const tr = v.trip, cur = tr.S, to = tr.to, here = tr.pose, Sto = set(to, 36);
+    const tr = v.trip, cur = tr.S, to = tr.to, here = tr.pose, Sto = set(to, 16);
     if (cur.key === to) return leg(here, to !== 'today' ? shot(cur.cam, cur) : shot(tr.pin ? pinShot(EV_LL[tr.pin]) : cur.cam, cur), to === 'today' ? 2.2 : 2, true);
     if (cur.key !== 'today') {
       if (!tr.up) { tr.up = true; return leg(here, hover(cur), 1.3); }
-      const S = tr.direct ? Sto : set('today', 36); if (!S) return null;
+      const S = tr.direct ? Sto : set('today', 16); if (!S) return null;
       swap(v, S); return nextLeg(v);
     }
     if (!tr.over) { tr.over = true; const g = ground(to); return leg(here, Sto ? hover(Sto) : { q: new T.Vector3(...g), d: 1100, el: .7, az: here.az, fov: 40 }, 1.4); }
@@ -902,7 +1032,7 @@
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
     // The governor (look.js) lowers quality for a machine that cannot hold the frame rate. It judges the steady
     // picture only: frames spent flying, building or drawing a new scene out of sight are not the machine's pace.
-    let busy = staging.length > 0 || views.some(v => v.trip || v.state === 'loading');
+    let busy = staging.some(w => w.kick) || views.some(v => v.trip || v.state === 'loading');
     if (staging.length) stage(6);
     if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) { prime(S, 8); busy = true; } else if (S) eager = null; }
     if (!busy) window.LOOK?.govern();
