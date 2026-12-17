@@ -113,17 +113,18 @@
     for (const s of [-1, 1]) part(head, SPH, m, [s * .088, -.06, .058], full ? [.04, .075, .06] : [.03, .06, .05]);
   }
 
-  SC.void.build = function (S, D) {
+  SC.void.build = async function (S, D) {
     const H = SC._h, R = rng(2025);
     // Clear afternoon: the film's finale is in daylight, and the dark belongs to the Void alone.
     H.P.voidDay = H.P.voidDay || { sky: { top: '#52779d', mid: '#cfd6d8', bot: '#8d9596', sun: [-.45, .55, .5], sunCol: '#fff0d6', fog: '#bcc5c9', near: 420, far: 3200 }, li: { sky: '#d6e0ea', ground: '#4a453d', hemi: 1.1, sunCol: '#fff0d8', sun: 2.5, dir: [-.45, .7, .5] }, lit: .12, exp: 1 };
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = H.base(S, D, 'voidDay', { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = await H.baseA(S, D, 'voidDay', { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
     const ix = B.ix;
     const tower = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: null, variant: 'watchtower', lit: B.lit + .6 });
     // The tower keeps its edge and some window light inside the dark, so it still reads as the Watchtower.
     if (tower) { const own = new Map(); tower.traverse(o => { if (!o.isMesh) return; const m0 = o.material; if (!m0 || !m0.isMeshStandardMaterial) return; let m = own.get(m0); if (!m) { m = m0.clone(); m.userData.voidRim = true; own.set(m0, m); } o.material = m; }); }
     // Grand Central, the viaduct and the Chrysler Building are the city's own (districts/gct.js); the stopped traffic and the crowd are this scene's
+    await H.pause();
     K.districts.use(S, D, 'gct', { without: ['traffic', 'crowd'] });
     const P2 = (e, u) => mg(met, e, u), W3 = (e, y, u) => { const q = P2(e, u); return new T.Vector3(q[0], y, q[1]); };
     const faceTo = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
@@ -132,6 +133,7 @@
     const frozen = Q.has('vt') ? +Q.get('vt') : null;
     const clock = t => frozen ?? (t % LOOP);
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the Void, upright in the air above the tower
     // Standing on the air a few storeys above the tip of the dark-glass spire, so the dark spreads from the foot of the tower.
     const F = W3(8, 304, -6), facing = faceTo([F.x, F.z], P2(-100, 70));
@@ -181,6 +183,7 @@
     }
     const vy = () => vfig ? vfig.position.y + 1.02 : F.y;
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the darkness
     const uni = { value: new T.Vector4(F.x, F.y, F.z, R0) };
     const dark = darkener(uni);
@@ -200,6 +203,7 @@
       ag.attributes.position.needsUpdate = true;
     });
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the crane over E 45th Street
     // Hammerhead tower crane on the roof of the block north of E 45th St, west of Vanderbilt Avenue. Hit by a
     // falling strike helicopter, it folds at the base of its mast and comes down south across the street onto
@@ -229,6 +233,7 @@
     tilt.rotation.x = 0;
     const craneTop = new T.Vector3(cb[0], CH_H, cb[1]);
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the strike helicopters around him
     // Val's helicopters hold station around the Void; their crews are his first victims (taken by him directly,
     // ahead of the spreading dark) and the aircraft drop.
@@ -306,6 +311,7 @@
       dg.attributes.position.needsUpdate = true;
     });
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the Thunderbolts on E 45th Street
     // They cannot fly, so they do not go after him: they shield and evacuate the people under the falling debris.
     const team = [], south = Math.atan2(-K.UP[0], -K.UP[1]), north = south + Math.PI, east = Math.atan2(K.EAST[0], K.EAST[1]), west = east + Math.PI;
@@ -429,6 +435,7 @@
     const runner = (e, u, dir, outfit) => { const g = fig('civilian', e, u, dir, { pose: 'run', outfit, phase: R() * 6 }); if (g) { const r = g.rig, f = () => { r.head.rotation.set(-.15, .4, 0); r.arms[0].reach(-.16, .74, .24, -1, .2, -1); }; S.up(f); } };
     runner(-104.6, 66.6, west - .3, 'casual'); runner(-105.2, 65.3, west - .1, 'student'); runner(-111.4, 63.4, west, 'tailored');
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ people (real scale, same figures throughout)
     const people = [], busy = [[-110, 63], [-86, 61], [-100, 56.5], [-93, 58.5], [-103, 66]].map(([e, u]) => P2(e, u));
     const gdist = (x, z) => Math.hypot(x - F.x, z - F.z);
@@ -488,6 +495,7 @@
       wI.instanceMatrix.needsUpdate = true;
     });
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ darkness over everything built so far (and anything added later)
     dark(S.scene); let tick = 0; S.up(() => { if (tick++ % 20 === 2) dark(S.scene, true); });
 
@@ -497,6 +505,7 @@
     const tq = P2(-98, 61); S.label('The Thunderbolts', tq[0], 9, tq[1]);
     const sl = P2(-70, -40); S.label('Shadows where people stood', sl[0], 6, sl[1]);
 
+    await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ camera
     // Keyframes in step with the loop: the whole tower with the Void a speck above it and the crane on 45th St;
     // down to the crane as the helicopter hits; in to the team on the street as the debris comes down and the

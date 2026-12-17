@@ -42,16 +42,24 @@ window.SC = (() => {
     void: { sky: { top: '#3d4442', mid: '#8e938c', bot: '#454845', fog: '#7d8279', near: 250, far: 2000 }, li: { sky: '#b5bab0', ground: '#2c2c2a', hemi: 1.1, sunCol: '#e9ecdf', sun: 1, dir: [.3, .8, .3] }, lit: .1, exp: .95 },
   };
 
-  function base(S, D, pre, o = {}) {
+  // The neighbourhood every scene starts from: sky, light, land and water, streets, the real buildings. In steps
+  // (a generator): baseA(...) is awaited by builders that slice (engine.js K.steps lets frames through between
+  // steps); base(...) runs it at once. Same work either way.
+  function* baseParts(S, D, pre, o = {}) {
     const p = window.LOOK ? LOOK.pick(S, pre, P) : P[pre];
     K.sky(S, p.sky); K.lights(S, { ...p.li, size: o.shadow || 520, at: o.at || [0, 0, 0] });
+    yield;
     K.landSea(S, D, o.land || {});
-    S.streets = K.streets(S, D, { wet: o.wet ?? !!p.wet });
+    yield;
+    S.streets = K.streetsParts ? yield* K.streetsParts(S, D, { wet: o.wet ?? !!p.wet }) : K.streets(S, D, { wet: o.wet ?? !!p.wet });
+    yield;
     S.exposure = p.exp;
     const lit = o.lit ?? p.lit;
+    const city = K.realCityParts || function* (S, D, q) { return K.realCity(S, D, q); };
     const parts = o.split
-      ? [K.realCity(S, D, { lit, cut: o.cut, filter: (x, z, h, y) => o.split(x, z) && (!o.filter || o.filter(x, z, h, y)) }), K.realCity(S, D, { lit, cut: o.cut, filter: (x, z, h, y) => !o.split(x, z) && (!o.filter || o.filter(x, z, h, y)) })]
-      : [K.realCity(S, D, { lit, cut: o.cut, filter: o.filter })];
+      ? [yield* city(S, D, { lit, cut: o.cut, filter: (x, z, h, y) => o.split(x, z) && (!o.filter || o.filter(x, z, h, y)) }), yield* city(S, D, { lit, cut: o.cut, filter: (x, z, h, y) => !o.split(x, z) && (!o.filter || o.filter(x, z, h, y)) })]
+      : [yield* city(S, D, { lit, cut: o.cut, filter: o.filter })];
+    yield;
     const lots = parts.flatMap(p => p.lots);
     const ix = index(lots); S._ix = ix;
     // The scene is an overlay: the rest of the shared city streams in around it, out to the fog,
@@ -59,6 +67,10 @@ window.SC = (() => {
     K.city?.around(S, D, { lit, night: o.night, cut: o.cut, filter: o.filter, land: o.land });
     return { lots, ix, parts, lit };
   }
+  const drain = it => { let r; while (!(r = it.next()).done); return r.value; };
+  const base = (...a) => drain(baseParts(...a));
+  const baseA = (...a) => K.steps ? K.steps(baseParts(...a)) : Promise.resolve(base(...a));
+  const pause = force => K.slice?.(force);
   const cam = (p, t, fov = 42) => ({ p, t, fov });
   // Lift a camera until its line of sight to the target is clear of buildings, at its start angle
   // and for most of the orbit (the views auto-rotate a full circle).
@@ -112,17 +124,20 @@ window.SC = (() => {
   const staged = S => !!(window.STAGE && STAGE[S.key]);
   function cast(S, list) { if (staged(S)) { (S.castDefaults = S.castDefaults || []).push(...list); return []; } if (!window.CH) return []; return list.map(([kind, x, y, z, o = {}]) => { try { const k = CH.kinds.includes(kind) ? kind : kind.split('-')[0]; return CH.figure(S, k, x, z, { y, ...o }); } catch (e) { console.warn('figure', kind, e); return null; } }).filter(Boolean); }
   function rideAlong(S, obj, kind, o = {}) { if (staged(S)) { (S.rides = S.rides || []).push({ obj, kind, o }); return null; } if (!window.CH || !obj) return null; const S0 = { add: g => obj.add(g), up: f => S.up(f), label: () => {} }; let f; try { f = CH.figure(S0, CH.kinds.includes(kind) ? kind : kind.split('-')[0], 0, 0, o); } catch (e) { return null; } obj.children.forEach(c => { if (c !== f && c.isMesh) c.visible = false; }); return f; }
-  function midtownCore(S, D, o) {
+  async function midtownCore(S, D, o) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, o.pre, { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
+    const B = await baseA(S, D, o.pre, { cut: [[met[0], met[1], 48]], shadow: 600, at: [met[0], 0, met[1]] });
+    await pause();
     const tw = L.tower(S, met[0], met[1], { ry: GRID + Math.PI, sign: o.sign, logo: o.logo, variant: o.variant || (o.logo ? 'avengers' : 'stark2012'), lit: B.lit + .6 });
     // Grand Central, the viaduct round it, the Chrysler Building and the streets between are the city's own
     // (districts/gct.js). The scenes here bring their own wrecks and crowds.
+    await pause();
     const mid = K.districts.use(S, D, 'gct', { without: o.without || ['traffic', 'crowd'] });
+    await pause();
     return { B, gct, met, chr, tw, mid };
   }
-  function battle(S, D, heist) {
-    const { B, gct, met, chr, mid } = midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
+  async function battle(S, D, heist) {
+    const { B, gct, met, chr, mid } = await midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
     // As in the film: the Tesseract beam fires straight up from the roof into a flat portal directly overhead.
     const top = 268, pc = [met[0], 560, met[1]];
     L.portal(S, pc[0], pc[1], pc[2], 150, { rx: Math.PI / 2 });
@@ -132,16 +147,19 @@ window.SC = (() => {
     halo.position.copy(beam.position); S.add(halo);
     S.up(t => { beam.material.opacity = .7 + Math.sin(t * 13) * .15; halo.scale.x = halo.scale.z = 1 + Math.sin(t * 7) * .15; });
     glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
+    await pause();
     // Leviathans, skiff swarm and foot soldiers: chitauri.js
     // Real scale: the Avengers stand on the viaduct deck in front of Grand Central, 1.8 m tall among 2 m soldiers.
     // They stand where the bridge from Pershing Square lands on the roadway in front of the terminal (the district's anchor).
     const hp = mid.at('hero'), hero = [hp[0], hp[2]], deckY = mid.anchors.deckY;
     const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, gc: mid.anchors.terminal, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
+    await pause();
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
     const fires = [mg(gct, -70, 95), mg(gct, 90, 140), mg(gct, -140, -60), mg(chr, -40, 30), mg(gct, 30, 230), mg(met, 120, 120)];
     fires.forEach(([x, z], i) => fire(S, x, 0, z, 1 + (i % 3) * .4));
     haze(S, fires.map(([x, z]) => [x, 40, z]), heist ? '#a9c8c6' : '#b7a891', 160, .28);
+    await pause();
     S.label('Stark Tower', met[0], 300, met[1]);
     S.label('Chitauri portal', pc[0], pc[1] + 40, pc[2]);
     for (const [name, x, y, z] of mid.anchors.labels) S.label(name, ...mid.at([x, y, z]));
@@ -161,6 +179,7 @@ window.SC = (() => {
         .concat([['loki', met[0], 205, met[1] - 20, { pose: 'stand' }]]));
     }
     else { const lob = mg(met, 0, -30); cast(S, [['loki-muzzled', lob[0] + 4, 0, lob[1] + 4, { pose: 'run' }]]); }
+    await pause();
     const p = mg(met, -330, -700), t = mg(met, 0, 0);
     S.cam = cam([p[0], 170, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
     if (heist) { const q = mg(met, 210, -330); S.cam = cam([q[0], 70, q[1]], [t[0], 120, t[1]], 46); }
@@ -203,8 +222,8 @@ window.SC = (() => {
     };
   }
 
-  function voidScene(S, D) {
-    const { B, met } = midtownCore(S, D, { pre: 'void', variant: 'watchtower', sign: null });
+  async function voidScene(S, D) {
+    const { B, met } = await midtownCore(S, D, { pre: 'void', variant: 'watchtower', sign: null });
     const vc = mg(met, 190, -230);
     const m = new T.ShaderMaterial({ transparent: true, uniforms: { t: { value: 0 } }, vertexShader: 'uniform float t;varying vec3 n;varying vec3 vp;void main(){vec3 p=position;float w=sin(p.x*.05+t)*sin(p.z*.06+t*.7)*6.;p+=normal*w;n=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(p,1.);vp=-mv.xyz;gl_Position=projectionMatrix*mv;}', fragmentShader: `varying vec3 n;varying vec3 vp;void main(){float f=pow(1.-abs(dot(normalize(vp),n)),2.5);vec3 c=mix(vec3(.0),vec3(.08,.09,.1),f);gl_FragColor=vec4(c,.97-f*.25);${K.OUT}}` });
     const dome = new T.Mesh(new T.SphereGeometry(85, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), m); dome.position.set(vc[0], 0, vc[1]); S.add(dome);
@@ -708,8 +727,8 @@ window.SC = (() => {
   }
 
   // =============================================================== The cleanup, 2012
-  function damage(S, D) {
-    const { B, gct, met } = midtownCore(S, D, { pre: 'grey', sign: 'A' });
+  async function damage(S, D) {
+    const { B, gct, met } = await midtownCore(S, D, { pre: 'grey', sign: 'A' });
     const lp = [[-6, 260, 7], [-10, 200, 7], [-4, 140, 7], [6, 110, 7], [10, 90, 7]].map(([e, u, y]) => { const q = mg(gct, e, u + 100); return [q[0], y, q[1]]; });
     lp.push(...[[14, 40, 7], [10, 0, 7]].map(([e, u, y]) => { const q = mg(gct, e, u + 100); return [q[0], y, q[1]]; }));
     L.leviathan(S, lp, { speed: 0, dead: true });
@@ -726,8 +745,8 @@ window.SC = (() => {
   }
 
   // =============================================================== Ultron, 2015
-  function ultron(S, D) {
-    const { B, met } = midtownCore(S, D, { pre: 'night', sign: null, logo: true });
+  async function ultron(S, D) {
+    const { B, met } = await midtownCore(S, D, { pre: 'night', sign: null, logo: true });
     for (let i = 0; i < 4; i++) glow(S, '#ffd9a8', 26, met[0] + (i - 1.5) * 8, 215, met[1], .7);
     const pl = new T.PointLight('#ffcf9a', 6, 140); pl.position.set(met[0], 218, met[1]); S.add(pl);
     const legion = []; for (let i = 0; i < 8; i++) legion.push(L.drone(S, met[0], 220, met[1], 0, true));
@@ -814,8 +833,8 @@ window.SC = (() => {
   function streetlightsAuto(S, B, cx, cz, rad, R) { const pts = spots(B.ix, 50, cx, cz, rad, R, 2); K.streetlights(S, pts.map(([x, z, a]) => [x, z, a])); pts.slice(0, 10).forEach(([x, z]) => { const p = new T.PointLight('#ffcf8a', 1.6, 30, 1.6); p.position.set(x, 8, z); S.add(p); }); }
 
   const REG = {
-    battle: { data: 'battle', build: (S, D) => battle(S, D, false) },
-    heist: { data: 'battle', build: (S, D) => battle(S, D, true) },
+    battle: { data: 'battle', build: async (S, D) => battle(S, D, false) },
+    heist: { data: 'battle', build: async (S, D) => battle(S, D, true) },
     void: { data: 'battle', build: voidScene },
     rebirth: { data: 'rebirth', build: rebirth, batch: false },   // few draws to save; merged, its walls lost their front-to-back order (+0.9 ms)
     expo: { data: 'expo', build: expo },
@@ -842,7 +861,7 @@ window.SC = (() => {
     P,
   };
   // Helpers for scene builders that live in their own files (e.g. rebirth43.js).
-  Object.defineProperty(REG, '_h', { value: { batchScene: S => batchScene(S), fitSanctum, placeSanctum, SANCTUM_LL, base, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
+  Object.defineProperty(REG, '_h', { value: { batchScene: S => batchScene(S), fitSanctum, placeSanctum, SANCTUM_LL, base, baseA, pause, cam, clearCam, cast, rideAlong, P, index, spots, facing, inLand, toWater, pip, edgeAng, streetlightsAuto }, enumerable: false });
   const YEAR = {battle: 2012, heist: 2012, void: 2027, rebirth: 1943, expo: 2010, harlem: 2008, times: 2011, sanctum: 2016, sanctumToday: 2026, ferry: 2016, coney: 2016, village: 2018, grc: 2024, reveal: 2024, liberty: 2024, rockefeller: 2024, gargantos: 2025, kitchen: 2026, expo43: 1943, centralpark: 2012, damage: 2012, ultron: 2015, queens: 2016, bridge: 2024, josie: 2025};
   // Scene files (rebirth43.js, liberty2024.js, scenes/*.js) replace a builder with `SC.key.build = fn`.
   // The accessor keeps the shared steps (year, staging, camera check) around whatever builder is set.
@@ -855,8 +874,18 @@ window.SC = (() => {
   for (const k in REG) {
     if (k === 'P') continue;
     let raw = REG[k].build; RAW[k] = raw;
-    const wrapped = (S, D) => { S.year = YEAR[k]; S.key = k; S.anchors = S.anchors || {}; S.noBatch = REG[k].batch === false; raw(S, D); if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } } if (!REG[k].noClear && !S.camPlanned) clearCam(S); batchScene(S); };
+    // Async: a builder may slice itself (async, awaiting baseA and pause); between the shared steps the flight's
+    // frames go through too. The batching (lib.js K.batch) runs last, on the finished scene.
+    const wrapped = async (S, D) => {
+      S.year = YEAR[k]; S.key = k; S.anchors = S.anchors || {}; S.noBatch = REG[k].batch === false;
+      await raw(S, D); await pause();
+      if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } await pause(); }
+      if (!REG[k].noClear && !S.camPlanned) clearCam(S);
+      await pause(true);   // the batching gets a frame of its own
+      batchScene(S);
+    };
     Object.defineProperty(REG[k], 'build', { get: () => wrapped, set: f => { raw = f; }, enumerable: true });
+    Object.defineProperty(REG[k], 'sliced', { get: () => raw.constructor.name === 'AsyncFunction', enumerable: false });
   }
   return REG;
 })();

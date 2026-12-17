@@ -350,17 +350,19 @@
   }
 
   // ------------------------------------------------------------------ the scene
-  SC.ferry.build = function (S, D) {
+  SC.ferry.build = async function (S, D) {
     const F = K.ll(D, 40.6890, -74.0270), lib = K.ll(D, 40.68925, -74.04450);
     const ferry = new T.Group(); ferry.position.set(F[0], 0, F[1]); ferry.rotation.y = HEAD;
     const toW = p => V(...p).applyAxisAngle(V(0, 1, 0), HEAD).add(V(F[0], 0, F[1])).toArray();
-    const B = base(S, D, 'night', { shadow: 70, at: toW([0, 0, 10]), cut: [[lib[0], lib[1], 110]], land: { water: '#0b1824', park: '#1d2a24' } });
+    const B = await SC._h.baseA(S, D, 'night', { shadow: 70, at: toW([0, 0, 10]), cut: [[lib[0], lib[1], 110]], land: { water: '#0b1824', park: '#1d2a24' } });
     S.scene.fog.near = 700; S.scene.fog.far = 7600; S.near = .2;
     S.add(ferry);
+    await SC._h.pause();
     // In 2016 the statue still wears its green patina. She faces south-east down the harbour.
     L.liberty(S, lib[0], lib[1], 1, { ry: .575 });
     K.glow(S, '#ffd9a0', 70, lib[0], 96, lib[1], .55);
     const libLight = new T.PointLight('#ffd7a0', 2.5, 160, 1.4); libLight.position.set(lib[0] + 30, 20, lib[1] + 30); S.add(libLight);
+    await SC._h.pause();
     // One World Trade Center's beacon
     const w = K.ll(D, 40.71274, -74.01338), lot = B.lots.filter(l => Math.hypot(l.x - w[0], l.z - w[1]) < 150).sort((a, b) => b.h - a.h)[0];
     if (lot) {
@@ -371,6 +373,7 @@
       S.label('Lower Manhattan', lot.x, top + 30, lot.z);
     }
 
+    await SC._h.pause();
     // The two halves, hinged at the Manhattan end (z = -HB) where Iron Man has already closed them up.
     const R = rng(616), parts = { fall: [] }, halves = [], lampPts = [];
     for (const s of [-1, 1]) {
@@ -388,6 +391,7 @@
       yaw.position.y = WL + .12 * Math.sin(t * .8 + s);
     });
     pose(0); S.up(pose);
+    await SC._h.pause();
     // Deck lamps and nav lights as one cloud of soft blooms per half
     for (const h of halves) {
       const pts = lampPts.filter(q => q.s === h.s).map(q => q.l);
@@ -396,16 +400,19 @@
       const o = new T.Points(g, new T.PointsMaterial({ map: K.glowTex, vertexColors: true, size: 2.2, transparent: true, opacity: .8, blending: T.AdditiveBlending, depthWrite: false }));
       o.frustumCulled = false; h.root.add(o);
     }
+    await SC._h.pause();
     // Interior and cut light
     for (const h of halves) {
       for (const [y, z] of [[7, 20], [10.3, -8]]) { const l = new T.PointLight('#ffe2b0', 2.2, 30, 1.6); l.position.set(h.s * 5, y, z); h.root.add(l); }
     }
     const gapLight = new T.PointLight('#ff7a2a', 2, 34, 1.6); gapLight.position.set(0, 4.5, 18); ferry.add(gapLight);
 
+    await SC._h.pause();
     // ---- webs: a lattice strung between the cut faces, re-stretched every frame as the halves work
     const anchor = (s, x, y, z) => { const o = new T.Object3D(); o.position.set(s * (cutX(z) + x), y, z); halves.find(h => h.s === s).root.add(o); return o; };
     const webs = [];
     const RW = rng(4);
+    await SC._h.pause();
     // Lines grab structure: the deck-slab edges and the torn frames standing out of the cut face.
     const grip = z => {
       if (RW() < .62) return [[1.4, 5.1, 8.6, 12.05][(RW() * 4) | 0] + (RW() - .5) * .3, z];
@@ -417,6 +424,7 @@
       if (RW() < .08) { const d = anchor(RW() < .5 ? -1 : 1, 0, y, z); webs.push({ a: d, b: null, hang: [(RW() - .5) * 2, -2.5 - RW() * 3, (RW() - .5) * 2], r: .022 }); continue; }
       webs.push({ a, b, r: RW() < .15 ? .045 : .024 });
     }
+    await SC._h.pause();
     // Spider-Man: Stark suit, arms out with a bundle of lines in each fist, held in the middle of the gap
     const SZ = 36.2, SY = 6.7;
     const hA = anchor(-1, 0, SY + .9, SZ - .2), hB = anchor(1, 0, SY + .9, SZ + .3);
@@ -473,6 +481,7 @@
     }
     stretch(0); S.up(stretch);
 
+    await SC._h.pause();
     // ---- Iron Man at the seam on the Manhattan end, welding down the closed V while thruster units push
     const seam = new T.Object3D(); ferry.add(seam);
     let ironman = null, weldY = .95;
@@ -498,12 +507,14 @@
       ring.rotation.x = -pi / 2; ring.position.set(IMP.x, WL + .04, IMP.z); ferry.add(ring); S.up(t => { ring.rotation.z = t * .8; });
     }
     const wk = kit();
+    await SC._h.pause();
     // The welded bead: white at the torch, cooling through orange to dull red up the bow and along the deck
     const bead = [];
     for (let y = weldY; y < 1.45; y += .1) bead.push([0, y, -HB - .03, (y - weldY) / 1.6]);
     for (let z = -HB + .2; z < -28; z += .25) bead.push([0, 1.5, z, .35 + (z + HB) / 9]);
     for (let z = -HB + .6; z < -40; z += .25) bead.push([0, 1.82, z, .3 + (z + HB) / 6]);
     bead.forEach(([x, y, z, u]) => wk.box(Mt.hot, u < .06 ? '#fff6e0' : u < .25 ? '#ffb24a' : u < .55 ? '#ff6a18' : u < .9 ? '#a8300a' : '#3a1508', x, y, z, .22, .24, .22));
+    await SC._h.pause();
     // Thruster units clamped on the outer hull, pushing the halves back together
     const pods = [];
     for (const s of [-1, 1]) for (const z of [8, 30]) {
@@ -529,6 +540,7 @@
     const flare = K.glow({ add: o => ferry.add(o) }, '#fff1d0', 3.2, 0, weldY, -HB - .25, 1);
     const flare2 = K.glow({ add: o => ferry.add(o) }, '#ff9a3c', 9, 0, weldY, -HB - .3, .55);
     const weldL = new T.PointLight('#ffe9c8', 2.4, 16, 1.7); weldL.position.set(.4, weldY + .3, -HB - 1.2); ferry.add(weldL);
+    await SC._h.pause();
     // the crew's work lights: two floodlights clamped to the bow rail on the main deck, swung down onto the seam and the
     // armour (practical lights; the shared night preset does the rest)
     { const fk = kit();
@@ -540,6 +552,7 @@
       }
       fk.finish(ferry, false); }
 
+    await SC._h.pause();
     // ---- particles: weld sparks, cut-edge drips, spray at the falls, smoke from the cut
     const sparks = points(320, .065, '#ffc070', K.dotTex), drip = points(120, .09, '#ff8a3a', K.dotTex), spray = points(260, .9, '#d9e8f2', K.dotTex, false, .35);
     const smoke = points(40, 16, '#2a2522', K.smokeTex, false, .5);
@@ -562,8 +575,10 @@
       gapLight.intensity = 2.8 + .6 * Math.sin(t * 9) * Math.sin(t * 3.1);
     });
 
+    await SC._h.pause();
     // ---- foam: churned water down the gap and round the hull
     const M = textures();
+    await SC._h.pause();
     // One sheet of foam drawn round the hull plan: thick in the gap, hugging the sides, thinning out to open water.
     const RF = rng(12), FW = 512, FH = 1536;
     const foamTex = tex(cv(FW, FH, g => {
@@ -577,6 +592,7 @@
     const foam = new T.Mesh(new T.PlaneGeometry(36, 110), foamMat); foam.rotation.x = -pi / 2; foam.position.set(0, WL + .05, 0); ferry.add(foam);
     S.up(t => { foamMat.opacity = .5 + .08 * Math.sin(t * 1.3); });
 
+    await SC._h.pause();
     // ---- the harbour around them: police launches, searchlights, a fill of reflected city light
     const lk = kit(), flash = [], beams = [];
     const beamTex = tex(cv(4, 128, g => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); }));
@@ -592,9 +608,11 @@
     lk.finish(ferry, false);
     const fl = flash.map(f => ({ ...f, s: K.glow({ add: o => ferry.add(o) }, f.c, 5, ...f.p, 1) }));
     S.up(t => fl.forEach(f => { f.s.material.opacity = Math.sin(t * 7 + f.ph) > 0 ? .95 : .08; }));
+    await SC._h.pause();
     // A searchlight's pool where it lands on the hull
     targets.forEach(p => { const l = new T.PointLight('#e6eeff', 1.2, 14, 1.6); l.position.set(p[0] + (p[2] > 0 ? -6 : 6), p[1], p[2]); ferry.add(l); });
 
+    await SC._h.pause();
     // Labels
     S.label('Staten Island Ferry', ...toW([0, 24, -10]));
     if (spidey) S.labelObj('Spider-Man', spidey, 2.4);

@@ -756,18 +756,20 @@
   }
 
   SC.kitchen.data = 'kitchen';
-  SC.kitchen.build = function (S, D) {
+  SC.kitchen.build = async function (S, D) {
     const { base } = SC._h;
     const k = kit(S, D, I_KITCHEN), F = k.F, w = F.w;
     const hero = w(-8, 0, 17);
-    base(S, D, 'hkCurfew', { shadow: 140, at: hero.toArray(), wet: true, lit: 1.6, land: { rough: .25, metal: .5, land: '#25272b' } });
+    await SC._h.baseA(S, D, 'hkCurfew', { shadow: 140, at: hero.toArray(), wet: true, lit: 1.6, land: { rough: .25, metal: .5, land: '#25272b' } });
     S.near = .2;
     const R = rng(2026);
     const A = workshop(S, F.O);
     const M = A.M;
     const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+    await SC._h.pause();
     // The hero facade: the Tenth Avenue face of the corner walk-up at x -15.5, z 7.5-15.6 (1910, 19.4 m), gets a fire escape. Daredevil has just come off its second landing.
     fireEscape(A, (u, y, d) => [-15.5 + d, y, 15.6 - u], half, { at: 1.64, span: 2 }, 4.3, 3.05, 6, 2.5);
+    await SC._h.pause();
     // --- the checkpoint: barriers across the avenue south of the corner, trucks, light tower, the screen
     for (let i = 0; i < 6; i++) barrier(A, -7.5 + i * 3, 27.5, 0);
     for (const x of [-9.8 - 1.6, 9.7 + 1.8]) sawhorse(A, x, 27.5, 0, label('POLICE LINE DO NOT CROSS', { W: 512, H: 48, bg: '#2a5aa8', ink: '#fff', font: 'bold 30px Arial' }));
@@ -790,9 +792,11 @@
     fiskScreen(S, k, A, 2, 3.85, 37.05, PI, 5.1, 2.87);
     A.at(2, 0, 37.04, PI, () => A.card(label('CURFEW 8 PM  •  ALL VIGILANTE ACTIVITY IS NOW ILLEGAL  •  MAYOR WILSON FISK', { W: 1024, H: 64, bg: '#c8102e', ink: '#fff', font: 'bold 34px Arial' }), 0, 2.08, 0, 5.1, .32, { lit: true }));
     k.light('#9fb8ff', 2.5, 14, 2, 3.5, 33);
+    await SC._h.pause();
     // the mayor's posters on the avenue, a DD tag on a shutter
     for (const [x, z, ry] of [[-15.42, 9.5, half], [-15.42, 12.4, half], [-15.42, 25.5, half], [-15.42, 29, half], [14.12, 12, -half], [14.12, 18.5, -half], [14.12, 31, -half], [-15.42, -14, half]]) A.card(fiskPoster(), x, 2.1, z, .9, 1.35, { ry, k: .12 });
     A.card(ddTag(), -15.4, 1.5, 33.5, 2.2, 1.1, { ry: half });
+    await SC._h.pause();
     // sidewalk dressing
     const lamps = [[-9.8, 5.0, half], [9.7, -5.4, -half], [-9.8, 31, half], [9.7, 30, -half]];
     for (const [x, z, ry] of lamps) { streetlamp(A, x, z, ry); const lx = x + (x < 0 ? 2.75 : -2.75); k.light('#ffab55', 2.6, 24, lx, 8.9, z); k.glow('#ffb366', 4, lx, 9.3, z, .5); }
@@ -802,6 +806,7 @@
     trash(A, -14.3, 26, 8, R); trash(A, -14.3, 6.6, 5, R); trash(A, 13.6, 24, 6, R);
     steamStack(A, S, k, -3, 12, R);
     k.steam(S, w(3, 0, -3), 1.1);
+    await SC._h.pause();
     // parked cars; the curfew has emptied the traffic lanes
     const pal = ['#1d1f23', '#c9ccd1', '#6b0f14', '#22344f', '#e8e6e0', '#3d4246', '#7a7f85'];
     const pc = (x, z, ry) => car(A, x, z, ry, { col: pal[R() * pal.length | 0], type: R() < .3 ? 'suv' : 'sedan', lights: false });
@@ -814,6 +819,7 @@
     car(A, -7.8, 40, half, { type: 'taxi', col: '#f2c318', lights: false });
     A.finish();
 
+    await SC._h.pause();
     // --- people. Officers in the avenue, guns up at the fire escape; one has a curfew-breaker on his knees.
     const DD = [-12.6, 5.6, 11.6];
     for (const [x, z, st, o] of [[-6.5, 9.5, 'aimUp'], [-4.2, 13.5, 'aimUp', { light: true }], [-6.3, 12.6, 'kneel'], [-3.2, 7.2, 'aimUp'], [-1.5, 11.2, 'point'], [3.2, 16.4, 'aim', { visor: true }], [-8.4, 5.8, 'aim'], [1.5, 28.6, 'ready'], [5.8, 28.8, 'ready']])
@@ -821,6 +827,7 @@
     officer(S, w(-0.6, 2.95, 33.6), F.ry(PI - .2), 'aim', { visor: true });   // in the second truck's roof hatch
     pose(S, 'civilian', w(-11.3, .17, 20.4), F.ry(half + .25), { set: r => { r.body.position.y = -.42; for (const i of [0, 1]) { r.legs[i].rotation.x = 0; r.knees[i].rotation.x = 1.55; r.feet[i].rotation.x = .7; } r.arms[0].reach(-.12, .78, -.08, -1, .2, -1); r.arms[1].reach(.12, .78, -.08, 1, .2, -1); r.head.rotation.x = .35; r.trunk.rotation.x = .1; } });
     officer(S, w(-12.1, .17, 19.7), F.ry(half + .4), 'grab');
+    await SC._h.pause();
     // Daredevil in the season-two black suit, mid-leap off the landing, club raised, diving at them.
     const ddBlack = hex => hex === '#4b0f1c' ? '#141114' : hex === '#842638' ? '#c3121f' : hex === '#4d141b' ? '#1e1517' : null;
     const dd = pose(S, 'daredevil', w(...DD), F.ry(half + .15), {
@@ -837,6 +844,7 @@
     k.light('#c8d8ff', 1.1, 10, -10.5, 8, 11);
     k.light('#ff6a4a', 1.2, 10, -13, 1.5, 8);
     k.mist([[-6, .6, 16], [-1, .5, 22], [4, .6, 10], [-10, .6, 28], [0, .6, -10], [-30, .6, 1], [20, .6, 1]], '#7d889a', 16, .16);
+    await SC._h.pause();
     // the rain itself comes with the look's weather (sky.js)
     k.wet([[-9, 8.7, -70, -4.5, .055], [-9, 8.7, 4.3, 70, .055], [-70, 60, -4.5, 4.3, .055]]);
     { const eye = w(14, 15, 0).toArray(); for (const [x, z, c, o] of [[-6.95, 5, '#ffa24a', .5], [6.85, -5.4, '#ffa24a', .5], [-6.95, 31, '#ffa24a', .4], [6.85, 30, '#ffa24a', .4], [3.6, 18.5, '#ff2a3a', .5], [-2.5, 33.5, '#3a6aff', .45], [2, 36.5, '#d8e4ff', .4]]) k.streak(c, x, z, .07, 12, 2.2, eye, o); }
@@ -846,6 +854,7 @@
     S.label('Mayor Fisk on the curfew screen', ...w(2, 6.2, 37).toArray());
     S.label('Tenth Avenue at West 47th Street', ...w(0, 3, -30).toArray());
 
+    await SC._h.pause();
     // --- planned camera
     const W = (x, y, z) => w(x, y, z).toArray();
     const keys = [

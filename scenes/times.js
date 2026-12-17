@@ -232,21 +232,23 @@
 
   // ================================================================== the scene
   SC.times.data = 'times';
-  SC.times.build = function (S, D) {
+  SC.times.build = async function (S, D) {
     S.camPlanned = true;
     const R = rng(4711);
+    await SC._h.pause();
     // Clear late-April afternoon (the scene was filmed in Times Square on 23 April 2011): the shared 'day' look.
     // Steve stops in Seventh Avenue at the north end of the square, just south of 47th Street.
     const HE = .5, HU = 148, H = at2(HE, HU);
     let TK = { e: -19, u: 133, w: 10.5, l: 21 };          // the red steps (the district's survey replaces this below)
     const eB = u => -43 - .234 * (u - 150);   // Broadway's line through the bowtie, from the survey
     { const c0 = at2(TK.e, TK.u); S.streetCut = [[H[0], H[1], 14], [c0[0], c0[1], 30]]; for (let u = -240; u <= 110; u += 30) { const q = at2(eB(u), u); S.streetCut.push([q[0], q[1], 12]); } }
-    const B = SC._h.base(S, D, 'day', { shadow: 300, at: [H[0], 0, H[1]] });
+    const B = await SC._h.baseA(S, D, 'day', { shadow: 300, at: [H[0], 0, H[1]] });
     const ix = B.ix, ST = surveyTests(D);
     const open = (x, z) => !ix.inside(x, z, .6);
 
     const A = workshop(S, true), Far = workshop(S, false, .5);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the place
     // Times Square is a district of the shared city (districts/times.js): the plazas, the signs and screens, One
     // Times Square, the red steps and Duffy Square are its. This scene brings only the afternoon Steve ran into:
@@ -254,11 +256,13 @@
     const TS = K.districts.use(S, D, 'times', { without: ['traffic', 'crowd'] });
     if (TS.anchors.tkts) TK = TS.anchors.tkts;
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- Broadway and Seventh Avenue frame
     const bandOf = (u, m = 30) => [Math.min(eB(u), 5) - m, Math.max(eB(u), 5) + m];
 
     const TKc = at2(TK.e, TK.u), steps = TK.steps || 27, rise = TK.rise || 4.9 / steps, tread = TK.tread || (TK.l - 3.2) / steps;
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- traffic: stopped dead around him
     const SUV = [   // e, u, heading (rad), open doors — six black Suburbans box him in at the 47th Street crossing
       [HE - 5.2, HU + 6.5, UPT + 1.15, [11]], [HE + 5.4, HU + 7.2, UPT - 1.0, [-11]], [HE + 10.5, HU + .8, WESTW + .25, [11, 12]],
@@ -276,6 +280,7 @@
       occupied.push([x, z, len / 2]); vehicle(Math.hypot(x - H[0], z - H[1]) < 90 ? A : Far, kind, x, z, ry, o || {});
       near.push([x, z]); return true;
     }
+    await SC._h.pause();
     // Seventh Avenue runs downtown: queued south of the SUVs, stopped and skewed north of him
     for (const e0 of lanes) {
       let u = HU - 22 - R() * 5;
@@ -283,6 +288,7 @@
       u = HU + 18 + R() * 4;
       while (u < 270) { const [k, o] = fleet(), len = k === 'bus' ? 12.2 : k === 'truck' ? 8.5 : 5.6; place(e0 + (R() - .5) * .8, u, DOWN + (u < HU + 40 ? (R() - .5) * .5 : (R() - .5) * .06), k, o, len); u += len + 1.6 + R() * 6; }
     }
+    await SC._h.pause();
     // cross streets: a few queued blocks each way from the avenue
     for (const [uS, dir] of [[151, 1], [70, -1], [-4, 1], [-84, -1], [-162, 1], [231, -1]]) {
       for (const side of [-1.8, 1.8]) {
@@ -294,8 +300,10 @@
     }
     A.finish('Times Square vehicles near'); Far.finish('Times Square vehicles');
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the cast
     const cast = [];
+    await SC._h.pause();
     // Steve Rogers, mid-stop, in his own clothes from the staged room: a tight white crew-neck T-shirt with short sleeves,
     // high-waisted pleated khaki trousers, a brown belt and brown shoes; dark-blond hair cut short at the back and sides,
     // longer on top and parted on his left, combed over (a 1940s cut).
@@ -331,6 +339,7 @@
     steve.rig.arms[0].reach(-.44, .2, .18); steve.rig.arms[1].reach(.46, .26, -.02);
     S.up(t => { const r = steve.rig; r.head.rotation.y = .75 * Math.sin(t * .55) + .2 * Math.sin(t * 1.3); r.trunk.rotation.y = .22 * Math.sin(t * .55 - .4); r.trunk.rotation.x = .16 + .025 * Math.sin(t * 3.1); });
     cast.push(steve);
+    await SC._h.pause();
     // Nick Fury: long black leather coat, black turtleneck, eyepatch, shaved head; walking up through the cars.
     const FU = at2(HE + 2, HU - 16.5), fury = CH.figure(S, 'civilian', FU[0], FU[1], { ry: head(H[0] - FU[0], H[1] - FU[1]), outfit: 'tailored' });
     const fs = '#4b2f22';
@@ -342,6 +351,7 @@
       const patch = new T.Mesh(new T.SphereGeometry(.05, 12, 8), std('#050505', .5)); patch.position.set(.052, .01, .128); patch.scale.set(1, .85, .35); fury.rig.head.add(patch);
       const strap = new T.Mesh(new T.TorusGeometry(.142, .006, 4, 28), std('#050505', .5)); strap.position.set(0, .03, -.02); strap.rotation.set(PI / 2 - .35, 0, 0); fury.rig.head.add(strap); }
     cast.push(fury);
+    await SC._h.pause();
     // S.H.I.E.L.D. agents at the open doors: dark suits and tactical black, sidearms up
     const agents = [[HE - 3.2, HU + 4.2, 1], [HE + 3.6, HU + 4.6, 1], [HE + 7.8, HU - .6, 1], [HE - 7.6, HU + 1.6, 1], [HE + 5.6, HU - 6.2, 1], [HE - 4.9, HU - 7.6, 0], [HE + 8.8, HU + 3.2, 0], [HE - 1.2, HU + 9.8, 1], [HE + .2, HU - 6.4, 0]];
     agents.forEach(([e, u, aim], i) => {
@@ -353,6 +363,7 @@
       cast.push(f);
     });
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- the crowd: same figure style, true scale
     const outfits = [['', 1], ['casual', 2], ['student', 3], ['mj', 4], ['tailored', 5], ['', 6], ['crew', 7], ['', 8], ['mj', 9], ['', 10], ['student', 11], ['', 12]];
     const poses = ['rest', 'phone', 'walk', 'photo', 'point', 'rest', 'hips', 'walk', 'phone', 'rest', 'photo', 'walk'];
@@ -367,6 +378,7 @@
     const seatVs = seatCols.map((col, i) => near => bake('civilian', { seed: 5 + i * 3, seed2: 9 + i, outfit: i % 2 ? 'mj' : 'student', after: POSE.sit, map: h => ['747b89', '282b39'].includes(h) ? col : h === '161922' ? ['#2b3a55', '#23262c', '#5a4a38'][i % 3] : null }, near === true ? 0 : near || CELL));
     const people = [], close = [];
     const toward = (x, z) => head(H[0] - x, H[1] - z);
+    await SC._h.pause();
     // onlookers along the curbs and on Duffy Square, many turned towards him, phones up
     for (let k = 0; k < 4200 && people.length < 340; k++) {
       const a = R() * 6.283, d = 10 + Math.pow(R(), 1.6) * 230, x = H[0] + Math.cos(a) * d, z = H[1] + Math.sin(a) * d;
@@ -383,6 +395,7 @@
       const p = { x, z, ry, v, s: .93 + R() * .12 };
       p.d = d; (d < 15 && close.length < 16 ? close : people).push(p);
     }
+    await SC._h.pause();
     // people sitting on the red steps, looking down the square
     const seated = [];
     for (let i = 2; i < steps; i += 2) for (let j = 0; j < 9; j++) {
@@ -391,10 +404,18 @@
       const [x, z] = at2(TK.e - lx, TK.u + lz);   // local x is mirrored by the 180-degree turn
       seated.push({ x, z, y: (i + 1) * rise - .44, ry: DOWN + (R() - .5) * .35, v: (R() * 6) | 0 });
     }
+    await SC._h.pause();
     // three tiers: full detail near him, a finer LOD across the square, a coarse one only far off where it is a few pixels
     const mid = people.filter(p => p.d < 55).slice(0, 70), far = people.filter(p => !mid.includes(p));
-    let crowdTris = crowd(S, mid, variants, .07) + crowd(S, far, variants, .16) + crowd(S, close, variants, true) + crowd(S, seated, seatVs, .1);
+    let crowdTris = crowd(S, mid, variants, .07);
+    await SC._h.pause();
+    crowdTris += crowd(S, far, variants, .16);
+    await SC._h.pause();
+    crowdTris += crowd(S, close, variants, true);
+    await SC._h.pause();
+    crowdTris += crowd(S, seated, seatVs, .1);
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- labels
     S.label('Steve Rogers', H[0], 2.6, H[1]);
     S.labelObj('Nick Fury', fury, 2.3);
@@ -403,6 +424,7 @@
     { const p = at2(HE, HU - 120); S.label('Seventh Avenue', p[0], 3, p[1]); }
     S.stats = { ads: TS.anchors.signs, crowd: people.length + close.length + seated.length, crowdTris: Math.round(crowdTris) };
 
+    await SC._h.pause();
     // ---------------------------------------------------------------- camera: wide, push in, circle him, Fury, pull back
     S.near = .3;
     const Hv = new T.Vector3(H[0], 0, H[1]);

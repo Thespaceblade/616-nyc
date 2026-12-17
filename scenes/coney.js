@@ -340,21 +340,23 @@
   const speed = t => t < TD ? 75 : t > TR ? 0 : V0 - AC * (t - TD);
   const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
-  SC.coney.build = function (S, D) {
+  SC.coney.build = async function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
     const W0 = ll(40.5721, -73.9817);
     const root = new T.Group(); root.position.set(W0[0], 0, W0[1]); root.rotation.y = BEACH;
     const toW = p => V(...p).applyAxisAngle(V(0, 1, 0), BEACH).add(V(W0[0], 0, W0[1])).toArray();
-    base(S, D, 'night', { shadow: 90, at: toW([-20, 0, 10]), land: { park: '#28301f' } });
+    await SC._h.baseA(S, D, 'night', { shadow: 90, at: toW([-20, 0, 10]), land: { park: '#28301f' } });
     S.near = .2; S.add(root);
     const R = rng(77);
     const q = new URLSearchParams(location.search), pin = q.has('bt') ? +q.get('bt') : null;
     const clock = () => pin != null ? (pin < 0 ? 56 : pin) : S.t % TOT;
 
+    await SC._h.pause();
     // ---- the place: Coney Island is a district of the shared city (districts/coney.js). The beach, the surf, the
     // boardwalk, the pier, the groynes and the rides are its; this scene only brings the crash.
     const CI = K.districts.use(S, D, 'coney', { night: true, without: ['crowd'] }), sandTex = CI.anchors.sandTex;
 
+    await SC._h.pause();
     // ---- the wreck group: mirrored old frame so the jet comes in from the west and ploughs east
     const wreck = new T.Group(); wreck.scale.x = -1; root.add(wreck);
     const wW = p => toW([-p[0], p[1], p[2]]);
@@ -385,6 +387,7 @@
     const setM = (g, p, qq, piv) => { g.matrix.compose(p, qq, V(1, 1, 1)); if (piv) g.matrix.multiply(new T.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z)); g.matrixWorldNeedsUpdate = true; };
     const frontPose = (t, out) => { planePose(t, out); if (t >= TD) { const u = sm((t - TD) / TS); out[0].lerp(FIN.front[0].clone().add(V(skidS(t), 0, 0)), u); out[1].slerp(FIN.front[1], u); } };
     frontPose(TB, pb);
+    await SC._h.pause();
     // the burning engine's smoke trail, laid along where it has been (sampled from the pose at earlier times)
     const NT = 120, trail = points(NT, 7, '#3a3532', K.smokeTex, false, .55); wreck.add(trail.o);
     const tpq = [V(), new T.Quaternion()], tM = new T.Matrix4(), tv = [];
@@ -406,17 +409,21 @@
       const v2 = Math.min(1, (t - TB) / (TR + 1.4 - TB)), e2 = 1 - (1 - v2) ** 2, P0 = pb[0].clone().add(TC.clone().applyQuaternion(pb[1])), P1 = FIN.torn[0].clone().add(TC.clone().applyQuaternion(FIN.torn[1]));
       setM(J.torn, P0.lerp(P1, e2).add(V(0, Math.sin(pi * v2) * 9, 0)), pb[1].clone().slerp(FIN.torn[1], e2).multiply(new T.Quaternion().setFromAxisAngle(V(1, 0, 0), pi * 2 * e2)), TC);
     }
+    await SC._h.pause();
     // crates thrown from the bay
     J.crates.forEach((c, i) => { c.g.matrixAutoUpdate = true; wreck.add(c.g); c.t0 = TB + .2 + i * .22; c.h = 3 + R() * 5; c.spin = (R() - .5) * 10; c.from = pb[0].clone().add(V(1, 1.6, (R() - .5) * 4).applyQuaternion(pb[1])); });
     function placeCrates(t) { J.crates.forEach(c => { const v = (t - c.t0) / 2.2; c.g.visible = v >= 0; if (v < 0) return; const e = Math.min(1, v), end = V(...c.end);
       c.g.position.copy(c.from).lerp(end, 1 - (1 - e) ** 1.6).add(V(0, Math.sin(pi * e) * c.h, 0)); c.g.rotation.set(c.rot[0] * e + c.spin * (1 - e), c.rot[1] + c.spin * .5 * (1 - e), c.rot[2]); }); }
+    await SC._h.pause();
     // debris, revealed behind the jet
     const dIM = new T.InstancedMesh(cube, Mt.metal, J.debris.length); dIM.castShadow = dIM.receiveShadow = true; dIM.frustumCulled = false; wreck.add(dIM);
     J.debris.forEach((d, i) => dIM.setColorAt(i, new T.Color(d.c)));
     const ZERO = new T.Matrix4().makeScale(0, 0, 0); let dShown = -1;
     function placeDebris(t) { const s = t < TD ? 1e9 : skidS(t) + 10; let n = 0; J.debris.forEach((d, i) => { const on = d.x > s; dIM.setMatrixAt(i, on ? d.m : ZERO); n += on; }); if (n !== dShown) { dIM.instanceMatrix.needsUpdate = true; dShown = n; } }
+    await SC._h.pause();
     // a torn-off engine left behind in the furrow
     J.engine.position.set(54, 1.05, -3.5); J.engine.rotation.set(0, .5, .08); wreck.add(J.engine);
+    await SC._h.pause();
     // the furrow, columns ordered from the touchdown point toward the wreck so it can be drawn as it is cut
     const FX0 = 12, FX1 = SD + 12, FN = 150, FZ = 40, FW = 26;
     const furrow = (() => {
@@ -431,15 +438,19 @@
       const m = new T.Mesh(g, std('#ffffff', .97, 0, { vertexColors: true, map: sandTex, polygonOffset: true, polygonOffsetFactor: -1 })); m.position.y = .34; m.receiveShadow = true; m.frustumCulled = false; wreck.add(m); return m; })();
     const placeFurrow = t => { const s = t < TD ? FX1 : skidS(t) + 12, cols = Math.max(0, Math.min(FN, Math.floor((FX1 - s) / (FX1 - FX0) * FN))); furrow.geometry.setDrawRange(0, cols * FZ * 6); };
     { const g = new T.SphereGeometry(1, 28, 10, 0, pi * 2, 0, pi / 2), m = new T.Mesh(g, std('#8d7d62', .98, 0, { map: sandTex })); m.scale.set(3.2, .9, 8); m.position.set(-27.6, .1, 0); m.receiveShadow = m.castShadow = true; wreck.add(m); J.heap = m; }
+    await SC._h.pause();
     // fires: captured so they only burn once the jet is down
     const fireSet = (p, k, o, when, dark) => { const n0 = S.scene.children.length; K.fire(S, p[0], p[1], p[2], k, o); let objs = S.scene.children.slice(n0); if (dark) objs = objs.filter(x => { if (x.isLight) { S.scene.remove(x); return false; } return true; }); return { objs, when }; };   // dark: no light of its own
     const fires = [];
     [[-6.5, 7.2, 6, .9], [5, 7.4, 3, .85], [26, 1.4, -26, .9], [12, 3, -6, .65], [57, 1, -2, .6], [-6, 3.8, 9.8, .7]].forEach(([x, y, z, k], i) => fires.push(fireSet(wW([x, y, z]), k, { smokeCol: '#151312' }, t => t > TR - .4 + i * .3)));
+    await SC._h.pause();
     // burning debris thrown seaward toward where the fight happens
     [[-10, .3, 27, .45], [13, .3, 42, .4], [-15, .3, 46, .35]].forEach(([x, y, z, k], i) => fires.push(fireSet(toW([x, y, z]), k, { smoke: i === 0, smokeCol: '#141210' }, t => t > TR + .6 + i * .4, i > 0)));
+    await SC._h.pause();
     // the firelight off the burning wreck, spilling over the sand toward the sea
     const wash = [[wW([0, 10, 4]), 2.4, 80], [toW([0, 6, 22]), 1.3, 46]].map(([p, I, d]) => { const L = new T.PointLight('#ff9a52', 0, d, 1.2); L.position.set(...p); S.add(L); return [L, I]; });
     [52, 92, 130].forEach((x, i) => fires.push(fireSet(wW([x, .4, (R() - .5) * 5]), .5, { smoke: i !== 1, smokeCol: '#141210' }, t => t > TD && skidS(t) < x - 6, true)));
+    await SC._h.pause();
     // sand thrown up and sparks off the belly while it skids
     const NSP = 900, sand = points(NSP, 3.2, '#cdb892', K.smokeTex, false, .55), spark = points(260, .32, '#ffc070', K.dotTex, true, 1);
     wreck.add(sand.o, spark.o);
@@ -453,10 +464,12 @@
       emit(sp, sand, 1.6, 7, 9, 22); emit(kp, spark, .7, 4, 6, 10);
     }
 
+    await SC._h.pause();
     // ---- Spider-Man (homemade suit): one figure per beat
     const fig = (pose, o = {}) => { const h = new T.Group(); root.add(h); h.visible = false; let f = null; try { f = CH.figure({ add: x => h.add(x), up: fn => S.up(fn), scene: S.scene }, 'spiderman-homemade', 0, 0, { pose, phase: R(), ...o }); } catch (e) { console.warn('coney figure', e); } return { h, f }; };
     const vul = vulture(S, R); vul.g.visible = false; root.add(vul.g);
     const hookA = new T.Object3D(), hookB = new T.Object3D(); vul.g.add(hookA, hookB); hookA.position.set(.2, 1.3, .1); hookB.position.set(-.2, 1.25, .1);
+    await SC._h.pause();
     // Toomes after the explosion: the jacket, no wings, face down in the sand
     const toomes = new T.Group(); toomes.visible = false; root.add(toomes);
     const tHook = new T.Object3D(); toomes.add(tHook); tHook.position.set(0, .2, 1.3);
@@ -465,6 +478,7 @@
       sRun = window.CH ? fig('run') : null, sDrag = window.CH ? fig('web-pull', { targets: [tHook, tHook] }) : null;
     const lean = (F, amt) => F && F.f && S.up(t => { const r = F.f.rig; if (!r || !F.h.visible) return; (r.knees || []).forEach((k2, i) => { k2.rotation.x = .5 + .05 * Math.sin(t * 3 + i); }); (r.legs || []).forEach((l, i) => { l.rotation.x = -.35 + (i ? .25 : -.1); l.rotation.z = (i ? 1 : -1) * .14; }); });
     lean(sPull); lean(sDrag);
+    await SC._h.pause();
     // the arc reactor crate
     const crate = new T.Group(); root.add(crate);
     { const ck = kit(); ck.box(Mt.metal, '#7e8488', 0, 0, 0, 1.8, 1.2, 1.2); for (const sx of [-1, 1]) ck.box(Mt.paint, '#d5ab18', sx * .85, 0, 0, .12, 1.22, 1.22);
@@ -473,6 +487,7 @@
     const CR0 = V(8.5, .75, 30.5), CRF = V(8.8, .62, 33.2), VP = V(6, 5.6, 36), SP = V(-3.2, .07, 44.5), SPF = V(-4.5, .07, 40), L1 = V(-6, .07, 37.5), FS = V(4.6, .2, 31), SS = V(3.2, .2, 38);
     const fsFire = fireSet(toW([FS.x, .3, FS.z - 1.2]), .55, { smokeCol: '#151312' }, t => t > T_EX);
     fires.push(fsFire);
+    await SC._h.pause();
     // the explosion
     const boom = K.glow({ add: o => root.add(o) }, '#ffb35a', 1, 0, 0, 0, 0), boomL = new T.PointLight('#ffb060', 0, 55, 1.8); root.add(boomL);
     const NB = 240, burst = points(NB, .22, '#ffb060', K.dotTex, true, 1); root.add(burst.o);
@@ -480,6 +495,7 @@
     const shards = []; for (let i = 0; i < 14; i++) { const m = new T.Mesh(cube, std('#5d6463', .4, .8)); m.scale.set(.3, 2 + R() * 1.5, .04); m.castShadow = true; m.visible = false; root.add(m); shards.push([m, V((R() - .5) * 9, 2 + R() * 5, (R() - .5) * 9), V(R(), R(), R()).multiplyScalar(8)]); }
     const sparks = points(160, .12, '#ffd08a', K.dotTex); root.add(sparks.o);
     const sv = []; for (let i = 0; i < 160; i++) sv.push([R(), (R() - .5) * 3, R() * 2, (R() - .5) * 3, .5 + R()]);
+    await SC._h.pause();
     // web lines tying Toomes to the crate, for the police
     const webM = std('#eef3f6', .5, 0, { emissive: '#8a9096', emissiveIntensity: .3 }), ties = [];
     for (let i = 0; i < 3; i++) { const m = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 5, 1, true), webM); m.visible = false; root.add(m); ties.push(m); }
@@ -487,6 +503,7 @@
     const face = (h, p) => { const d = p.clone().sub(h.position); h.rotation.y = Math.atan2(d.x, d.z); };
     const tmp = V(), tmp2 = V();
 
+    await SC._h.pause();
     // ---- the timeline
     let release = null;
     function play(t) {
@@ -548,8 +565,10 @@
     }
     S.up(() => play(clock()));
 
+    await SC._h.pause();
     // ---- camera: follow the jet in, track the skid, crane over the wreck, circle the fight, push in on the rescue
     const plane = V();
+    await SC._h.pause();
     // over Spider-Man's shoulder toward whoever he faces: back, side and up in metres, bias toward the other
     const shoulder = (sp, en, back, side, up, bias, fov) => { const d = en.clone().sub(sp).setY(0).normalize(), pr = V(-d.z, 0, d.x), a = sp.clone().setY(sp.y + 1.2);
       return [a.clone().addScaledVector(d, -back).addScaledVector(pr, side).add(V(0, up - 1.2, 0)), a.lerp(en, bias), fov]; };
@@ -571,6 +590,7 @@
     let poseAt = t => { root.worldToLocal(J.front.localToWorld(plane.set(-2, 4, 0))); let i = 0; while (i + 1 < shots.length && t >= shots[i + 1][0]) i++; let [p, tg, f] = shots[i][1](t);
       if (i > 0 && t - shots[i][0] < 1.3) { const [p0, t0, f0] = shots[i - 1][1](shots[i][0]), u = sm((t - shots[i][0]) / 1.3); p = p0.lerp(p, u); tg = t0.lerp(tg, u); f = f0 + (f - f0) * u; }
       return [p, tg, f]; };
+    await SC._h.pause();
     // review renders: ?cv=px,py,pz,tx,ty,tz,fov (beach-local metres) holds a fixed camera with the loop pinned by ?bt
     if (q.get('cv')) { const c = q.get('cv').split(',').map(Number), base0 = poseAt; poseAt = () => [V(c[0], c[1], c[2]), V(c[3], c[4], c[5]), c[6] || 40]; poseAt.base = base0; }
     S.beatPose = t => { const [p, tg, f] = poseAt(t); return { p: toW(p.toArray()), t: toW(tg.toArray()), fov: f }; };

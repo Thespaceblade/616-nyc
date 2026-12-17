@@ -454,7 +454,7 @@ window.K.city = (() => {
     S.cityFirst = new Promise(r => { openFirst = r; });
     const go = new Promise(r => { start = r; }); S.cityGo = start;
     S.cityRest = (async () => {
-      const ix = await index(); if (!live()) return;
+      const ix = await index(); if (S.built) { await S.built; await K.slice?.(true); } if (!live()) return;   // a sliced builder may not be done yet: wait, then a frame
       const C = cfg(), F = D.frame, year = o.year ?? S.year, rule = ruler(F, year);
       const near = o.near ?? D.near ?? D.r ?? 600, sky = Math.max(near, o.sky ?? D.sky ?? near);
       const fog = S.scene.fog, reach = Math.max(near, Math.min(C.far, (fog?.far || 3000) + 150)); // nothing shows past full fog
@@ -476,17 +476,31 @@ window.K.city = (() => {
       const mats = new Map(), sub = { ...o, lit: ctx.lit, year, far: true, materials: mats };
       const fk = ring(F.gx, F.gz, mid, FT, ix.f), have = new Set(fk);
       const work = [];
-      const get = (path, build) => { const p = tile(path).catch(e => { console.warn('city tile', path, e); return null; }); work.push(async () => { const u8 = await p; if (u8 && live()) build(u8); }); };
-      for (const k of ring(F.gx, F.gz, reach, XT, ix.s)) get(`data/t/s/${k}.bin`, u8 => {
+      const get = (path, build) => { const p = tile(path).catch(e => { console.warn('city tile', path, e); return null; }); work.push(async () => { const u8 = await p; if (u8 && live()) await build(u8); }); };
+      // A tile is built in steps (engine.js K.steps, a frame's share at a time), then drawn out of sight and shown
+      // (K.stage: its programs built off the frame first, then a few of its parts a frame).
+      const show = (obj, into) => {
+        if (!obj || !live()) return obj;
+        into(obj); K.stage?.(S, obj);
+        return obj;
+      };
+      const city = async part => {
+        let g = null; const S2 = Object.create(S); S2.add = o => { g = o; };
+        if (K.realCityParts && K.steps) await K.steps(K.realCityParts(S2, part, sub)); else K.realCity(S2, part, sub);
+        return show(g, o => S.add(o));
+      };
+      for (const k of ring(F.gx, F.gz, reach, XT, ix.s)) get(`data/t/s/${k}.bin`, async u8 => {
         const part = emptyD(F, 0); readSky(u8, part, F, sky * sky, reach * reach, rule, year);
-        if (part.b.length) K.realCity(S, part, sub).group.userData.layer = 'skyline';
+        await K.slice?.();
+        if (part.b.length) { const g = await city(part); if (g) g.userData.layer = 'skyline'; }
       });
-      for (const k of fk) get(`data/t/f/${k}.bin`, u8 => {
+      for (const k of fk) get(`data/t/f/${k}.bin`, async u8 => {
         const part = emptyD(F, 0); readFoot(u8, part, F, near * near, mid * mid, rule, year);
-        if (part.b.length) K.realCity(S, part, sub);
+        await K.slice?.();
+        if (part.b.length) await city(part);
       });
       const material = boxMaterial(ctx.lit);
-      for (const k of ring(F.gx, F.gz, reach, XT, ix.x)) get(`data/t/x/${k}.bin`, u8 => add(boxes(u8, k, ctx, have, rule, material, C)));
+      for (const k of ring(F.gx, F.gz, reach, XT, ix.x)) get(`data/t/x/${k}.bin`, u8 => show(boxes(u8, k, ctx, have, rule, material, C), add));
       await Promise.race([go, new Promise(r => setTimeout(r, 4000))]);
       const frame = () => new Promise(r => { const t = setTimeout(r, 60); if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { clearTimeout(t); r(); }); });
       for (const job of work) { if (!live()) return; try { await job(); } catch (e) { console.warn('city tile', e); } await frame(); }

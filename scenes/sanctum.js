@@ -50,33 +50,37 @@
   }
 
   SC.sanctum.data = 'sanctum';
-  SC.sanctum.build = function (S, D) {
+  SC.sanctum.build = async function (S, D) {
     S.camPlanned = true;
     const Sx = SANCTUM.site(D), st = Sx.st, su = (Sx.su0 + Sx.su1) / 2, SAN = SANCTUM.SAN;
     S.streetCut = [[...st(su, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6]];
-    base(S, D, 'sanctum16', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 220, at: [Sx.x, 0, Sx.z] });
+    await SC._h.baseA(S, D, 'sanctum16', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 220, at: [Sx.x, 0, Sx.z] });
+    await SC._h.pause();
     // Bleecker Street is the city's own (districts/greenwich.js); the Sanctum comes from the MCU registry, doors open.
+    await SC._h.pause();
     const GV = K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'] });
+    await SC._h.pause();
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .45, open: true, windowGlow: .06 }) || {}).windowDisc;
 
+    await SC._h.pause();
     // --- the Mirror Dimension: a strip of the Village either side of Bleecker, copied five times round
     // an axis high over the street, so the city closes overhead into a hexagonal tunnel. Each copy is
     // cut along the street into blocks that turn a little out of step, like gears.
     const HC = 118, HW = HC * Math.tan(PI / 6) * 1.04, axisY = HC;
-    const det = K.detail; K.detail = null;
     const chunks = [];
     const cuts = [-420, -170, -40, 80, 230, 480];
     for (let c = 0; c < cuts.length - 1; c++) {
-      const { group } = K.realCity(S, D, { seed: 7 + c, lit: .3, filter: (x, z, h) => { const [u, v] = Sx.uv(x, z); return h < 62 && Math.abs(v - Sx.frontN + 9) < HW && u >= cuts[c] && u < cuts[c + 1]; } });
+      const { group } = await K.steps(K.realCityParts(S, D, { seed: 7 + c, lit: .3, detail: false, filter: (x, z, h) => { const [u, v] = Sx.uv(x, z); return h < 62 && Math.abs(v - Sx.frontN + 9) < HW && u >= cuts[c] && u < cuts[c + 1]; } }));
       group.parent.remove(group);
       // the district's street wall for the same stretch, so the folded copies carry Bleecker's own fronts
       if (GV && GV.anchors.streetWall) { const wall = GV.anchors.streetWall((x, z) => { const p = GV.at([x, 0, z]), [u, v] = Sx.uv(p[0], p[2]); return Math.abs(v - Sx.frontN + 9) < HW && u >= cuts[c] && u < cuts[c + 1]; }); wall.position.copy(GV.group.position); wall.scale.copy(GV.group.scale); group.add(wall); }
       chunks.push(group);
     }
-    K.detail = det;
+    await SC._h.pause();
     // pivot frame: origin on the axis over the middle of the street, x along Bleecker
     const mid = st(su, 0, Sx.frontN - 9), ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     const fold = new T.Group(); fold.name = 'Mirror Dimension'; S.add(fold);
+    await SC._h.pause();
     // the folded ground: pavement with Bleecker and its cross streets painted through it
     const groundGeo = L => { const g = new T.BoxGeometry(L, .6, HW * 2 + 6); return g; };
     const gmats = new Map();
@@ -104,7 +108,9 @@
       const gm = new T.Mesh(groundGeo(L), groundMat(cuts[c], L)); gm.position.set(gp[0], -.3, gp[2]); gm.rotation.y = ry; inner.add(gm);
       fold.add(piv); turning.push([spin, k * PI / 3, c, k]);
     });
+    await SC._h.pause();
     S.up(t => { for (const [spin, a, c, k] of turning) spin.rotation.x = a + Math.sin(t * .12 + c * 1.7 + k) * .09 * (c % 2 ? 1 : -1); });
+    await SC._h.pause();
     // a faint geometric shimmer where the planes meet
     const seams = [];
     for (let k = 0; k < 6; k++) { const a = (k + .5) * PI / 3, r = HC / Math.cos(PI / 6); seams.push([-900, Math.sin(a) * r, Math.cos(a) * r, 900, Math.sin(a) * r, Math.cos(a) * r]); }
@@ -112,6 +118,7 @@
     const seamLines = new T.LineSegments(sg, new T.LineBasicMaterial({ color: '#cfe6ff', transparent: true, opacity: .18, blending: T.AdditiveBlending, depthWrite: false }));
     const sp = new T.Group(); sp.position.set(mid[0], axisY, mid[2]); sp.rotation.y = ry; sp.add(seamLines); S.add(sp);
 
+    await SC._h.pause();
     // --- the fight on the stoop
     const face = (a, b) => Math.atan2(b[0] - a[0], b[2] - a[2]);
     if (window.CH) {
@@ -133,6 +140,7 @@
     S.label('177A Bleecker Street', ...Sx.at(0, 22, 0));
     S.label('Mirror Dimension', ...st(su + 60, axisY + 10, Sx.frontN - 9));
 
+    await SC._h.pause();
     // --- camera: down Bleecker into the folded city, then onto the stoop
     const aim = st(su + 18, 34, Sx.frontN - 7);
     S.cam = cam(st(su - 66, 14, Sx.frontN - 9.5), aim, 62); S.swing = .1;

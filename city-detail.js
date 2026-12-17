@@ -362,7 +362,9 @@
     return tower;
   }
 
-  function buildings(S,D,o,parent,trim) {
+  // buildings and streets in steps (generators; engine.js K.steps runs a frame's share at a time, lib.js passes
+  // them on). The plain functions run them through at once: same work, same order, same random draws.
+  function* buildingsParts(S,D,o,parent,trim) {
     if(!trim.length)return;
     const {road,walk,built}=survey(D), A=workshop(parent,'architecture'), labels=new Batch(), ao=contacts(parent);
     const year=o.year??S.year??2025, lit=o.lit??1;
@@ -374,7 +376,9 @@
     const stairBudget=stairs;
     let parapets=folded?825:2500;
     trim.sort((a,b)=>a.dist-b.dist);
+    let step=0;
     for(const b of trim){
+      if(!(++step&7))yield;
       const {skin,lot,dist,rand:r}=b, {faces,floor:fh,variant}=skin;
       if(!faces.length)continue;
       const {s,panes}=b.trimLook||K.facade(lot.st,variant);
@@ -457,8 +461,10 @@
       mesh.name='NYC shop signs';parent.add(mesh);
     }
     parent.userData.streetEscapes=stairBudget-stairs;
+    yield;
     ao.finish(); A.finish();
   }
+  function buildings(...a){const it=buildingsParts(...a);while(!it.next().done);}
 
 
   // Orient every boundary toward pavement, including the holes in roadbed
@@ -735,7 +741,7 @@
     return trees;
   }
 
-  function streets(S,D,o,parts) {
+  function* streetsParts(S,D,o,parts) {
     if(!D.tr?.length && !D.road?.length)return;
     const parent=new T.Group();parent.name='NYC street details';
     const s=survey(D),edges=curbs(D),year=o.year??S.year??2025;
@@ -746,9 +752,12 @@
     // supply explicit exclusion circles with S.streetCut or streets({cut}).
     const cut=o.cut||S.streetCut||[[0,0,S.key==='rebirth'?100:S.key==='expo'?245:9]];
     const keep=(x,z)=>!cut.some(([a,b,r])=>(a-x)**2+(b-z)**2<r*r);
+    yield;
     const trees=planting(A,D,edges,s,year,season,keep);
+    yield;
     A.near(false);
     const crossings=lanePaint(A,edges,s,year,signals);
+    yield;
     const occupied=trees.filter(p=>p.dist<265);
     function free(x,z,r) {
       return keep(x,z) && s.walk(x,z) && !s.built(x,z) &&
@@ -757,7 +766,9 @@
     for(const f of signals)if(free(f.x,f.z,1.55)){
       A.near(hypot(f.x,f.z)<152);signal(A,f);occupied.push(f);
     }
+    let step=0;
     for(const f of edges){
+      if(!(++step&63))yield;
       const B=A.local(f),r=seed(f.x,f.z);
       A.near(false);
       for(let u=0;u<f.len;u+=5) {
@@ -784,10 +795,12 @@
         for(let i=-4;i<=4;i++)B(slate,u+1+i*.094,.092,.33,.048,.023,.49);
       }
     }
+    yield;
     pools.finish();A.finish();S.add(parent);
     parts.detail=parent;
     parent.userData={trees:trees.length,crossings,season};
   }
+  function streets(...a){const it=streetsParts(...a);while(!it.next().done);}
 
-  K.detail={buildings,streets};
+  K.detail={buildings,streets,buildingsParts,streetsParts};
 })();

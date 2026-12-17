@@ -318,17 +318,19 @@
   }
 
   // ------------------------------------------------------------------ BUILD
-  SC.rockefeller.build = function (S, D) {
+  SC.rockefeller.build = async function (S, D) {
     // Keep street furniture off the hand-built plaza.
     const toW = (x, z) => { const c = Math.cos(GRID), s = Math.sin(GRID); return [x * c + z * s, -x * s + z * c]; };
     const pc = toW((PIT.x0 + PIT.x1) / 2, (PIT.z0 + PIT.z1) / 2), tc = toW(TREE[0], TREE[1]);
     S.streetCut = [[pc[0], pc[1], 27], [tc[0], tc[1], 9], ...[0, 1, 2, 3].map(i => { const p = toW(50 + i * 16, AX); return [p[0], p[1], 10]; }), [...toW(-21, 31), 10]];
+    await SC._h.pause();
     // Rockefeller Center's own buildings (1931-40, Indiana limestone) get their own facade.
     const hero = new Set();
     D.b.forEach(b => { const r = K.toPts(b[2]); let x = 0, z = 0; r.forEach(p => { x += p[0]; z += p[1]; }); x /= r.length; z /= r.length; if (b[1] >= 1931 && b[1] <= 1940 && Math.hypot(x - pc[0], z - pc[1]) < 260) hero.add(x.toFixed(2) + ',' + z.toFixed(2)); });
-    const B = H.base(S, D, 'rockSnow', { time: 'night', weather: 'snow', shadow: 260, at: [pc[0], 0, pc[1]], lit: 1.9, split: (x, z) => hero.has(x.toFixed(2) + ',' + z.toFixed(2)), filter: (x, z, h) => { const lx = x * Math.cos(GRID) - z * Math.sin(GRID), lz = x * Math.sin(GRID) + z * Math.cos(GRID); return !(h < 9 && lx > 7 && lx < 41 && lz > -36 && lz < 31); } });
+    const B = await SC._h.baseA(S, D, 'rockSnow', { time: 'night', weather: 'snow', shadow: 260, at: [pc[0], 0, pc[1]], lit: 1.9, split: (x, z) => hero.has(x.toFixed(2) + ',' + z.toFixed(2)), filter: (x, z, h) => { const lx = x * Math.cos(GRID) - z * Math.sin(GRID), lz = x * Math.sin(GRID) + z * Math.cos(GRID); return !(h < 9 && lx > 7 && lx < 41 && lz > -36 && lz < 31); } });
     const lime = limestone();
     B.parts[0].group.traverse(o => { if (o.isMesh && o.name === 'Building walls') { o.material = lime; o.castShadow = o.receiveShadow = true; } });
+    await SC._h.pause();
     // drop the generic sills and copings the shared city adds; the limestone has its own
     [...B.parts[0].group.children].forEach(o => { if (!/Building (walls|roofs)/.test(o.name)) B.parts[0].group.remove(o); });
     cutGround(S);
@@ -338,6 +340,7 @@
     const R = rng(1225);
     const A = workshop(root), Afar = workshop(root, false);
 
+    await SC._h.pause();
     // materials
     const granite = std('#ffffff', .78, 0, { map: noiseTex('#8a8580', ['#5d5955', '#b3aea7', '#6f6a64'], 9000, 7) });
     const graniteDark = std('#ffffff', .7, 0, { map: noiseTex('#4b4846', ['#2e2c2b', '#77726c'], 9000, 8) });
@@ -349,6 +352,7 @@
     const snow = std('#ffffff', .9, 0, { emissive: '#1a1e26', emissiveIntensity: .4 });
     const mats = { paint: std('#ffffff', .32, .35), glass: std('#ffffff', .08, .6), tyre: std('#ffffff', .9), lamp: lit, red: lit, snow };
 
+    await SC._h.pause();
     // ---------------- the upper plaza deck around the rink (snowy granite), and Rockefeller Plaza
     const pave = pavingMat(.6, 5);
     const deck = (x0, x1, z0, z1, y = .21) => { const m = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), pave); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + uv.getX(i) * (x1 - x0)) / 5, (z0 + uv.getY(i) * (z1 - z0)) / 5); root.add(m); };
@@ -359,6 +363,7 @@
       for (let z = -36; z <= 36; z += 2.4) A.cyl(matte, '#8f8b85', -1.7, .45, z, .2, .9);   // bollards
     }
 
+    await SC._h.pause();
     // ---------------- the sunken plaza: floor, granite walls, rink-side restaurants, stairs, rail
     { const f = new T.Mesh(new T.PlaneGeometry(PIT.x1 - PIT.x0, PIT.z1 - PIT.z0), pavingMat(.12, 3)); f.rotation.x = -Math.PI / 2; f.position.set((PIT.x0 + PIT.x1) / 2, -PD, (PIT.z0 + PIT.z1) / 2); f.receiveShadow = true; root.add(f); }
     const wallT = .6;
@@ -375,22 +380,26 @@
       }
       A.box(brass, '#4a3b28', (PIT.x0 + PIT.x1) / 2, -PD + 3.1, z + s * .1, PIT.x1 - PIT.x0, .14, .2);
     }
+    await SC._h.pause();
     // west wall behind Prometheus: the Aeschylus inscription
     {
       const t = canvasTex(1024, 96, g => { g.fillStyle = '#b8b1a6'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#4a3a1c'; g.font = '600 30px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PROMETHEUS, TEACHER IN EVERY ART, BROUGHT THE FIRE THAT HATH PROVED TO MORTALS A MEANS TO MIGHTY ENDS', 512, 50, 1000); });
       const m = new T.Mesh(new T.PlaneGeometry(18, 1.7), std('#ffffff', .7, 0, { map: t })); m.position.set(PIT.x0 + .02, -.9, AX); m.rotation.y = Math.PI / 2; root.add(m);
     }
+    await SC._h.pause();
     // the fountain pool and Prometheus
     A.box(graniteDark, '#8d877f', PIT.x0 + 3.2, -PD + .35, AX, 6.2, .7, 13);
     { const w = new T.Mesh(new T.PlaneGeometry(5.6, 12.4), std('#0d1820', .08, .4)); w.rotation.x = -Math.PI / 2; w.position.set(PIT.x0 + 3.2, -PD + .62, AX); root.add(w); }
     A.at(PROM[0], 0, PROM[1], 0, () => prometheus(A, gold, null, S));
     { const pg = new T.Group(); pg.position.set(PROM[0], 0, PROM[1]); root.add(pg); prometheus({ oval() {}, geo() {}, box() {} }, gold, pg, S); }
+    await SC._h.pause();
     // stairs down in the east corners, beside the Channel Gardens overlook
     for (const s of [-1, 1]) {
       const zc = s < 0 ? PIT.z0 + 1.4 : PIT.z1 - 1.4;
       for (let i = 0; i < 26; i++) A.box(granite, '#c9c2b8', PIT.x1 - .2 - i * .3, -PD + (PD / 26) * (26 - i) - .1, zc, .32, .2, 2.6);
       A.box(granite, '#bdb6ac', PIT.x1 - 4, -PD / 2 - .3, zc - s * 1.4, 8, PD - .4, .25);
     }
+    await SC._h.pause();
     // bronze guard rail round the top of the pit, with gaps at the stairs
     for (const [a, b, z] of [[PIT.x0, PIT.x1 - 8.5, PIT.z0 - .1], [PIT.x0, PIT.x1 - 8.5, PIT.z1 + .1]]) { A.box(brass, '#6d5530', (a + b) / 2, 1.05, z, b - a, .08, .08); for (let x = a; x <= b; x += 1.2) A.box(brass, '#6d5530', x, .55, z, .05, 1, .05); }
     for (const [a, b] of [[PIT.z0 + 3, AX - 9.5], [AX + 9.5, PIT.z1 - 3]]) { A.box(brass, '#6d5530', PIT.x1 + .1, 1.05, (a + b) / 2, .08, .08, b - a); for (let z = a; z <= b; z += 1.2) A.box(brass, '#6d5530', PIT.x1 + .1, .55, z, .05, 1, .05); }
@@ -398,6 +407,7 @@
     for (let z = AX - 9.5; z <= AX + 9.5; z += 1.2) A.box(brass, '#6d5530', PIT.x1 + .1, .55, z, .05, 1, .05);
     A.box(brass, '#6d5530', PIT.x0 - .1, 1.05, (PIT.z0 + PIT.z1) / 2, .08, .08, PIT.z1 - PIT.z0);
 
+    await SC._h.pause();
     // ---------------- the rink
     const ice = new T.Mesh(new T.PlaneGeometry(RINK.x1 - RINK.x0, RINK.z1 - RINK.z0), new T.MeshPhysicalMaterial({
       color: '#8797a8', roughness: .62, metalness: 0, clearcoat: .12, clearcoatRoughness: .6,
@@ -413,6 +423,7 @@
       }
     }
 
+    await SC._h.pause();
     // ---------------- flags round the rink: gold and silver for Christmas
     const flagPts = [];
     for (let x = PIT.x0 + .6; x <= PIT.x1 - .3; x += 1.9) { flagPts.push([x, PIT.z0 - .9, 1]); flagPts.push([x, PIT.z1 + .9, 1]); }
@@ -427,6 +438,7 @@
     const setFlags = t => { flagPts.forEach(([x, z], i) => { fE.set(0, flagAng[i] + Math.sin(t * 1.3 + i * .7) * .25, 0); fQ.setFromEuler(fE); fP.set(x, 6.95, z); fM.compose(fP, fQ, fS); flags.setMatrixAt(i, fM); }); flags.instanceMatrix.needsUpdate = true; };
     setFlags(0); flags.castShadow = true; root.add(flags);
 
+    await SC._h.pause();
     // ---------------- the Channel Gardens: pools, winter beds and the twelve herald angels
     for (let i = 0; i < 6; i++) {
       const x = 50 + i * 9.4;
@@ -445,6 +457,7 @@
       const gl = K.glow({ add: o => root.add(o) }, '#fff1cf', 4.2, x, 2.3, z, .35);
       void gl;
     }
+    await SC._h.pause();
     // the channel's building faces: limestone with lit shop windows and wreaths
     for (const [z0, s] of [[-12, -1], [7, 1]]) {
       for (let x = 46.5; x < 104; x += 4.2) {
@@ -455,6 +468,7 @@
       }
     }
 
+    await SC._h.pause();
     // ---------------- 30 Rockefeller Plaza: the east entrance (Lee Lawrie's Wisdom, gilded) and the toy store
     {
       const x = -12.05;
@@ -482,6 +496,7 @@
       A.box(matte, '#1d3a25', x + .25, 4.75, 0, .35, .35, 56);
       for (let z = -28; z <= 28; z += .7) A.oval(lit, ['#ffd27a', '#ff5a4a', '#7fd1ff', '#ffffff'][Math.round(z / .7) & 3], x + .45, 4.7 + Math.sin(z) * .12, z, .05, .05, .05);
     }
+    await SC._h.pause();
     // FAO Schwarz: the 49th Street entrance of 30 Rock, flanked by its two toy soldiers, windows full of toys
     const fao = { x: -21, z: 28 };
     {
@@ -504,6 +519,7 @@
       });
     }
 
+    await SC._h.pause();
     // ---------------- vehicles: cabs and cars on Fifth Avenue, 49th and 50th Streets; Trust-A-Bro trucks
     const veh = [];
     const cabCol = '#f7b500', carCols = ['#1d1f23', '#c9ccd1', '#6b0f14', '#22344f', '#e8e6e0', '#3d4246'];
@@ -514,17 +530,20 @@
     const truck2 = truck(root, -7, -31, Math.PI / 2 + .15);
     void bigTruck; void truck2;
 
+    await SC._h.pause();
     // ---------------- people: party guests, LARPers, shoppers in winter coats behind the flags
     const people = new T.Group(); root.add(people);
     const crowdAt = [];
     for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, x = PIT.x0 + 2 + R() * (PIT.x1 - PIT.x0 - 4), z = side < 0 ? PIT.z0 - 3.4 - R() * 4 : PIT.z1 + 3.4 + R() * 4; crowdAt.push([x, z, side < 0 ? 0 : Math.PI, i]); }
     for (let i = 0; i < 10; i++) { const x = 47 + R() * 55, z = AX + (R() < .5 ? -1 : 1) * (6.8 + R() * 2.5); crowdAt.push([x, z, -Math.PI / 2 + (R() - .5), i + 30]); }
-    crowdAt.forEach(([x, z, ry, i]) => { const pose = i % 5 === 0 ? 'run' : i % 3 ? 'watch' : 'gesture'; fig(S, people, 'civilian', x, 0, z, { ry: pose === 'run' ? ry + Math.PI / 2 : ry + (R() - .5) * .6, pose, outfit: i % 4 === 0 ? 'tailored' : i % 4 === 1 ? 'casual' : '', phase: R() * 6 }); });
+    for (const [x, z, ry, i] of crowdAt) { if ((i & 7) === 7) await SC._h.pause(); const pose = i % 5 === 0 ? 'run' : i % 3 ? 'watch' : 'gesture'; fig(S, people, 'civilian', x, 0, z, { ry: pose === 'run' ? ry + Math.PI / 2 : ry + (R() - .5) * .6, pose, outfit: i % 4 === 0 ? 'tailored' : i % 4 === 1 ? 'casual' : '', phase: R() * 6 }); }
+    await SC._h.pause();
     // party guests evacuated out of 30 Rock by the LARPers (one in fire-brigade gear)
     for (let i = 0; i < 7; i++) fig(S, people, 'civilian', -9 + R() * 3, 0, -10 - i * 2.1, { ry: Math.PI + .3, pose: 'run', outfit: 'tailored', phase: i });
     fig(S, people, 'civilian', -6.4, 0, -6.5, { ry: -Math.PI / 2, pose: 'gesture', outfit: 'uniform' });
     fig(S, people, 'civilian', -6.9, 0, -24, { ry: Math.PI, pose: 'gesture', outfit: 'crew' });
 
+    await SC._h.pause();
     // ---------------- the tree, Clint in it with the owl, and the fall
     const treeRoot = new T.Group(); treeRoot.position.set(TREE[0], .2, TREE[1]); root.add(treeRoot);
     A.cyl(graniteDark, '#3b3734', TREE[0], .4, TREE[1], 2.2, .4);
@@ -538,6 +557,7 @@
       const f2 = new T.Mesh(new T.CircleGeometry(.05, 12), face); f2.position.set(0, .13, .066); owlG.add(f2);
       for (const s of [-1, 1]) { const e = new T.Mesh(new T.SphereGeometry(.014, 6, 6), eyeM); e.position.set(s * .025, .14, .07); owlG.add(e); } }
     const owlTree = owlG.clone(); owlTree.position.set(4.9, 13.4, 2.2); owlTree.rotation.y = Math.PI / 2; tree.g.add(owlTree);
+    await SC._h.pause();
     // acid arrow at the base: green fizz eating the trunk
     const acid = K.glow({ add: o => treeRoot.add(o) }, '#7dff6a', 2.4, 1.7, .8, 0, .0);
     const treeLight = new T.PointLight('#ffcf8a', .7, 40, 1.6); treeLight.position.set(0, 12, 0); tree.g.add(treeLight);
@@ -545,6 +565,7 @@
     const fallDir = V(1, 0, -.42).normalize(), fallAxis = V(0, 1, 0).cross(fallDir).normalize();
     const FALL_ANGLE = 1.5 + .2;   // over the wall and down onto the ice
 
+    await SC._h.pause();
     // ---------------- Kate (two places in the loop), Clint on the ice, the Tracksuits and the trick arrows
     const cast = new T.Group(); root.add(cast);
     const AIM = .33, aimAt = (x, z, tx, tz) => Math.atan2(tx - x, tz - z) + AIM;
@@ -554,26 +575,32 @@
     const heroes = new T.Group(); cast.add(heroes);
     const clintIce = fig(S, heroes, 'hawkeye-2021', 25.6, iy, -1.6, { ry: aimAt(25.6, -1.6, 20, -6), pose: 'shoot-bow', phase: .3 });
     const kateIce = fig(S, heroes, 'katebishop', 24.6, iy, -.4, { ry: aimAt(24.6, -.4, 30.5, 3.5), pose: 'shoot-bow', phase: 1.4 });
+    await SC._h.pause();
     // the Tracksuit Mafia on the ice and round the rink
     const thugs = [];
     const T_ = (x, z, ry, pose, o = {}) => { const f = tracksuit(S, cast, x, o.y ?? iy, z, { ry, pose, phase: R() * 5 }); if (f) thugs.push(f); return f; };
     T_(29.5, -5.5, -.7, 'run'); T_(21.5, 3.5, 2.4, 'punch'); T_(20, -6, .7, 'fight'); T_(30.5, 3.5, -2.2, 'fight');
     T_(27.5, 9.5, 3.1, 'run'); T_(18.5, -13, .2, 'run'); T_(31.5, -14, -.4, 'fight');
+    await SC._h.pause();
     // pepper-spray arrow: an orange cloud and five of them doubled over in it
     const pepperAt = [19.5, 10.5];
     for (let i = 0; i < 5; i++) T_(pepperAt[0] - 2 + (i % 3) * 1.6, pepperAt[1] - 1.5 + Math.floor(i / 3) * 2.2, R() * tau, 'crouch');
     const pepper = []; for (let i = 0; i < 26; i++) pepper.push([pepperAt[0] + (R() - .5) * 6, iy + .6 + R() * 2.4, pepperAt[1] + (R() - .5) * 5]);
     const pepperG = new T.BufferGeometry(); pepperG.setAttribute('position', new T.Float32BufferAttribute(pepper.flat(), 3));
     const pepperM = new T.PointsMaterial({ map: K.smokeTex, color: '#ff8a2a', size: 4.2, transparent: true, opacity: .55, depthWrite: false }); root.add(new T.Points(pepperG, pepperM));
+    await SC._h.pause();
     // cryo arrow: a leg frozen solid in a block of ice
     T_(23, -11.5, -.3, 'fight');
     A.box(new T.MeshPhysicalMaterial({ color: '#cfeaff', roughness: .1, transmission: .0, transparent: true, opacity: .62, clearcoat: 1 }), '#d6f0ff', 22.95, iy + .45, -11.4, .55, .9, .55, 0, .3, 0);
+    await SC._h.pause();
     // airbag arrow: the bag fills and flings two of them across the ice
     const airbag = new T.Mesh(new T.SphereGeometry(1, 24, 16), std('#f4f1e8', .55, 0)); airbag.position.set(30, iy + 1.3, 10); airbag.scale.set(1.9, 1.3, 1.6); airbag.castShadow = true; root.add(airbag);
     const flung = [T_(31.2, 12.5, 2.6, 'fall', { y: iy + 2.4 }), T_(28.6, 12.8, -2.8, 'fall', { y: iy + 1.6 })];
+    await SC._h.pause();
     // flare arrow on the ice
     const flare = K.glow({ add: o => root.add(o) }, '#ff4a6a', 7, 32.5, iy + .4, -17, .9);
     const flareL = new T.PointLight('#ff3550', 2.2, 18, 1.8); flareL.position.set(32.5, iy + .6, -17); root.add(flareL);
+    await SC._h.pause();
     // electricity arrow: an electromagnet strung between two flagpoles; their guns stuck to the poles
     const poleX = i => PIT.x0 + .6 + i * 1.9, magA = [poleX(6), PIT.z0 - .9], magB = [poleX(8), PIT.z0 - .9];
     for (let i = 0; i < 7; i++) A.box(shiny, '#111214', (i < 4 ? magA[0] : magB[0]) + (i % 2 ? .08 : -.08), 2.4 + (i % 4) * .6, magA[1] + .07, .06, .18, .55, .3 * i, 0, 1.2);
@@ -581,17 +608,21 @@
     const arcs = new T.LineSegments(arcG, new T.LineBasicMaterial({ color: '#b7d8ff', transparent: true, opacity: .95, blending: T.AdditiveBlending, depthWrite: false })); root.add(arcs);
     const arcGlow = K.glow({ add: o => root.add(o) }, '#8fc0ff', 6, (magA[0] + magB[0]) / 2, 3.6, magA[1], .7);
     T_(23.5, PIT.z0 - 3.2, Math.PI, 'fight', { y: .2 }); T_(24.8, PIT.z0 - 4, Math.PI + .4, 'punch', { y: .2 });
+    await SC._h.pause();
     // drone arrow: a henchman hauled up off the ice by his ankle
     const drone = new T.Group(); root.add(drone);
     { const d = new T.Mesh(new T.CylinderGeometry(.08, .12, .5, 8), std('#2a2b30', .4, .6)); d.rotation.z = Math.PI / 2; drone.add(d); const fl = K.glow({ add: o => drone.add(o) }, '#ffb46a', .9, -.35, 0, 0, .9); void fl; }
     const hauled = tracksuit(S, root, 0, 0, 0, { pose: 'fall', phase: 2 });
     const tether = new T.Line(new T.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 1, 0)]), new T.LineBasicMaterial({ color: '#d9dde2' })); root.add(tether);
+    await SC._h.pause();
     // the shrunk truck, carried off by the owl
     const owlFly = owlG.clone(); owlFly.scale.setScalar(1.2); root.add(owlFly);
     const tiny = truck(owlFly, 0, -.16, 0, .028); tiny.position.y = -.24;
+    await SC._h.pause();
     // arrows stuck in the ice and the fallen tree
     for (let i = 0; i < 9; i++) { const x = 18 + R() * 14, z = -16 + R() * 28; A.rod(matte, '#2b2b2e', [x, iy, z], [x + (R() - .5) * .3, iy + .7, z + (R() - .5) * .3], .007); A.box(lit, i % 2 ? '#a15cc8' : '#ffffff', x, iy + .68, z, .02, .09, .05); }
 
+    await SC._h.pause();
     // ---------------- light: blue rink washes, warm plaza, the tree and Prometheus
     const blue = [[24.6, 9, -27], [24.6, 9, 22]].map(([x, y, z]) => { const s = new T.SpotLight('#8fb6ff', 1.0, 70, .9, .8, 1.2); s.position.set(x, y, z); s.target.position.set(24.6, iy, AX); root.add(s, s.target); return s; });
     void blue;
@@ -600,10 +631,12 @@
     const chan = new T.PointLight('#fff0d0', 1.4, 70, 1.5); chan.position.set(75, 5, AX); root.add(chan);
     K.glow({ add: o => root.add(o) }, '#ffcf8a', 30, TREE[0], 12, TREE[1], .16);
 
+    await SC._h.pause();
     // snow comes from the shared weather (look.js: rockefeller is 'snow')
 
     A.finish(); Afar.finish();
 
+    await SC._h.pause();
     // ---------------- the loop: the tree comes down, the fight on the ice, Kate and Fisk at the toy store
     const frozen = Q.has('vt') ? +Q.get('vt') : null;
     const clock = t => frozen ?? (t % LOOP);
@@ -658,6 +691,7 @@
       pepperM.opacity = .55 * ss(20, 21.5, tl);
     });
 
+    await SC._h.pause();
     // ---------------- Kingpin at the toy store door, held by Kate's net arrow
     { const l = new T.PointLight('#ffd7a0', 1.6, 22, 1.4); l.position.set(fao.x, 3.2, fao.z + 4); root.add(l); }
     const kateFao = fig(S, cast, 'katebishop', fao.x + 1.6, .2, fao.z + 5.6, { ry: aimAt(fao.x + 1.6, fao.z + 5.6, fao.x - .4, fao.z + 1.1), pose: 'shoot-bow', phase: .8 });
@@ -675,6 +709,7 @@
       A.rod(matte, '#2b2b2e', [x1 + .1, 1.6, z], [x1 + .9, 1.7, z + .6], .012);
     }
 
+    await SC._h.pause();
     // ---------------- labels
     S.label('Rockefeller Center Christmas Tree', ...W(TREE[0], TREE_H + 4, TREE[1]));
     S.label('The Rink', ...W(24.6, 1, AX));
@@ -684,6 +719,7 @@
     S.label('FAO Schwarz', ...W(fao.x, 7.5, fao.z + 1));
     S.label('Trust-A-Bro trucks', ...W(-6.5, 5.5, 27));
 
+    await SC._h.pause();
     // ---------------- camera: a planned 48 s loop with push-ins; any drag hands the camera to the viewer
     const KEYS = {
       wide: [[122, 30, AX + 6], [8, 12, AX], 40],

@@ -443,13 +443,15 @@
   }
 
   // ---------------------------------------------------------------- build
-  SC.grc.build = function (S, D) {
+  SC.grc.build = async function (S, D) {
     const before = new Set(); S.scene.traverse(o => before.add(o));
     const H = [0, 0];
-    const B = base(S, D, 'night', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
+    const B = await SC._h.baseA(S, D, 'night', { cut: [[H[0], H[1], 22]], shadow: 200, at: [25, 0, 30] });
+    await SC._h.pause();
     // The site's data puts the GRC where the Winter Garden stands at Brookfield Place; it faces west-north-west
     // across the road (North End Avenue's extension) to the waterfront plaza and the North Cove.
     const ryH = -1.805;
+    await SC._h.pause();
     // the pit: the open ground beside West Street south of the HQ, its long side on the avenue
     const C = [44, 64], ryP = -1.471;
     digPit(S, before, C, ryP, 36, 28);
@@ -458,26 +460,32 @@
     const { lights, at: atH, free } = plaza(S, k, H, ryH, R, B.ix);
     const P0 = pit(S, k, C, ryP, R);
 
+    await SC._h.pause();
     // pit-local helper
     const cP = Math.cos(ryP), sP = Math.sin(ryP);
     const pw = (x, y, z) => [C[0] + x * cP + z * sP, y, C[1] - x * sP + z * cP];
     const pr = a => ryP + a;
+    await SC._h.pause();
     // The truck Karli drove off the edge: nose down over the north wall, rear wheels still on the street.
     const tipA = .86, edge = -P0.Lz / 2;
     const T1 = new T.Matrix4().compose(v(pw(-1, 0, edge)), new T.Quaternion().setFromEuler(new T.Euler(0, pr(-pi / 2), 0, 'YXZ')), v(1, 1, 1))
       .multiply(new T.Matrix4().makeRotationZ(-tipA)).multiply(new T.Matrix4().makeTranslation(1.6, 0, 0));
     armouredTruck(k, T1);
     const bumper = v(5.4, .9, 0).applyMatrix4(T1).toArray();
+    await SC._h.pause();
     // The second truck, set alight on the street, doors open, hostages out.
     const T2 = new T.Matrix4().compose(v(pw(-15, 0, edge - 13)), new T.Quaternion().setFromEuler(new T.Euler(0, pr(.35), 0)), v(1, 1, 1));
     armouredTruck(k, T2);
     const fireAt = v(-1, 2, 0).applyMatrix4(T2).toArray();
     k.drum(M.scorch, [fireAt[0], .03, fireAt[2]], [4.5, .02, 3.5]);
+    await SC._h.pause();
     // police cars that followed, the Flag Smashers' roadblock car slewed across the lane
     lights.push(...policeCar(k, ...(p => [p[0], p[2]])(pw(-30, 0, edge - 6)), pr(.2)));
     lights.push(...policeCar(k, ...(p => [p[0], p[2]])(pw(12, 0, edge - 15)), pr(-2.3)));
+    await SC._h.pause();
     // helicopters: the hostage helicopter away over the rooftops toward the East River, NYPD following
     const h1 = frame(...pw(80, 150, -120), pr(-.6), 0, .12); heli(k, h1, false); rotorDisc(S, v(0, 1.75, 0).applyMatrix4(h1).toArray(), 6.5);
+    await SC._h.pause();
     // The NYPD helicopter Sam guided down onto the Manhattan Bridge roadway, rotor stopped, traffic halted around it.
     const MB = manhattanBridge(S, k, D), hb = MB.at(-140, MB.deckY + 2.2, -3);
     const h2 = frame(hb[0], hb[1], hb[2], MB.ry + .5, 0, .04); heli(k, h2, true);
@@ -486,17 +494,21 @@
     for (let i = 0; i < 9; i++) { const u = -175 + i * 9.5 + (i % 3) * 2, w = [-9, -3, 3, 9][i % 4]; if (Math.abs(u + 140) < 12 && Math.abs(w + 3) < 6) continue; bridgeCars.push([u, w]); }
     bridgeCars.forEach(([u, w], i) => { const c = MB.at(u, MB.deckY + .25, w); if (i % 3 === 0) lights.push(...policeCar(k, c[0], c[2], MB.ry + (i % 2 ? 0 : pi) + (i % 5 - 2) * .05)); else { k.push(frame(c[0], c[1], c[2], MB.ry + (i % 2 ? 0 : pi))); k.box(CARC[i % CARC.length], [0, .75, 0], [4.5, .8, 1.85]); k.box(CARC[i % CARC.length], [-.3, 1.3, 0], [2.5, .5, 1.72]); k.box(M.winGlass, [-.3, 1.35, 0], [2.4, .55, 1.7]); for (const a of [-1.45, 1.45]) for (const b of [-.85, .85]) k.tyre(M.tyre, [a, .34, b], .34, .22); k.pop(); } });
     lights.forEach(l => { if (l.length === 4 && l[1] < 3 && Math.hypot(l[0] - hb[0], l[2] - hb[2]) < 60) l[1] += MB.deckY + .25; });
+    await SC._h.pause();
     // Redwing, hovering by Sam
     const rw = pw(-4, -1.5, edge + 2.5); k.push(frame(...rw, pr(.8))); k.box(M.redwing, [0, 0, 0], [.5, .1, .25]); for (const s of [-1, 1]) { k.box(M.redwing, [0, 0, s * .32], [.25, .03, .5], [0, .3 * s, 0]); k.box(M.redwingR, [-.2, .02, s * .5], [.12, .04, .12]); } k.pop();
     k.finish(true);
 
+    await SC._h.pause();
     // fire and smoke from the burning truck; the fire's halo sprite is cut back so it reads at street level
     const n0 = S.scene.children.length;
     K.fire(S, fireAt[0], 1.2, fireAt[2], .6, { smokeCol: '#2a2725' });
     S.scene.children.slice(n0).forEach(o => { if (o.isSprite) o.scale.multiplyScalar(.38); if (o.isPointLight) o.distance *= .6; });
     const pl = new T.PointLight('#ff8a3a', 1.6, 22, 1.6); pl.position.set(fireAt[0], 4, fireAt[2]); S.add(pl);
+    await SC._h.pause();
     // street lamps round the HQ and the pit
     streetlightsAuto(S, B, 25, 30, 190, R);
+    await SC._h.pause();
     // the pit's work lights: two masts on the street edge throwing light down the walls
     // and a third on the far side lighting the truck and Sam against the north wall
     for (const [x, z, ax, ay, az, I] of [[-15, edge - 1.2, -4.5, -P0.Dp, 4, 3], [15, edge - 1.2, 4.5, -P0.Dp, 4, 3], [4, -edge + 1.2, -1, -1.5, edge + 3, 5]]) {
@@ -507,6 +519,7 @@
       const sp = new T.SpotLight('#fff1d8', I, 60, I > 3 ? .45 : .7, .5, 1.4); sp.position.set(...hd); sp.target.position.set(...aim); S.add(sp); S.add(sp.target);
     }
     blooms(S.scene, [pw(-15.5, 9.2, edge - .7), pw(-14.5, 9.2, edge - .7), pw(14.5, 9.2, edge - .7), pw(15.5, 9.2, edge - .7), pw(3.5, 9.2, -edge + .7), pw(4.5, 9.2, -edge + .7)], '#fff4dc', 2.2, .8);
+    await SC._h.pause();
     // the hostage helicopter's searchlight sweeping the rooftops
     {
       const src = v(1.8, -1.2, 0).applyMatrix4(h1), aim = v(...pw(30, 0, -60));
@@ -515,23 +528,29 @@
       cone.position.copy(src).lerp(aim, .5); cone.quaternion.setFromUnitVectors(v(0, -1, 0), aim.clone().sub(src).normalize()); S.add(cone);
       blooms(S.scene, [src.toArray()], '#ffffff', 3, 1);
     }
+    await SC._h.pause();
     // police light bars
     const red = [], blue = []; lights.forEach(([x, y, z, c]) => (c ? blue : red).push([x, y, z]));
     const rb = blooms(S.scene, red, '#ff2a2a', 1.6, .9), bb = blooms(S.scene, blue, '#3060ff', 1.6, .9);
     S.up(t => { const on = Math.sin(t * 9) > 0; rb.material.opacity = on ? .95 : .15; bb.material.opacity = on ? .15 : .95; });
 
+    await SC._h.pause();
     // --- the cast. Everyone but Sam is baked into merged meshes after the first frames (see bake()).
     const crowd = [], add = f => (crowd.push(f), f);
+    await SC._h.pause();
     // Sam under the truck's nose, wings out, driving it back up over the edge.
     const sp = pw(-1, 0, edge + 4.9), samY = bumper[1] - 1.55;
     sam(S, sp[0], samY, sp[2], pr(pi), { pose: 'hover' }, f => { const a = f.rig.arms; a[0].reach(-.24, 1.02, .2, -1, 0, 0); a[1].reach(.24, 1.04, .2, 1, 0, 0); f.rig.trunk.rotation.x = -.18; });
     blooms(S.scene, [pw(-1.3, samY - .25, edge + 5.3), pw(-.7, samY - .25, edge + 5.3)], '#cfe6ff', 1.2, .6);
+    await SC._h.pause();
     // Bucky, knocked down in the pit with Walker, getting up; short hair, dark jacket, the black-and-gold arm.
     add(person(S, 'civilian', ...(p => [p[0], -P0.Dp, p[2]])(pw(4, 0, -6)), pr(-2.4), { pose: 'fight', outfit: 'tailored' }, { '#323541': '#1c2027', '#161922': '#22262c', '#513227': '#231a15', ...Object.fromEntries(SKINS.map(s => [s, '#e2ad88'])) }, f => {
       const kk = kit(f.rig.hands[1]); kk.oval(std('#141518', .3, .8), [0, -.02, .02], [.052, .066, .044]); kk.box(std('#c9a24a', .3, .9), [0, .012, .02], [.108, .012, .09]); kk.box(std('#c9a24a', .3, .9), [0, -.03, .02], [.106, .01, .088]); kk.finish(false);
     }));
+    await SC._h.pause();
     // John Walker, homemade shield up, under a pile of Flag Smashers.
     add(person(S, 'cap', ...(p => [p[0], -P0.Dp, p[2]])(pw(-6, 0, -3.5)), pr(2.6), { pose: 'fight' }, { '#245ca8': '#1a2236', '#c21c28': '#6e2228', '#a72435': '#6e2228', '#b51c30': '#7a2228', '#eee9dc': '#b4b1aa', '#182c49': '#141b2a', '#acbdc9': '#8f9498' }));
+    await SC._h.pause();
     // Flag Smashers: black hoods with the red handprint across the face (CH heads span about +-.14 x .17 m),
     // in their own mixed, makeshift dark clothes: work jackets, hoodies, cargo trousers, jeans.
     const hand = new T.Shape(); hand.moveTo(-.036, -.05); hand.lineTo(.036, -.05); hand.lineTo(.04, .005);
@@ -546,23 +565,28 @@
       const p = pw(x, 0, z); add(person(S, 'civilian', p[0], -P0.Dp, p[2], pr(r), { pose, phase: i * .7 }, fsMap(i), mask));
     });
     [[-12, edge - 16, 'run', .8], [-18, edge - 9, 'fight', 2.2]].forEach(([x, z, pose, r], i) => { const p = pw(x, 0, z); add(person(S, 'civilian', p[0], 0, p[2], pr(r), { pose, phase: i }, fsMap(i + 6), mask)); });
+    await SC._h.pause();
     // Batroc, back for the escape: shaved head, black tactical jacket over a plate carrier, mid-kick at the police line.
     { const p = pw(-24, 0, edge - 11); add(person(S, 'civilian', p[0], 0, p[2], pr(1.3), { pose: 'punch', outfit: 'tailored', phase: .4 }, { '#323541': '#1d1f22', '#161922': '#202226', '#513227': '#c58c66', ...Object.fromEntries(SKINS.map(s => [s, '#c58c66'])) }, f => {
       const kk = kit(f.rig.trunk); kk.box(std('#2d3128', .8, .1), [0, .42, .02], [.36, .3, .3]); for (const x of [-.1, 0, .1]) kk.box(std('#23261f', .8, .1), [x, .36, .17], [.08, .1, .04]); kk.finish(false);
       const hk = kit(f.rig.head); hk.oval(std('#3a2a20', .9, 0), [0, -.1, .105], [.06, .04, .04]); hk.finish(false);
     })); S.label('Batroc', p[0], 3, p[2]); }
+    await SC._h.pause();
     // the freed GRC delegates: light suits, white shirts, out of the burning truck and running
     const SUITS = ['#666a71', '#857a66', '#4e5a67', '#75695f'];
     [[-20, edge - 15, 1.9], [-21.5, edge - 13.5, 1.6], [-22, edge - 16.5, 2.3], [-19, edge - 17.8, 2]].forEach(([x, z, r], i) => { const p = pw(x, 0, z); add(person(S, 'civilian', p[0], 0, p[2], pr(r), { pose: i % 2 ? 'run' : 'crouch', outfit: 'tailored', phase: i }, { '#323541': SUITS[i], '#161922': SUITS[i] })); });
+    await SC._h.pause();
     // NYPD: navy uniforms and peaked caps
     const cop = { '#645e48': '#1b2741', '#161922': '#1b2233', '#be6e1f': '#2b3346' }, capGeo = new T.CylinderGeometry(.135, .12, .07, 14), capM = std('#141a2a', .6, .1), peakM = std('#0b0d12', .3, .2), badgeM = std('#d0b56a', .3, .9);
     const nypd = f => { const h = f.rig.head, c = new T.Mesh(capGeo, capM); c.position.set(0, .16, -.005); h.add(c); const pk = new T.Mesh(new T.BoxGeometry(.2, .012, .08), peakM); pk.position.set(0, .13, .13); pk.rotation.x = .25; h.add(pk); const b = new T.Mesh(new T.BoxGeometry(.03, .035, .01), badgeM); b.position.set(0, .17, .135); h.add(b); };
     [[-28, edge - 9, .3, 'crouch'], [-32, edge - 4, .1, 'fight'], [10, edge - 18, -2.2, 'crouch'], [14, edge - 12.5, -2.5, 'fight'], [-27, edge - 13.5, -1.9, 'fight']].forEach(([x, z, r, pose]) => { const p = pw(x, 0, z); add(person(S, 'civilian', p[0], 0, p[2], pr(r), { pose, outfit: 'uniform' }, cop, nypd)); });
     for (let i = 0; i < 10; i++) { const p = pw(-38 - R() * 10, 0, edge - 22 - R() * 9); if (!free(p[0], p[2], 1)) continue; add(person(S, 'civilian', p[0], 0, p[2], pr(1.1 + (R() - .5) * .8), { pose: i % 3 ? 'watch' : 'gesture', phase: R() * 3 })); }
+    await SC._h.pause();
     // at the HQ: cops on the barricade line, press and onlookers held back across the road toward the lawn
     for (let i = 0; i < 8; i++) { const [x, z] = atH(27.6, -18 + i * 5); if (free(x, z, .5)) add(person(S, 'civilian', x, 0, z, ryH, { pose: 'stand', outfit: 'uniform' }, cop, nypd)); }
     for (let i = 0, n = 0; i < 40 && n < 16; i++) { const [x, z] = atH(42 + R() * 10, -46 + R() * 34); if (!free(x, z, 1)) continue; n++; add(person(S, 'civilian', x, 0, z, ryH + pi + (R() - .5) * .6, { pose: R() < .4 ? 'watch' : 'stand', phase: R() * 3, outfit: R() < .3 ? 'casual' : '' })); }
     for (let i = 0; i < 4; i++) { const [x, z] = atH(41, -28 + i * 2.2); if (free(x, z, 1)) add(person(S, 'civilian', x, 0, z, ryH + pi, { pose: 'gesture', outfit: 'casual' })); }
+    await SC._h.pause();
     // on the bridge: the two pilots out of the helicopter, officers, drivers out of their cars
     [[-132, -8, 'gesture', .3], [-134, -5.5, 'stand', 2.6], [-128, 2, 'watch', -1.2], [-150, 4, 'stand', 1.4], [-120, -9, 'watch', 2], [-158, -6, 'gesture', .8]].forEach(([u, w, pose, r], i) => { const c = MB.at(u, MB.deckY + .25, w); add(person(S, 'civilian', c[0], c[1], c[2], MB.ry + r, { pose, phase: i, outfit: i < 2 ? 'crew' : i < 4 ? 'uniform' : '' }, i < 4 ? cop : null, i >= 2 && i < 4 ? nypd : null)); });
     { let fr = 0; S.up(() => { if (++fr === 3) bake(S, crowd); }); }

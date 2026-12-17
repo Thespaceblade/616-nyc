@@ -1182,7 +1182,8 @@ window.K = (() => {
   const asphaltTex = (() => { const R = rng(21); const t = tex(cv(256, 256, c => { c.fillStyle = '#3a3b3e'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = 40 + R() * 50 | 0; c.fillStyle = `rgba(${v},${v},${v + 3},.35)`; c.fillRect(R() * 256, R() * 256, 1 + R() * 2, 1 + R() * 2); } for (let i = 0; i < 14; i++) { c.strokeStyle = 'rgba(20,20,22,.35)'; c.lineWidth = 1 + R() * 2; c.beginPath(); let x = R() * 256, y = R() * 256; c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - .5) * 60; y += (R() - .5) * 60; c.lineTo(x, y); } c.stroke(); } })); t.repeat.set(1, 1); return t; })();
   const concreteTex = (() => { const R = rng(22); const t = tex(cv(256, 256, c => { c.fillStyle = '#9d9a93'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 6000; i++) { const v = 130 + R() * 60 | 0; c.fillStyle = `rgba(${v},${v - 2},${v - 6},.3)`; c.fillRect(R() * 256, R() * 256, 2, 2); } c.strokeStyle = 'rgba(60,58,54,.45)'; c.lineWidth = 2; for (let k = 0; k <= 256; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 256); c.stroke(); c.beginPath(); c.moveTo(0, k); c.lineTo(256, k); c.stroke(); } })); return t; })();
   [asphaltTex, concreteTex].forEach(shared);
-  function streets(S, D, o = {}) {
+  // streets in steps, as realCityParts below.
+  function* streetsParts(S, D, o = {}) {
     const mk = (list, map, rep, col, y, rough) => {
       if (!list || !list.length) return null;
       const g = new T.ShapeGeometry(list.map(polyShape), 1);
@@ -1208,11 +1209,14 @@ window.K = (() => {
       const m = new T.Mesh(g, edgeMist(mt,D)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; S.add(m); return m;
     };
     const road = mk(D.road, asphaltTex, 9, o.road || '#ffffff', .04, .93);
+    yield;
     const walk = mk(D.walk, concreteTex, 6, o.walk || '#ffffff', .16, .9);
     const parts = { road, walk };
-    window.K.detail?.streets(S,D,o,parts);
+    const det = window.K.detail;
+    if (det?.streetsParts) { yield; yield* det.streetsParts(S,D,o,parts); } else det?.streets(S,D,o,parts);
     return parts;
   }
+  function streets(S, D, o) { const it = streetsParts(S, D, o); let r; while (!(r = it.next()).done); return r.value; }
   let tarMap, lawnMap;
   function roofSurface() {
     if (!tarMap) tarMap=shared(tex(cv(512,512,g=>{
@@ -1298,15 +1302,18 @@ window.K = (() => {
     return {type, st:FACADE_ST[type], rgb, spec};
   }
   const baseColor={};
-  function realCity(S, D, o = {}) {
+  // realCity in steps (engine.js slices long builds): a generator that yields every few buildings; realCity runs it
+  // through at once. Same work, same order, same random draws.
+  function* realCityParts(S, D, o = {}) {
     const walls = new Map(), roofs = [new Batch(),new Batch()];
     const R = rng(o.seed || 1), cut = o.cut || [], lots = [], trim=[];
     const roofColors=[[],[]];
     const yr = o.year ?? S.year, standing = window.K.city?.standing;
     // Materials can be shared by every piece of city in one scene (the streamed rings pass a Map).
     const materials = o.materials || new Map();
+    const DET = o.detail === false ? null : window.K.detail;   // detail: false, the bare blocks (no facade trim)
     const siteOut = o.far ? null : window.K.city?.nearOut?.(S, D, o, yr);
-    D.b.forEach((b, idx) => {
+    const one = (b, idx) => {
       const h = b[0] / 10 * (o.hk || 1), y = b[1], rings = b.slice(2).map(toPts), out = rings[0];
       if (!out || out.length < 3) return;
       // y = -1: in the 2014 survey but gone from today's footprints (demolished since).
@@ -1334,7 +1341,7 @@ window.K = (() => {
       const floor = fac ? fac.spec.floor*(.95+.3*jf) : (STY[st].cw ? 3.85 : y && y<1946 ? 3.3 : 3.12) + jf;
       const skin = {variant, pitch:fac ? fac.spec.bay*jp : [3.65,2.62,4.12][variant]*jp,
         floor:h>2.6 ? h/Math.max(1,Math.round(h/floor)) : floor,
-        u:rand()*4|0, v:rand()*6|0, faces:near && window.K.detail ? [] : null};
+        u:rand()*4|0, v:rand()*6|0, faces:near && DET ? [] : null};
       if (fac) skin.v = 0;  // storeys count from the street: ground floor, typical floors, crown
       const phase=rand()*192;
       skin.profile=(top,count)=>{
@@ -1367,10 +1374,13 @@ window.K = (() => {
       const wallHex = fac && '#' + new T.Color().fromArray(fac.rgb).getHexString();
       const trimLook = fac && skin.faces ? { s: { ...STY[st], base: wallHex, ...(STY[st].piers ? { frame: wallHex } : null) }, panes: [] } : null;
       if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
-    });
+    };
+    for (let idx = 0; idx < D.b.length; idx++) { one(D.b[idx], idx); if ((idx & 15) === 15) yield; }
     const g = new T.Group();
     g.name=o.far ? 'City ring' : 'Neighbourhood';
+    let wi = 0;
     for (const {batch,rgb,profile,st,variant,near,type} of walls.values()) {
+      if (!(++wi & 7)) yield;
       if (!batch.i.length) continue;
       const k=type ? 'facade-'+type : st+variant;
       if (!materials.has(k)) {
@@ -1389,10 +1399,13 @@ window.K = (() => {
       mesh.geometry.setAttribute('color',new T.Float32BufferAttribute(roofColors[i],3));
       mesh.name='Building roofs'; g.add(mesh);
     });
-    if(!o.far)window.K.detail?.buildings(S,D,o,g,trim);
+    yield;
+    const det = o.far ? null : DET;
+    if (det?.buildingsParts) yield* det.buildingsParts(S,D,o,g,trim); else det?.buildings(S,D,o,g,trim);
     S.add(g);
     return { lots, group: g };
   }
+  function realCity(S, D, o) { const it = realCityParts(S, D, o); let r; while (!(r = it.next()).done); return r.value; }
   function polyShape(p) {
     const s = new T.Shape(toPts(p[0]).map(([x, z]) => new T.Vector2(x, -z)));
     for (const h of p.slice(1)) s.holes.push(new T.Path(toPts(h).map(([x, z]) => new T.Vector2(x, -z))));
@@ -1679,6 +1692,6 @@ window.K = (() => {
   const GRID = -0.506, UP = [Math.sin(.506), -Math.cos(.506)], EAST = [Math.cos(.506), Math.sin(.506)];
   const mg = (o, east, up) => [o[0] + EAST[0] * east + UP[0] * up, o[1] + EAST[1] * east + UP[1] * up];
 
-  return { realCity, lotLook, streets, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
+  return { realCity, realCityParts, lotLook, streets, streetsParts, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
     T, rng, cv, tex, C, OUT, shared, batch, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
 })();

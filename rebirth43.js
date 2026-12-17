@@ -129,7 +129,7 @@
     return std(white,stone?.76:.91,0,{map,bumpMap:map,bumpScale:stone?.028:.018});
   }
 
-  function district(S,D,origin) {
+  async function district(S,D,origin) {
     // The blocks around the wharf come from this scene's own file. Everything beyond them, the
     // Brooklyn waterfront, Governors Island and the 1943 Lower Manhattan skyline with the towers
     // since demolished, is the shared city filtered to the year (city.js, streamed in by base()).
@@ -137,6 +137,7 @@
     const sun = V(-.48,.84,.62).transformDirection(origin).toArray();
     P.rebirth43 = {...P.day, sky:{...P.day.sky,sun,near:70,far:5900,top:'#3977a4',fog:'#b7c7cf'},
       li:{...P.day.li,dir:sun,sun:2.25,hemi:1.03,sunCol:'#ffe4bb'},exp:.93};
+    await SC._h.pause();
     // Nothing from the survey stands inside the model, and the shared street
     // furniture stops at its edge.
     const c=Math.cos(D.angle), s=Math.sin(D.angle);
@@ -147,7 +148,7 @@
     S.streetCut=[];
     for(let u=5;u<FORE[2];u+=36)for(let v=FORE[1]+14;v<FORE[3]+10;v+=36)
       S.streetCut.push([u*c-v*s,u*s+v*c,27]);
-    const B=base(S,{...D,b:near.concat(D.infill,D.fill||[])},'rebirth43',{
+    const B=await SC._h.baseA(S,{...D,b:near.concat(D.infill,D.fill||[])},'rebirth43',{
       land:{land:'#716860',water:'#164851',rep:470,wy:-1.46},shadow:92,
       at:V(58,4,-8).applyMatrix4(origin).toArray(),lit:.06,filter:(x,z)=>!inside(x,z)});
     B.parts[0].group.traverse(o=>{o.castShadow=false;});
@@ -949,18 +950,25 @@
   }
 
   SC.rebirth.data='rebirth43';
-  SC.rebirth.build=function (S,D) {
+  SC.rebirth.build=async function (S,D) {
     S.camPlanned = true;
     const origin=new T.Matrix4().makeRotationY(-D.angle).multiply(new T.Matrix4().makeTranslation(0,0,ZS));
     const world=(...p)=>V(...p).applyMatrix4(origin).toArray();
-    district(S,D,origin);
+    await district(S,D,origin);
+    await SC._h.pause();
     const model=workshop(S,origin);
+    await SC._h.pause();
     block(S,model,origin);
+    await SC._h.pause();
     streets(S,model,origin);
+    await SC._h.pause();
     traffic(model);
     port(model);
+    await SC._h.pause();
     model.finish();
+    await SC._h.pause();
     laboratory(S,origin);
+    await SC._h.pause();
     if(window.CH) {
       for(const [x,y,z,ry,pose] of [[-4.74,.09,-.68,-.38,'run'],[-11.71,.22,-4.22,1.32,'stand'],
         [15.28,.22,-5.16,-1.67,'stand'],[116.5,.22,-5.4,.4,'stand'],[121.8,.09,-1.6,-1.5,'run'],

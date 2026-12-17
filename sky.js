@@ -407,6 +407,22 @@
       gl_FragColor = acc;
     }`;
   const bakes = new Map(), STRIPS = 8;
+  const cloudMaterial = (u, camY, ragged, small) => new T.ShaderMaterial({ uniforms: { nz: u.nz, ld: u.ld, cA: u.cA, cB: u.cB, cC: u.cC, camY: U(camY), ragged: U(ragged || 0) }, defines: { STEPS: small ? 20 : FULL ? 64 : 40 },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: CLOUD, depthTest: false, depthWrite: false, toneMapped: false });
+  // ---------- programs kept (engine.js): the cloud march and the reflection sky are slow to compile. One material
+  // per variant is kept so its program outlives the bake, and warm(compile) lets the engine start all three on the
+  // driver's threads while the map is idle: compile(scene, camera) is called once per variant.
+  const held = new Map();
+  function hold(key, m) { if (held.has(key)) m.dispose(); else held.set(key, m); }
+  function warm(compile) {
+    const o = resolve({}), u = skyUniforms(o), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    for (const small of [false, true]) {
+      const m = cloudMaterial(u, 60, 0, small), k = 'cloud' + m.defines.STEPS, sc = new T.Scene(), mesh = new T.Mesh(new T.PlaneGeometry(2, 2), m);
+      mesh.frustumCulled = false; sc.add(mesh); compile(sc, cam); hold(k, m);
+    }
+    const m = skyMaterial(o, true), sc = new T.Scene(), mesh = new T.Mesh(domeGeo(), m); mesh.frustumCulled = false; sc.add(mesh);
+    compile(sc, new T.PerspectiveCamera(90, 1, .1, 100)); hold('env', m);
+  }
   let bakeScene = null, bakeCam = null, bakeMesh = null;
   // Returns the shared bake for these clouds; call step() until it reports done (a strip per frame keeps slow GPUs smooth).
   function bakeClouds(renderer, o, camY, small) {
@@ -417,8 +433,7 @@
     const w = small ? 512 : Math.min(FULL ? 4096 : 2048, renderer.capabilities.maxTextureSize), h = w / 4;
     const rt = new T.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, wrapS: T.RepeatWrapping, wrapT: T.ClampToEdgeWrapping });
     rt.scissorTest = true;
-    const m = new T.ShaderMaterial({ uniforms: { nz: u.nz, ld: u.ld, cA: u.cA, cB: u.cB, cC: u.cC, camY: U(camY), ragged: U(cl.ragged || 0) }, defines: { STEPS: small ? 20 : FULL ? 64 : 40 },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: CLOUD, depthTest: false, depthWrite: false, toneMapped: false });
+    const m = cloudMaterial(u, camY, cl.ragged, small);
     if (!bakeScene) { bakeScene = new T.Scene(); bakeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); bakeMesh = new T.Mesh(new T.PlaneGeometry(2, 2)); bakeMesh.frustumCulled = false; bakeScene.add(bakeMesh); }
     b = { rt, refs: 1, key, strip: 0, done: false,
       step(all) {
@@ -430,7 +445,7 @@
           renderer.setRenderTarget(rt); renderer.render(bakeScene, bakeCam);
         } while (++b.strip < STRIPS && all);
         renderer.setRenderTarget(keep); renderer.autoClear = auto;
-        if (b.strip >= STRIPS) { b.done = true; m.dispose(); }
+        if (b.strip >= STRIPS) { b.done = true; hold('cloud' + m.defines.STEPS, m); }
         return b.done;
       } };
     bakes.set(key, b);
@@ -680,6 +695,9 @@
           color: '#' + fc.clone().lerp(C('#8fa0c0'), .35).getHexString(), color2: '#' + fc.clone().lerp(C('#c8d2e6'), .5).getHexString(), wind: [.9, .4] }));
       }
       wx.forEach(x => { x.renderOrder = 900; add(x); });
+      // Weather swapped on a scene already on screen (the look settling as a flight lands): drawn out of sight
+      // first (engine.js K.stage, its programs built off the frame), then shown.
+      if (S.drawn && window.K && K.stage) for (const x of wx) if (x.parent) K.stage(S, x);
       h.weather = wx;
     };
 
@@ -747,12 +765,16 @@
     const b = o.clouds.cover > 0 || o.clouds.cirrus > 0 ? bakeClouds(renderer, o, 60, true) : null;   // reflections are blurred: a small quick panorama does
     if (b) { b.step(true); m.uniforms.ct.value = b.rt.texture; m.uniforms.bake.value.x = 1; }
     const mesh = new T.Mesh(domeGeo(), m); mesh.frustumCulled = false; sc.add(mesh);
-    const tex = pmrem.fromScene(sc, 0, .1, 100).texture;
-    m.dispose(); releaseBake(b); envs.set(key, tex);
+    // The generator makes and disposes its own background material each time: keep that program (and the
+    // blur programs the first call builds) so later reflections do not compile it again.
+    const list = renderer.info.programs, push = list.push;
+    list.push = function (p) { p.usedTimes++; return push.apply(this, arguments); };
+    let tex; try { tex = pmrem.fromScene(sc, 0, .1, 100).texture; } finally { if (push === Array.prototype.push) delete list.push; else list.push = push; }
+    hold('env', m); releaseBake(b); envs.set(key, tex);
     return tex;
   }
 
-  const api = { apply, envMap, resolve, fromWorld, fromLook, fromLegacy, looks: LOOKS, times: TIME, kinds: KIND, tier };
+  const api = { warm, apply, envMap, resolve, fromWorld, fromLook, fromLegacy, looks: LOOKS, times: TIME, kinds: KIND, tier };
   if (!window.K) window.K = {};
   if (typeof K.sky === 'function') Object.assign(K.sky, api); else K.sky = api;
 })();

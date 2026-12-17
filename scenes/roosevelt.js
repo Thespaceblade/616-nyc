@@ -677,15 +677,18 @@
     };
   }
 
-  SC.roosevelt = { data: 'roosevelt', fig, beats, build(S, D) {
+  SC.roosevelt = { data: 'roosevelt', fig, beats, async build(S, D) {
     S.year = 2028; S.key = 'roosevelt'; S.season = 'summer';
+    await SC._h.pause();
     // The view looks down the river to Midtown: hold the edge mist back to the skyline ring.
     D.r = 1700;
     const coler = K.ll(D, 40.77050, -73.94203), light = K.ll(D, 40.77252, -73.94031);
+    await SC._h.pause();
     // The campus replaces Coler's grounds: drop the hospital's paths inside it.
     const inSite = (x, z) => { const dx = x - coler[0], dz = z - coler[1], lx = dx * K.EAST[0] + dz * K.EAST[1], lz = -(dx * K.UP[0] + dz * K.UP[1]); return lx > -60 && lx < 80 && lz > -180 && lz < 30; };
     if (!D._bnd) { D._bnd = 1; D.walk = D.walk.filter(p => { const r = K.toPts(p[0]); let x = 0, z = 0; r.forEach(([a, b]) => { x += a; z += b; }); return !inSite(x / r.length, z / r.length); }); }
-    const B = base(S, D, 'bndDusk', { cut: [[coler[0], coler[1], 150], [light[0], light[1], 8]], shadow: 330, at: [coler[0], 0, coler[1]], land: { water: '#1b2a3a', rep: 260 } });
+    const B = await SC._h.baseA(S, D, 'bndDusk', { cut: [[coler[0], coler[1], 150], [light[0], light[1], 8]], shadow: 330, at: [coler[0], 0, coler[1]], land: { water: '#1b2a3a', rep: 260 } });
+    await SC._h.pause();
     // Campus frame
     const site = new T.Group(); site.position.set(coler[0], 0, coler[1]); site.rotation.y = K.GRID; S.add(site); site.updateMatrixWorld();
     const toW = (x, y, z) => V(x, y, z).applyMatrix4(site.matrixWorld).toArray();
@@ -694,22 +697,30 @@
     lighthouse(S, A, light[0], light[1]);
     const lamps = queensboro(S, D, A);
     const cabins = tramway(S, D, A);
+    await SC._h.pause();
     // DODC vehicles in the yard and at the gate: black SUVs and an armoured truck.
     A.at(-36, 0, -62, .3, () => { A.box('#1a1c1f', 0, 1.5, 0, 2.6, 2.4, 7.4, A.mat.metal); A.box('#141618', 0, 2.2, 3.1, 2.5, 1.2, 1.4, A.mat.glass); for (const z of [-2.4, 2.4]) for (const x of [-1.35, 1.35]) A.cyl('#111', x, .55, z, .55, .4, A.mat.matte, A.geo.drum, 0, PI / 2); });
     A.finish();
+    await SC._h.pause();
     const suv = [[-42, -96, PI / 2], [-42, -104, PI / 2 + .1], [-24, -42, 1.2], [26, -34, -.4], [-70, -112, 0], [-48, -12, PI / 2], [-40, -12, PI / 2], [-32, -12, PI / 2]].map(([x, z, r]) => { const w = toW(x, 0, z); return [w[0], w[2], r + K.GRID, 0]; });
     K.cars(S, suv, { color: '#16181b' });
     blooms(S, lamps, '#ffd9a0', 9, .9);
     const frozen = [];
+    await SC._h.pause();
     const cast = moment(S, site, A, frozen);
+    await SC._h.pause();
     bystanders(S, D, site, B, frozen);
     const cellW = toW(...CELL);
+    await SC._h.pause();
     const nCars = traffic(S, D, B, cellW[0], cellW[2]);
+    await SC._h.pause();
     mindwave(S, cellW);
+    await SC._h.pause();
     // Everyone caught in the field trembles in place.
     const base0 = frozen.map(f => f.position.clone());
     S.up((t) => { frozen.forEach((f, i) => { const k = t * 37 + i * 1.7; f.position.set(base0[i].x + Math.sin(k) * .012, base0[i].y + Math.abs(Math.sin(k * 1.31)) * .006, base0[i].z + Math.cos(k * .87) * .012); }); });
 
+    await SC._h.pause();
     // Labels.
     const lab = (t, x, y, z) => S.label(t, ...toW(x, y, z));
     lab('Department of Damage Control', -55, 18, -100);
@@ -721,6 +732,7 @@
     const ues = K.ll(D, 40.7720, -73.9530); S.label('Upper East Side', ues[0], 90, ues[1]);
     const ast = K.ll(D, 40.7700, -73.9280); S.label('Astoria, Queens', ast[0], 60, ast[1]);
 
+    await SC._h.pause();
     // Camera: the wide from over the Upper East Side as the wave rolls across Manhattan (the trailer's shot),
     // down through the open roof onto the fight on the galleries, across to Jean's cell, and back out.
     const WIDE = [toW(-150, 95, -430), toW(10, 10, 150), 45];
@@ -733,10 +745,11 @@
     if (q.get('top')) { const [x, z, h] = q.get('top').split('_').map(Number); S.cam = cam([x, h, z + 1], [x, 0, z], 40); }
     S.camPlanned = true; S.near = .3;
     if (q.get('beat') === 'off' || q.get('cam') || q.get('top')) { S.swing = .5; return; }
+    await SC._h.pause();
     // Way in and out of the wing through the gap left by the cut west roof slope; into the lab from above its open trusses.
     const ENTRY = [toW(-14, 30, -125), toW(0, 8, -118), 48], LAB_UP = [toW(-12, 24, -50), toW(-1.5, 2, -57.6), 46];
     beats(S, [[0, WIDE], [11, WIDE], [17, ENTRY], [21, WING_B], [32, WING_B], [36, ENTRY], [40, LAB_UP], [44, LAB_B], [54, LAB_B], [58, LAB_UP], [65, UES], [75, UES], [84, WIDE]]);
   } };
   // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
-  { const d = SC.roosevelt, f = d.build; d.build = function (S, D) { f.call(this, S, D); SC._h?.batchScene?.(S); }; }
+  { const d = SC.roosevelt, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); await SC._h?.pause?.(true); SC._h?.batchScene?.(S); }; }
 })();

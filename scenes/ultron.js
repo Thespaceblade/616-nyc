@@ -672,11 +672,12 @@
   }
 
   // ---------------------------------------------------------------- build
-  SC.ultron.build = function (S, D) {
+  SC.ultron.build = async function (S, D) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
-    const B = base(S, D, 'night', { cut: [[met[0], met[1], 48]], shadow: 140, at: [met[0], 210, met[1]] });
+    const B = await SC._h.baseA(S, D, 'night', { cut: [[met[0], met[1], 48]], shadow: 140, at: [met[0], 210, met[1]] });
     const ry = GRID + pi;
     const tower = L.tower(S, met[0], met[1], { ry, variant: 'avengers', logo: true, lit: B.lit + .6 });
+    await SC._h.pause();
     // Grand Central, the viaduct and the Chrysler Building below are the city's own (districts/gct.js)
     K.districts.use(S, D, 'gct', { without: ['crowd'] });
 
@@ -686,6 +687,7 @@
 
     const k = kit(root);
     lounge(S, k, root); lab(S, k, root); legion(S, k, root); surfaces(root);
+    await SC._h.pause();
     // The drone that grabs the scepter, already out through the glazing over the deck and banking away west.
     const dz = robot(k, { p: [36.5, 222.6, -9.5], yaw: pi / 2 - .5, lean: 1.15, number: 5, fly: true,
       hands: [[-.3, 1.2, .3], [.38, 1.75, .45]], feet: [[-.12, .3, -.45], [.12, .45, -.5]] });
@@ -698,14 +700,17 @@
     k.finish(true);
     team(S, root, k);
 
+    await SC._h.pause();
     // Interior light: warm in the lounge, cool in the lab; the cut glows out over Midtown.
     for (const [p, c, i, d] of [[[20.5, 223, 1], '#ffcf98', 4, 24], [[14.5, 222.6, -10.5], '#ffc68a', 2.2, 12], [[16, 222.6, 12], '#ffd2a0', 2, 13], [[27, 227.5, 0], '#ffdcb0', 2.2, 20], [[18, 230.8, 0], '#a9cfff', 1.6, 18]]) {
       const l = new T.PointLight(c, i, d, 1.4); l.position.set(...p); root.add(l);
     }
     const spill = new T.SpotLight('#ffd7a8', 3, 90, .7, .6, 1.2); spill.position.set(...toW([24, 228, 0])); spill.target.position.set(...toW([60, 205, -10])); S.add(spill, spill.target);
+    await SC._h.pause();
     // A Quinjet-bay glow in the hangar under the lounge.
     const hang = new T.PointLight('#bcd9ff', 3, 30, 1.5); hang.position.set(...toW([14, 213, 0])); S.add(hang);
 
+    await SC._h.pause();
     // Traffic on Park Avenue and 42nd round the terminal, headlights and tail lights at night.
     const R = rng(9), tl = [];
     for (let i = 0; i < 160; i++) {

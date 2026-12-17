@@ -141,16 +141,18 @@
   }
 
   const TOT = 48;
-  SC.reveal.build = function (S, D) {
+  SC.reveal.build = async function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
+    await SC._h.pause();
     // the Manhattan grid: avenues run 29 degrees east of true north
     const AV = V(Math.sin(.506), 0, -Math.cos(.506)), ST = V(Math.cos(.506), 0, Math.sin(.506));   // uptown; crosstown east
     const C0 = ll(40.75172, -73.99395);
+    await SC._h.pause();
     // no street trees on this stretch of the avenue's kerbs and the corner (the lamp post stands there); points in dm
     { const c = ll(40.75145, -73.99399), tr = D.tr || [], keep = [];
       for (let i = 0; i < tr.length; i += 4) { const dx = tr[i] / 10 - c[0], dz = tr[i + 1] / 10 - c[1], a = dx * AV.x + dz * AV.z, s = dx * ST.x + dz * ST.z; if (Math.abs(s) < 17 && a > -70 && a < 150) continue; keep.push(tr[i], tr[i + 1], tr[i + 2], tr[i + 3]); }
       D.tr = keep; }
-    const B = base(S, D, 'dusk', { shadow: 110, at: [C0[0], 0, C0[1]] });
+    const B = await SC._h.baseA(S, D, 'dusk', { shadow: 110, at: [C0[0], 0, C0[1]] });
     S.near = .2;
     const R = rng(33), q = new URLSearchParams(location.search), pin = q.has('bt') ? +q.get('bt') : null, clock = () => pin != null ? (pin < 0 ? 30 : pin) : S.t % TOT;
     let corner = V(C0[0], 0, C0[1]);
@@ -167,6 +169,7 @@
     }
     const east = { s: 15.25 }, west = { s: -15.25 };
     const curbE = 9.15, curbW = -9.15;
+    await SC._h.pause();
     // the Garden's screen, on its 8th Avenue face just south of 33rd St
     const scr = screenTex(), SW = 22, SH = 12.4;
     const sg = new T.Group(); sg.position.copy(P(-52, east.s - .6, 9 + SH / 2)); sg.rotation.y = Math.atan2(-ST.x, -ST.z); S.add(sg);
@@ -176,6 +179,7 @@
     const face = new T.Mesh(new T.PlaneGeometry(SW, SH), new T.MeshBasicMaterial({ map: scr.tx, toneMapped: false })); face.position.z = .02; sg.add(face);
     const idle = new T.Mesh(new T.PlaneGeometry(SW, SH), new T.MeshBasicMaterial({ color: '#0b0d12' })); idle.position.z = .03; sg.add(idle);
     const scrL = new T.PointLight('#bcd2ff', 0, 60, 1.6); scrL.position.set(0, -2, 9); sg.add(scrL);
+    await SC._h.pause();
     // the lamp post on the west corner (a twin-arm steel pole), its arm out over the avenue
     const k = kit(), lampBase = P(-12, curbW - .7, 0), arm = P(-12, curbW + 3.4, 9.4);
     k.cyl(Mt.metal, '#3d4743', lampBase.x, 4.8, lampBase.z, .13, 9.6); k.cyl(Mt.metal, '#2f3734', lampBase.x, .55, lampBase.z, .24, 1.1);
@@ -183,18 +187,23 @@
     k.box(Mt.metal, '#2a312e', arm.x, arm.y, arm.z, .5, .18, .9, 0, Math.atan2(ST.x, ST.z), 0);
     K.glow({ add: o => S.add(o) }, '#ffd9a0', 2.6, arm.x, arm.y - .3, arm.z, .75);
     const lampL = new T.PointLight('#ffd6a0', 1.4, 24, 1.6); lampL.position.set(arm.x, arm.y - .6, arm.z); S.add(lampL);
+    await SC._h.pause();
     // a traffic signal on the corner and a street sign
     { const sp = P(-7, curbW - .6, 0); k.cyl(Mt.metal, '#2e3532', sp.x, 3, sp.z, .1, 6); const h = P(-6, curbW + 4, 6); k.rod(Mt.metal, '#2e3532', [sp.x, 5.9, sp.z], h.toArray(), .06); k.box(Mt.paint, '#c7a51a', h.x, 5.3, h.z, .4, 1.1, .35, 0, Math.atan2(AV.x, AV.z), 0); k.ball(Mt.hot, '#ff3b2a', h.x - AV.x * .2, 5.65, h.z - AV.z * .2, .12, .12, .05, 0, Math.atan2(AV.x, AV.z), 0); }
+    await SC._h.pause();
     // the subway entrance at 34th St: stair rails and green globes
     const sub = P(-24, curbW - 3.4, 0);
     for (const s of [-1, 1]) { const e = sub.clone().addScaledVector(ST, s * 1.05); k.box(Mt.metal, '#24382b', e.x, .55, e.z, .06, 1.1, 4.6, 0, Math.atan2(AV.x, AV.z), 0); const g0 = e.clone().addScaledVector(AV, 2.3); k.cyl(Mt.metal, '#24382b', g0.x, 1.4, g0.z, .05, 2.8); k.ball(Mt.hot, '#4fe06a', g0.x, 2.9, g0.z, .2, .2, .2); }
     k.box(Mt.matte, '#101112', sub.x, .03, sub.z, 2, .03, 4.4, 0, Math.atan2(AV.x, AV.z), 0);
+    await SC._h.pause();
     // uptown traffic waiting at the 33rd St light, with taxis and a bus
     const ryUp = Math.atan2(AV.x, AV.z);
     [-6, -3, 0, 3, 6].forEach((s, i) => { let a = -11 - R() * 3; while (a > -170) { let type = i === 4 && R() < .35 ? 'bus' : R() < .32 ? 'taxi' : TYPES[R() * TYPES.length | 0]; if (type === 'bus' && !LEN.bus) type = 'van'; const len = LEN[type] || 12, p = P(a - len / 2, s, 0); vehicle(k, p.x, 0, p.z, ryUp, type === 'taxi' ? '#f2c01c' : PAINT[R() * PAINT.length | 0], type); a -= len + 1.6 + R() * 2.4; } });
+    await SC._h.pause();
     // sidewalks along the avenue
     for (const [s0, s1] of [[curbW - 5, curbW], [curbE, curbE + 5]]) { const m = P(-20, (s0 + s1) / 2, .07); k.box(Mt.matte, '#7c7a76', m.x, .07, m.z, s1 - s0, .14, 240, 0, ryUp, 0); }
     k.finish({ add: o => S.add(o) }, true);
+    await SC._h.pause();
     // the crowd on both corners, stopped and looking up at the screen, phones out
     const look = p => Math.atan2(sg.position.x - p.x, sg.position.z - p.z);
     const mjP0 = P(-5, curbW - 2.4), camMJ = P(-1.2, curbW + 2.2, 1.45);   // the drop-off and the camera that holds on MJ
@@ -202,10 +211,12 @@
     const outfits = ['casual', 'student', 'tailored', 'crew', 'casual', 'student', 'uniform'];
     let nCrowd = 0;
     if (window.CH) for (let i = 0; i < 160 && nCrowd < 54; i++) {
+      if ((i & 7) === 7) await SC._h.pause();
       const westSide = R() < .7, a = -46 + R() * 50, s = westSide ? curbW - .6 - R() * 4.2 : curbE + .6 + R() * 4, p = P(a, s);
       if (B.ix.inside(p.x, p.z, .6) || segD(p) < 1.3 || p.distanceTo(sub) < 3 || p.distanceTo(lampBase) < 1 || p.distanceTo(P(-5, curbW - 2.4)) < 2.2) continue;
       try { CH.figure({ add: o => S.add(o), up: f => S.up(f), scene: S.scene }, 'civilian', p.x, p.z, { ry: look(p) + (R() - .5) * .5, pose: R() < .75 ? 'watch' : 'stand', phase: R(), outfit: outfits[nCrowd % outfits.length] }); nCrowd++; } catch (e) { }
     }
+    await SC._h.pause();
     // Spider-Man and MJ. The swing in down the avenue (two arcs), the drop on the corner, the hop up to the lamp.
     const mjP = P(-5, curbW - 2.4);
     const mkFig = (kind, o) => { const h = new T.Group(); S.add(h); let f = null; try { f = CH.figure({ add: x => h.add(x), up: fn => S.up(fn), scene: S.scene }, kind, 0, 0, o); } catch (e) { console.warn('reveal figure', e); } return { h, f }; };
@@ -214,6 +225,7 @@
     try { CH.figure({ add: x => held.add(x), up: fn => S.up(fn), scene: S.scene }, 'civilian', 0, 0, { pose: 'cling', outfit: 'mj' }); } catch (e) { }
     held.position.set(-.32, -.15, .28); held.rotation.set(0, .5, 0);
     const land = mkFig('spiderman-ffh', { pose: 'crouch' }), perch = mkFig('spiderman-ffh', { pose: 'crouch' }), mj = mkFig('civilian', { pose: 'watch', outfit: 'mj' });
+    await SC._h.pause();
     // arcs: each from a high point to a high point through a low point over the avenue, the web anchored on the west-side buildings
     const ARCS = [[120, 66, 0, 3.4], [66, 14, 3.4, 6.8]], webS = west.s + .4;
     const swingAt = t => {
@@ -238,6 +250,7 @@
       scr.set(t < 21 ? 0 : t < 29 ? 1 : 2);
     }
     S.up(() => play(clock()));
+    await SC._h.pause();
     // on the lamp post: crouched, watching; when his name comes up, both hands go to his head
     if (perch.f && perch.f.rig && perch.f.rig.arms && perch.f.rig.arms[1] && perch.f.rig.arms[1].reach) S.up(() => {
       const t = clock(), r = perch.f.rig; if (t < 28.8) return;
@@ -247,6 +260,7 @@
       r.arms[0].reach(a.x, a.y, a.z, -1, .15, .55); r.arms[1].reach(b.x, b.y, b.z, 1, .15, .55);
       if (r.head) r.head.rotation.x = -.15 + .35 * u;
     });
+    await SC._h.pause();
     // camera: the swing in from street level, MJ set down, over his shoulder up at the screen, front on to the lamp, the wide
     const shots = [
       [0, t => { const p = swingAt(Math.min(t, 8.2)).p; const pa = p.clone().sub(corner).dot(AV); return [P(Math.max(-9, pa - 8), 1, 2.5 + p.y * .5), p.clone().add(V(0, .4, 0)), 46]; }],
