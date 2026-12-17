@@ -45,6 +45,7 @@
             gl_FragColor.rgb=mix(gl_FragColor.rgb,vdk,vk*.98);
             gl_FragColor.rgb*=1.-ve*.55;}`);
       };
+      Object.assign(m.onBeforeCompile, { batchSafe: true, prev });   // world-space only: K.batch may merge (lib.js)
       m.customProgramCacheKey = () => key + (rim ? '|voidrim' + rk : '|void');
     };
     return (root, isLate) => { late = !!isLate; root.traverse(o => { if (o.isMesh && !o.userData.noVoid) (Array.isArray(o.material) ? o.material : [o.material]).forEach(patch); }); };
