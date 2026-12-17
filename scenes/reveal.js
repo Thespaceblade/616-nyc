@@ -211,6 +211,7 @@
     const outfits = ['casual', 'student', 'tailored', 'crew', 'casual', 'student', 'uniform'];
     let nCrowd = 0;
     if (window.CH) for (let i = 0; i < 160 && nCrowd < 54; i++) {
+      if ((i & 7) === 7) await SC._h.pause();
       const westSide = R() < .7, a = -46 + R() * 50, s = westSide ? curbW - .6 - R() * 4.2 : curbE + .6 + R() * 4, p = P(a, s);
       if (B.ix.inside(p.x, p.z, .6) || segD(p) < 1.3 || p.distanceTo(sub) < 3 || p.distanceTo(lampBase) < 1 || p.distanceTo(P(-5, curbW - 2.4)) < 2.2) continue;
       try { CH.figure({ add: o => S.add(o), up: f => S.up(f), scene: S.scene }, 'civilian', p.x, p.z, { ry: look(p) + (R() - .5) * .5, pose: R() < .75 ? 'watch' : 'stand', phase: R(), outfit: outfits[nCrowd % outfits.length] }); nCrowd++; } catch (e) { }

@@ -505,7 +505,9 @@
       const kind = (x, z) => { const i = (Math.floor((z + span / 2) / span * n) * n + Math.floor((x + span / 2) / span * n)) * 4; return px[i] > 128 ? 1 : px[i + 1] > 128 ? 2 : 0; };
       S.onLand = (x, z) => Math.abs(x) < span / 2 && Math.abs(z) < span / 2 ? kind(x, z) : 0;
       const tries = small ? 150000 : 330000;
+      await SC._h.pause();
       for (let i = 0; i < tries; i++) {
+        if ((i & 16383) === 16383) await SC._h.pause();
         const x = (R() - .5) * span, z = (R() - .5) * span, k = kind(x, z); if (!k) continue;
         const d = Math.hypot(x, z); if (k === 1 && d < 5200) continue;
         const hood = vnoise(x / 900, z / 900) * .6 + vnoise(x / 260 + 9, z / 260) * .4, dens = T.MathUtils.smoothstep(hood, .3, .72);
@@ -661,5 +663,5 @@
 
   SC.incursion = { data: 'incursion', build, noClear: true };
   // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
-  { const d = SC.incursion, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); SC._h?.batchScene?.(S); }; }
+  { const d = SC.incursion, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); await SC._h?.pause?.(true); SC._h?.batchScene?.(S); }; }
 })();

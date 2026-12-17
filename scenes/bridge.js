@@ -592,6 +592,7 @@
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
       const terr = new T.Mesh(g, std('#ffffff', .96, 0, { vertexColors: true })); terr.receiveShadow = true; terr.castShadow = true; root.add(terr);
       S.terrainH = hgt;
+      await SC._h.pause();
       // Highbridge Park and the Bronx slope in fall colour: oaks, maples, tulip trees; a few still green
       const tk = kit(), FALL = ['#9a5a32', '#a8783a', '#b8973f', '#7d6534', '#8e4a2e', '#5f6a3a', '#a88f45', '#7a4329', '#4f5a33', '#93774a', '#6b5a3a', '#86612f'];
       const crown = new T.IcosahedronGeometry(1, 0), trunk = new T.CylinderGeometry(.5, .7, 1, 4, 1, true);
@@ -611,6 +612,7 @@
           if (R() < (s < 0 ? .7 : .45)) { tree(x, yy, zz, .8 + R() * .5, Math.abs(zz) > 450); nt++; }
         }
       }
+      await SC._h.pause();
       // the park on the bluff tops (the city's own park polygons), within reach of the camera
       for (const p of D.parks) {
         const r = K.toPts(p[0]); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; r.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });

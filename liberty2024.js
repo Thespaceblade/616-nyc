@@ -836,21 +836,24 @@
   // CAM / AIM is the pushed-in beat on the fight round the head, which the planned loop moves to and back.
   const WIDE = [-128, 66, 138], WIDE_AIM = [0, 62, 0];
   const CAM = [-27.5, 86, 35.5], AIM = [.5, 90.5, 7.5];
-  function cast(S, root) {
+  async function cast(S, root) {   // async: it lets frames through between its figures (SC._h.pause)
     const k = kit(root), R = rng(77);
     const f = v(AIM).sub(v(CAM)).normalize(), rt = f.clone().cross(v([0, 1, 0])).normalize(), up = rt.clone().cross(f);
     const scr = (u, w, d) => v(AIM).addScaledVector(rt, u).addScaledVector(up, w).addScaledVector(f, d).toArray();
     const toCam = p => v(CAM).sub(v(p)).setY(0).normalize();
 
+    await SC._h.pause();
     // The deck where the box is opened: the setback at the top of the third tier, tablet side.
     for (let x = 1.2; x < 9.6; x += 1.4) k.box(M.plank, [x + .7, 87.04, 7.3], [1.36, .07, 2.9]);
     k.span(M.toe, [1.2, 87.2, 8.75], [9.6, 87.2, 8.75], .04, .18); k.span(M.tube, [1.2, 88.1, 8.75], [9.6, 88.1, 8.75], .06);
     const BOX = [4.1, 87.45, 7.3];
     boxBlast(S, root, k, BOX, R);
+    await SC._h.pause();
     // MJ and Ned, thrown back from it.
     const mj = chFig(S, 'civilian', { pose: 'fall', outfit: 'mj', phase: .3 }); aim(mj.h, v([0, 0, 0]), v([0, 1, 0]), [7.4, 87.4, 7.6], v([.35, 1, .1]), v(BOX).sub(v([7.4, 87, 7.6]))); root.add(mj.h);
     const ned = chFig(S, 'civilian', { pose: 'crouch', outfit: 'student' }); aim(ned.h, v([0, 0, 0]), v([0, 1, 0]), [1.9, 87.08, 7.9], v([0, 1, 0]), v([1, 0, -.3])); root.add(ned.h);
 
+    await SC._h.pause();
     // Doctor Strange on the torch, holding the cracks back with his shields.
     const st = chFig(S, 'strange', { pose: 'cast', phase: .1 }); aim(st.h, v([0, 0, 0]), v([0, 1, 0]), [-4.5, 104.78, 2.85], v([0, 1, 0]), v([-.2, 0, 1])); root.add(st.h);
     const shim = { add: o => root.add(o), up: S.up };
@@ -859,6 +862,7 @@
     }
     lightAt(root, [-4.5, 109, 6], '#ffa64a', 4, 30);
 
+    await SC._h.pause();
     // The Green Goblin, banking in on the glider having just thrown the bomb.
     const GOB = scr(-14, 7, -9);
     const gob = goblin(S, root, GOB, v([0, 1, 0]).addScaledVector(rt, .22), v(BOX).sub(v(GOB)).setY(0).normalize().add(toCam(GOB).multiplyScalar(.5)));
@@ -866,23 +870,29 @@
     blooms(root, [add3(gob.hand.toArray(), [.5, -.2, .6])], '#ffb347', 1.4, .9);
     for (const p of [[-.3, -.6, .3], [-.2, -.75, .45]]) pumpkin(gob.h, p, .12);
 
+    await SC._h.pause();
     // Peter One (the integrated suit) swinging hard after the Goblin off the torch arm.
     const P1 = scr(-7.5, 1.5, -12);
     spiderMan(S, root, k, 'spiderman-integrated', P1, [-5.3, 101.5, 1.6], v(GOB).sub(v(P1)).add(toCam(P1).multiplyScalar(2)), { phase: .35 });
+    await SC._h.pause();
     // Peter Three (TASM 2) arcing in from the crown toward MJ and Ned.
     const P3 = scr(7, 7.5, -6);
     spiderMan(S, root, k, 'spiderman-tasm', P3, [5.2, 96, 1.5], v(BOX).sub(v(P3)).add(toCam(P3).multiplyScalar(1.5)), { phase: .1, second: [5.2, 99.2, 5.8] });
+    await SC._h.pause();
     // Peter Two (Raimi) swinging clear of Sandman's grab.
     const P2 = scr(13, -9.5, -6);
     spiderMan(S, root, k, 'spiderman-raimi', P2, [9.6, 86.5, 8.8], v([-1, .2, .8]).add(toCam(P2)), { phase: .55 });
 
+    await SC._h.pause();
     // The Lizard on the scaffold below the deck, climbing for it.
     const lf = toCam([6.3, 82, 8.3]).add(v([.3, 0, .6])); lizard(root, [6.3, 82.2, 8.35], Math.atan2(lf.x, lf.z));
 
+    await SC._h.pause();
     // Electro high off the tablet side, lightning everywhere.
     const EL = [16.6, 90.4, 14.6], el = electro(S, root, k, EL, toCam(EL).add(v([-1, 0, 0])), R);
     const bolts = [];
     for (const b of [[9.6, 87, 8.8], [9.6, 96, 5.8], [14, 66, 14], add3(P3, [1, 1, 0]), [24, 100, 6], [22, 80, 22]]) bolt(bolts, R, el.chest.toArray(), b, 9, 1.6, .08);
+    await SC._h.pause();
     // his crown: a star of bolts round the head, the old mask drawn in lightning
     for (let i = 0; i < 7; i++) { const a = -pi / 2 + (i - 3) * .42, d = v([Math.cos(a) * .9, -Math.sin(a), 0]).applyQuaternion(new T.Quaternion().setFromUnitVectors(v([0, 0, 1]), toCam(EL))); bolt(bolts, R, add3(el.head.toArray(), d.clone().multiplyScalar(.15).toArray()), add3(el.head.toArray(), d.multiplyScalar(.9 + (i % 2) * .5).toArray()), 3, .12, .035); }
     for (let i = 0; i < 16; i++) { const a = R() * tau, b = R() * pi; bolt(bolts, R, el.chest.toArray(), add3(el.chest.toArray(), [Math.cos(a) * Math.sin(b) * 1.6, Math.cos(b) * 1.8, Math.sin(a) * Math.sin(b) * 1.6]), 4, .25, .03); }
@@ -892,14 +902,17 @@
     const eg = blooms(root, [el.chest.toArray()], '#ffd84a', 14, .75);
     blooms(root, [el.head.toArray()], '#fff3a0', 3.2, .9);
 
+    await SC._h.pause();
     // Doctor Octopus hoisted on the frame, two arms locked on the scaffold, two going for Electro.
     const OC = [12.4, 84.6, 11.4], toEl = el.chest.clone().sub(v(OC)).normalize();
     octopus(S, root, k, OC, toEl.clone().setY(0).add(toCam(OC)), [[9.6, 88, 8.8], [9.6, 80.5, 8.8], v(OC).addScaledVector(toEl, el.chest.clone().distanceTo(v(OC)) - 1.4).add(v([0, -.6, .5])).toArray(), v(OC).addScaledVector(toEl, el.chest.clone().distanceTo(v(OC)) - 1.6).add(v([.4, .6, -.6])).toArray()]);
 
+    await SC._h.pause();
     // Sandman, out of the storm on the tablet side of the fort, reaching for Peter Two.
     sandman(S, root, [37, 7, -2], v(P2).sub(v([37, 7, -2])).setY(0).normalize().toArray(), add3(P2, [3, -3.4, -1.5]));
 
     k.finish(false);
+    await SC._h.pause();
     // A cool rim from the rift behind and a warm bounce from the blast pick everyone out of the night.
     const rim = new T.DirectionalLight('#b98cff', .9); rim.position.set(...toWorld(v(AIM).sub(v(CAM)).setY(-10).multiplyScalar(3).add(v(AIM)).toArray())); rim.target.position.set(...toWorld(AIM)); S.add(rim, rim.target);
     S.up(t => { const fl = .78 + .22 * Math.sin(t * 23) * Math.sin(t * 7.3); M.bolt.emissiveIntensity = 2.8 * fl; elL.intensity = 6 * fl; eg.material.opacity = .75 * fl; });
@@ -937,9 +950,17 @@
     const root = new T.Group(); root.rotation.y = RY; root.scale.setScalar(FIT.s); root.position.y = FIT.y; S.add(root);
     await SC._h.pause();
     // In 2024 the refit has stripped the patina: the statue stands in bare, new copper.
+    await SC._h.pause();
     const statue = L.liberty(S, 0, 0, 1, { ry: RY, copper: true, year: 2024, season: 'fall', night: true });
     statue.traverse(o => { if (o.isSprite) o.material.opacity = .6; });
-    refit(S, root); shield(S, root); cast(S, root); yard(S, D, root);
+    await SC._h.pause();
+    refit(S, root);
+    await SC._h.pause();
+    shield(S, root);
+    await SC._h.pause();
+    await cast(S, root);
+    await SC._h.pause();
+    yard(S, D, root);
 
     const camP = toWorld(CAM), camT = toWorld(AIM);
     rift(S, v(camT).sub(v(camP)).toArray());

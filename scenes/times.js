@@ -407,7 +407,13 @@
     await SC._h.pause();
     // three tiers: full detail near him, a finer LOD across the square, a coarse one only far off where it is a few pixels
     const mid = people.filter(p => p.d < 55).slice(0, 70), far = people.filter(p => !mid.includes(p));
-    let crowdTris = crowd(S, mid, variants, .07) + crowd(S, far, variants, .16) + crowd(S, close, variants, true) + crowd(S, seated, seatVs, .1);
+    let crowdTris = crowd(S, mid, variants, .07);
+    await SC._h.pause();
+    crowdTris += crowd(S, far, variants, .16);
+    await SC._h.pause();
+    crowdTris += crowd(S, close, variants, true);
+    await SC._h.pause();
+    crowdTris += crowd(S, seated, seatVs, .1);
 
     await SC._h.pause();
     // ---------------------------------------------------------------- labels

@@ -701,14 +701,19 @@
     // DODC vehicles in the yard and at the gate: black SUVs and an armoured truck.
     A.at(-36, 0, -62, .3, () => { A.box('#1a1c1f', 0, 1.5, 0, 2.6, 2.4, 7.4, A.mat.metal); A.box('#141618', 0, 2.2, 3.1, 2.5, 1.2, 1.4, A.mat.glass); for (const z of [-2.4, 2.4]) for (const x of [-1.35, 1.35]) A.cyl('#111', x, .55, z, .55, .4, A.mat.matte, A.geo.drum, 0, PI / 2); });
     A.finish();
+    await SC._h.pause();
     const suv = [[-42, -96, PI / 2], [-42, -104, PI / 2 + .1], [-24, -42, 1.2], [26, -34, -.4], [-70, -112, 0], [-48, -12, PI / 2], [-40, -12, PI / 2], [-32, -12, PI / 2]].map(([x, z, r]) => { const w = toW(x, 0, z); return [w[0], w[2], r + K.GRID, 0]; });
     K.cars(S, suv, { color: '#16181b' });
     blooms(S, lamps, '#ffd9a0', 9, .9);
     const frozen = [];
+    await SC._h.pause();
     const cast = moment(S, site, A, frozen);
+    await SC._h.pause();
     bystanders(S, D, site, B, frozen);
     const cellW = toW(...CELL);
+    await SC._h.pause();
     const nCars = traffic(S, D, B, cellW[0], cellW[2]);
+    await SC._h.pause();
     mindwave(S, cellW);
     await SC._h.pause();
     // Everyone caught in the field trembles in place.
@@ -746,5 +751,5 @@
     beats(S, [[0, WIDE], [11, WIDE], [17, ENTRY], [21, WING_B], [32, WING_B], [36, ENTRY], [40, LAB_UP], [44, LAB_B], [54, LAB_B], [58, LAB_UP], [65, UES], [75, UES], [84, WIDE]]);
   } };
   // Static parts drawn merged once built (scenes.js batchScene); this entry replaces the shared wrapper.
-  { const d = SC.roosevelt, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); SC._h?.batchScene?.(S); }; }
+  { const d = SC.roosevelt, f = d.build; d.build = async function (S, D) { await f.call(this, S, D); await SC._h?.pause?.(true); SC._h?.batchScene?.(S); }; }
 })();

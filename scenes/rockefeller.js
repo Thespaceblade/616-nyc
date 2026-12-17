@@ -536,7 +536,7 @@
     const crowdAt = [];
     for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, x = PIT.x0 + 2 + R() * (PIT.x1 - PIT.x0 - 4), z = side < 0 ? PIT.z0 - 3.4 - R() * 4 : PIT.z1 + 3.4 + R() * 4; crowdAt.push([x, z, side < 0 ? 0 : Math.PI, i]); }
     for (let i = 0; i < 10; i++) { const x = 47 + R() * 55, z = AX + (R() < .5 ? -1 : 1) * (6.8 + R() * 2.5); crowdAt.push([x, z, -Math.PI / 2 + (R() - .5), i + 30]); }
-    crowdAt.forEach(([x, z, ry, i]) => { const pose = i % 5 === 0 ? 'run' : i % 3 ? 'watch' : 'gesture'; fig(S, people, 'civilian', x, 0, z, { ry: pose === 'run' ? ry + Math.PI / 2 : ry + (R() - .5) * .6, pose, outfit: i % 4 === 0 ? 'tailored' : i % 4 === 1 ? 'casual' : '', phase: R() * 6 }); });
+    for (const [x, z, ry, i] of crowdAt) { if ((i & 7) === 7) await SC._h.pause(); const pose = i % 5 === 0 ? 'run' : i % 3 ? 'watch' : 'gesture'; fig(S, people, 'civilian', x, 0, z, { ry: pose === 'run' ? ry + Math.PI / 2 : ry + (R() - .5) * .6, pose, outfit: i % 4 === 0 ? 'tailored' : i % 4 === 1 ? 'casual' : '', phase: R() * 6 }); }
     await SC._h.pause();
     // party guests evacuated out of 30 Rock by the LARPers (one in fire-brigade gear)
     for (let i = 0; i < 7; i++) fig(S, people, 'civilian', -9 + R() * 3, 0, -10 - i * 2.1, { ry: Math.PI + .3, pose: 'run', outfit: 'tailored', phase: i });

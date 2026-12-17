@@ -70,7 +70,7 @@ window.SC = (() => {
   const drain = it => { let r; while (!(r = it.next()).done); return r.value; };
   const base = (...a) => drain(baseParts(...a));
   const baseA = (...a) => K.steps ? K.steps(baseParts(...a)) : Promise.resolve(base(...a));
-  const pause = () => K.slice?.();
+  const pause = force => K.slice?.(force);
   const cam = (p, t, fov = 42) => ({ p, t, fov });
   // Lift a camera until its line of sight to the target is clear of buildings, at its start angle
   // and for most of the orbit (the views auto-rotate a full circle).
@@ -881,7 +881,7 @@ window.SC = (() => {
       await raw(S, D); await pause();
       if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } await pause(); }
       if (!REG[k].noClear && !S.camPlanned) clearCam(S);
-      await pause();
+      await pause(true);   // the batching gets a frame of its own
       batchScene(S);
     };
     Object.defineProperty(REG[k], 'build', { get: () => wrapped, set: f => { raw = f; }, enumerable: true });

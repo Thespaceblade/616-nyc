@@ -809,8 +809,10 @@
       const gg = new T.BufferGeometry().setFromPoints(faces); gg.computeVertexNormals();
       const gm = new T.Mesh(gg, glass.clone()); gm.material.vertexColors = false; gm.material.color.set('#a9d4ef'); gm.material.opacity = .16; gm.position.set(x, 0, z); gm.renderOrder = 2; S.add(gm);
       kit.add(new T.TorusGeometry(DR, .5, 6, 64), conc, M(x, .4, z, PI / 2), '#8a8780');
+      await SC._h.pause();
       // ground: moss and lawn, then the raked gravel court
       kit.cyl(mat({ roughness: .95 }), x, .14, z, DR - .5, .2, '#24341e', { seg: 48 });
+      await SC._h.pause();
       // raked gravel (white granite chips, about 15 cm between furrows): concentric round the court, ripples
       // round the set stones; drawn as ridge/furrow pairs plus grain so it reads as texture, with a bump map
       const stones = [[3, 9.5, 1.1], [-5, 9, .8], [9.6, -3, .9], [-9, -5, 1.3]];
@@ -829,13 +831,16 @@
       for (let i = 0; i < cu.count; i++) cu.setXY(i, .5 + cp.getX(i) / 25, .5 + cp.getY(i) / 25);
       const court = new T.Mesh(cgeo, new T.MeshStandardMaterial({ map: gravel, bumpMap: gbump, bumpScale: .07, roughness: .95 })); court.rotation.x = -PI / 2; court.position.set(GC.x, .26, GC.z); court.receiveShadow = true; S.add(court);
       for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; kit.box(conc, GC.x + Math.cos(a) * 12.7, .3, GC.z + Math.sin(a) * 12.7, 2, .22, .5, '#6f6c64', -a + PI / 2); }
+      await SC._h.pause();
       // set stones on the court
       stones.forEach(([dx, dz, s], k) => kit.ball(conc, GC.x + dx, .35, GC.z + dz, s * 1.3, s * .7, s, '#5c5a54'));
+      await SC._h.pause();
       // pond and bridge
       const pond = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshStandardMaterial({ color: '#061217', roughness: .04, metalness: .4, envMapIntensity: 1.5 }));
       pond.rotation.x = -PI / 2; pond.scale.set(10, 6.5, 1); pond.rotation.z = Math.atan2(toU.z, toU.x); pond.position.set(POND[0], .3, POND[1]); S.add(pond);
       const pa = Math.atan2(toU.z, toU.x);
       for (let k = 0; k < 30; k++) { const a = k / 30 * TAU, ex = Math.cos(a) * 10.3, ez = Math.sin(a) * 6.8; kit.ball(conc, POND[0] + ex * Math.cos(pa) - ez * Math.sin(pa), .32, POND[1] + ex * Math.sin(pa) + ez * Math.cos(pa), .5 + hash(k) * .4, .38, .45, '#55534e'); }
+      await SC._h.pause();
       // koi
       for (let k = 0; k < 9; k++) kit.ball(neon, POND[0] + (hash(k) - .5) * 10, .28, POND[1] + (hash(k + 4) - .5) * 6, .32, .05, .12, k % 3 ? '#ff7a2a' : '#ffffff');
       kit.push(POND[0], 0, POND[1], -pa + PI / 2);
@@ -843,6 +848,7 @@
       for (let k = 0; k < 16; k++) { const [x0, y0] = arc(k / 16), [x1, y1] = arc((k + 1) / 16); kit.box(lac, (x0 + x1) / 2, (y0 + y1) / 2, 0, Math.hypot(x1 - x0, y1 - y0) + .05, .22, 1.8, '#b8301c', 0, 0, Math.atan2(y1 - y0, x1 - x0)); }
       for (const s of sides) { for (let k = 0; k <= 8; k++) { const [px, py] = arc(k / 8); kit.cyl(lac, px, py + .5, s * .85, .05, 1, '#c63a22', { seg: 6 }); } for (let k = 0; k < 8; k++) { const [x0, y0] = arc(k / 8), [x1, y1] = arc((k + 1) / 8); kit.rod(lac, V(x0, y0 + 1, s * .85), V(x1, y1 + 1, s * .85), .05, '#c63a22', 6); } }
       kit.pop();
+      await SC._h.pause();
       // stone lanterns (tōrō, 1.8 m) round the court and pond
       const lan = [];
       for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + .2; lan.push([GC.x + Math.cos(a) * 14.2, GC.z + Math.sin(a) * 14.2]); }
@@ -853,10 +859,12 @@
         kit.add(CONE4, conc, M(lx, 1.85, lz, 0, PI / 4, 0, .62, .4, .62), '#7d786f'); kit.ball(conc, lx, 2.08, lz, .09, .12, .09, '#7d786f');
         glowAt(lx, 1.5, lz, 3, '#ffb35a', .85);
       });
+      await SC._h.pause();
       // night garden light: warm lantern pool low round the court, and the dome's floods on the frame
       // shining in from the rim, so the drones' outward faces are not black against the court
       const gl = new T.PointLight('#ffb36e', 1.1, 26, 1.6); gl.position.set(GC.x, 4.2, GC.z); S.add(gl);
       [0, 1, 2].forEach(k => { const a = Math.atan2(toU.x, toU.z) + .9 + k * TAU / 3, l = new T.PointLight(k ? '#b9c8ff' : '#d6dcff', 1.25, 34, 1.4); l.position.set(GC.x + Math.sin(a) * 19, 9, GC.z + Math.cos(a) * 19); S.add(l); glowAt(l.position.x, l.position.y, l.position.z, 2.2, '#e6ecff', .8); });
+      await SC._h.pause();
       // tea house (4.5 m), engawa porch, hip roof
       kit.push(DOME[0] + side.x * 18 - toU.x * 4, 0, DOME[1] + side.z * 18 - toU.z * 4, Math.atan2(-side.x, -side.z));
       const wood = mat({ roughness: .7 });
@@ -866,10 +874,12 @@
       for (let k = -3; k <= 3; k++) kit.box(wood, k * 1.1, 1.7, 3.1, .06, 2.2, .06, '#3a2a1e');
       kit.add(CONE4, dark, M(0, 4, 0, 0, PI / 4, 0, 7.2, 1.9, 6), '#2c2a28');
       kit.pop();
+      await SC._h.pause();
       // trees: Japanese maples, flowering cherries and cloud-pruned black pines; kept off the court and pond.
       // Each is a branching skeleton of tapered limbs; foliage is clustered at the branch tips, never one blob.
       const tk = new Kit(), bark = mat({ roughness: .9 }), leaf = mat({ roughness: .78 });
       const okTree = (tx, tz) => Math.hypot(tx - GC.x, tz - GC.z) > 14.5 && Math.hypot(tx - x, tz - z) < DR - 2.5 && (((tx - POND[0]) * Math.cos(pa) + (tz - POND[1]) * Math.sin(pa)) / 11.5) ** 2 + ((-(tx - POND[0]) * Math.sin(pa) + (tz - POND[1]) * Math.cos(pa)) / 8) ** 2 > 1;
+      await SC._h.pause();
       // lumpy low-poly leaf clumps (displacement is a function of position, so shared vertices stay welded)
       const clumps = [0, 1, 2].map(v => { const g = new T.IcosahedronGeometry(1, 1), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const px = q.getX(i), py = q.getY(i), pz = q.getZ(i), d = 1 + .2 * Math.sin(px * 5.1 + v * 2 + py * 3.3) * Math.cos(pz * 4.7 - px * 2.1 + v) - (py < -.3 ? .25 * (-py - .3) : 0); q.setXYZ(i, px * d, py * d, pz * d); } g.computeVertexNormals(); const nn = g.attributes.normal; for (let i = 0; i < q.count; i++) { const v3 = V(q.getX(i), q.getY(i) * 1.4, q.getZ(i)).normalize(); const fn = V(nn.getX(i), nn.getY(i), nn.getZ(i)); v3.lerp(fn, .3).normalize(); nn.setXYZ(i, v3.x, v3.y, v3.z); } return g; });
       const Rt = rng(31);
@@ -877,6 +887,7 @@
       const clump = (cx, cy, cz, rx, ry, rz, col) => tk.add(clumps[(Rt() * 3) | 0], leaf, M(cx, cy, cz, 0, Rt() * TAU, 0, rx, ry, rz), col);
       const dirAt = (az, el) => V(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
       const MAPLE = ['#9e2118', '#b52a1a', '#c9401c', '#d9581f', '#8a1c16', '#e06b26'], CHERRY = ['#f2b3c0', '#f7c6d0', '#e9a0b2', '#fbd8df', '#f0bccb'], PINE = ['#18301c', '#1e3a22', '#24442a'], PINE_TOP = ['#2d5232', '#335a36'];
+      await SC._h.pause();
       // Japanese maple (Acer palmatum, 4-5 m): short trunk splitting into 3-4 leaders that fan out and fork
       // into near-horizontal sprays; foliage in layered tiers of small clumps
       function maple(tx, tz, hgt) {
@@ -895,6 +906,7 @@
           clump(p1.x, p1.y + .35, p1.z, .55, .34, .55, MAPLE[(Rt() * MAPLE.length) | 0]);
         }
       }
+      await SC._h.pause();
       // flowering cherry (Prunus serrulata, 5 m, wider than tall): stout trunk, a few big limbs arching out,
       // blossom in heavy clusters along the outer branches
       function cherry(tx, tz, hgt) {
@@ -911,6 +923,7 @@
           }
         }
       }
+      await SC._h.pause();
       // Japanese black pine (Pinus thunbergii) in niwaki style, 5-6.5 m: a leaning, twisting trunk; tiers of
       // near-horizontal branches, each ending in a flat cloud pad (flat underside, domed top), apex pad on top
       function pine(tx, tz, hgt) {
@@ -940,8 +953,10 @@
         if (kind === 0) maple(tx, tz, 4 + Rt() * 1.2); else if (kind === 1) cherry(tx, tz, 4.4 + Rt() * 1.2); else pine(tx, tz, 5 + Rt() * 1.5);
       }
       tk.build(S);
+      await SC._h.pause();
       // azalea and box hedges round the edge
       for (let k = 0; k < 46; k++) { const a = k / 46 * TAU, d = DR - 1.6 - hash(k) * 1.5, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (Math.hypot(tx - GC.x, tz - GC.z) < 14) continue; kit.ball(leaf, tx, .5, tz, .9 + hash(k + 1) * .6, .55, .8, k % 4 ? '#2a4a28' : '#b8304c'); }
+      await SC._h.pause();
       // glass on the ground below the breach
       for (let k = 0; k < 40; k++) { const a = Math.atan2(toU.z, toU.x) + (hash(k) - .5) * 1.4, d = hash(k + 3) * 16; kit.box(glass, GC.x + Math.cos(a) * d, .32, GC.z + Math.sin(a) * d, .3 + hash(k + 5) * .8, .03, .2 + hash(k + 7) * .5, '#cfe8ff', hash(k) * 6); }
       glowAt(x, 10, z, 36, '#ffb070', .15);

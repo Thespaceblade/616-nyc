@@ -470,13 +470,17 @@
       at('wong', FRONT - 1.4, 2.6, 0, [TU, 34], 'cast');
       at('ironman-mk50', TU + 1.5, 5.5, .9, [150.5, 18], 'hover');
       fig(banner, FRONT - 4, -5, 0, [150.5, 18], { pose: 'crouch' });
+      await SC._h.pause();
       // Spider-Man swinging in over the corner on a line from the cornice
       const sp = at('spiderman', 154, -5.5, 12.5, [TU, 34], 'swing');
       { const a = st(154, 15.3, -5.5), b = st(139, 21.5, -8.6); K.lines(S, [[...a, ...b]], '#eef4ff', .9, false); }
       // people running down Thompson toward the corner (toward the opening camera) and west along Bleecker, away from
       // the ship (the light crowd build where no camera beat comes near)
+      await SC._h.pause();
       for (let i = 0; i < 8; i++) { const u = TU + (R() - .5) * 6, v = 12 + R() * 60; at('civilian', u, v, 0, [u + (R() - .5) * 4, v - 30], 'run', { phase: R() * 6, lod: v > 45 ? 1 : 0 }); }
+      await SC._h.pause();
       for (let i = 0; i < 8; i++) { const u = 92 + R() * 50, v = (R() - .5) * 15; at('civilian', u, v, 0, [u - 30, v + (R() - .5) * 8], 'run', { phase: R() * 6, lod: u < 120 ? 1 : 0 }); }
+      await SC._h.pause();
       for (let i = 0; i < 5; i++) { const u = 60 + R() * 30, v = (R() - .5) * 15; at('civilian', u, v, 0, [u + 20, v], 'watch', { lod: 1 }); }
     }
     await SC._h.pause();
