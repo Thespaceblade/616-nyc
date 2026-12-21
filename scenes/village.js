@@ -1,6 +1,7 @@
-// 616 NYC • Avengers: Infinity War (2018). Ebony Maw and Cull Obsidian come down out of the Q-ship onto
-// Bleecker Street for the Time Stone. A late-morning sky full of dust: the great ring stands upright over
-// the Village east of Thompson Street, its beam set down in the roadway; Maw holds cars in the air,
+// 616 NYC • Avengers: Infinity War (2018). Ebony Maw and Cull Obsidian come down onto Greenwich Village for the
+// Time Stone, here out of a ship of this site's own design, the Lantern Gate (lanternGate below; not the film's
+// vessel). A late-morning sky full of dust: the tall lantern stands on its point over the roadway of Thompson
+// Street, north of Bleecker, its beam set down on the asphalt; Maw holds cars in the air,
 // Cull charges with his hammer, Strange and Wong throw up shields, Tony's nanotech Mark 50 closes over him
 // and Bruce Banner, who cannot bring out the Hulk, stays back. Spider-Man swings in from the north.
 (() => {
@@ -64,93 +65,161 @@
   // Bruce Banner in borrowed clothes: dark jacket and trousers, the shared civilian rig.
   function banner(S, x, z, o = {}) { return CH.figure(S, 'civilian', x, z, { ry: o.ry || 0, pose: o.pose || 'stand', outfit: 'tailored' }); }
 
-  // ---------------------------------------------------------------- the Q-ship
-  // After the film's orbit shots and the owner's references: a smooth, thick ring like a tyre, about 310 m across,
-  // with the hole about 60% of the outer diameter. The hull is dark gunmetal with fine panel lines and light
-  // weathering. The rim is rounded and the faces gently domed. Inside the hole a recessed channel holds a toothed
-  // mechanism glowing amber-orange, with orange running streaks along both lips. A tapered keel-fin (the tail that
-  // makes the "Q") sweeps down and back from the lower quarter past the bottom of the ring. The beam emitter sits in
-  // the rim at the base.
-  // Local frame: ring in the XY plane, axis along Z (the face looks down +Z); a point is (Rc + rho) round the axis
-  // at angle a, z along it.
-  const QS = { Rc: 124, H: 31, D: 24, N: 360 };
-  // half the cross-section, (rho, z), from the rim round the +z side to the floor of the inner channel; mirrored
-  // for -z. A rounded superellipse, cut on the inside by the channel.
-  const HALF = (() => {
-    const { H, D } = QS, n = 2.7, pts = [];
-    for (let i = 0; i <= 30; i++) {
-      const t = i / 30 * PI, c = Math.cos(t), s = Math.sin(t), r = H * Math.sign(c) * Math.abs(c) ** (2 / n), z = D * Math.abs(s) ** (2 / n);
-      if (r < 0 && z < 12.2) break;
-      pts.push([r, z]);
-    }
-    pts.push([-29.4, 11.6], [-29.6, 10.6], [-24, 10], [-22.4, 9.2], [-22.2, 4], [-22.2, 0]);
-    return pts;
-  })();
-  const loop = half => half.concat(half.slice(1, -1).reverse().map(([r, z]) => [r, -z]));
+  // ---------------------------------------------------------------- the Lantern Gate
+  // An original vessel for this site: a tall lantern of three nested, faceted frames, each a lopsided polygon turned
+  // and offset from the next, round an open core. The outer two hold still; the inner frame turns on its vertical
+  // pins and the cage of light in the core turns the other way. Oxidised teal structure under bone-white ceramic
+  // plates, with cold cyan and violet light chasing round the channel on the inside of every frame.
+  // Local frame: y up, the outer frame in the XY plane (its face along Z), the core at the origin. Polygons are
+  // counter-clockwise [x, y, beam scale]. All of it is six meshes: colour is per vertex, the motion is two group
+  // rotations and one texture offset.
+  const GATE = {
+    outer: [[0, -90, .55], [14, -66, .8], [42, -8, 1], [51, 38, 1.15], [31, 79, 1], [5, 97, .7], [-12, 91, .75], [-36, 70, 1], [-53, 27, 1.15], [-40, -15, 1], [-12, -66, .8]],
+    middle: [[0, -62, .7], [27, -31, .85], [33, 24, .95], [11, 64, .85], [-24, 53, .85], [-35, -3, .95], [-25, -37, .85]],
+    inner: [[0, -46, .5], [17, -24, .6], [21, 12, .7], [7, 46, .55], [-7, 46, .55], [-21, 12, .7], [-17, -24, .6]],
+    turn: .7, bottom: -100, top: 104,
+  };
+  // the beam's section (out from the frame's line, z), counter-clockwise: a ridge outside, a stepped channel inside
+  const SECT = (() => { const h = [[5.2, .35], [3.4, 3.6], [.4, 5], [-2.4, 4.5], [-3.6, 3.5], [-3.6, 2.9], [-2.7, 2.7], [-2.7, 2.2], [-1.3, 1.9]]; return h.concat(h.slice().reverse().map(([n, z]) => [n, -z])); })();
+  // the ceramic plates that ride over the outside of a beam (one flank; mirrored in z)
+  const PLATE = [[.3, 5.5], [3.75, 3.95], [5.75, .7], [5, .5], [3.3, 3.5], [.3, 4.9]];
 
-  // Sweep a closed (rho, z) loop round the axis from a0 to a1 in n steps. Normals are smooth round the ring and
-  // along the section, except at corners sharper than about 35 degrees. Metre UVs on a 30 m tile.
-  function sweep(prof, Rc, a0, a1, n) {
-    const m = prof.length, P = [], Nn = [], U = [], len = [0], en = [], vn = [];
-    for (let i = 1; i <= m; i++) { const a = prof[i - 1], b = prof[i % m]; len.push(len[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-    let area = 0; for (let i = 0; i < m; i++) { const a = prof[i], b = prof[(i + 1) % m]; area += a[0] * b[1] - b[0] * a[1]; }
-    const sg = area > 0 ? 1 : -1;
-    for (let i = 0; i < m; i++) { const p = prof[i], q = prof[(i + 1) % m], dr = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dr, dz) || 1; en.push([sg * dz / L, -sg * dr / L]); }
-    // per edge-end normals: blend with the neighbouring edge where the corner is soft
-    for (let i = 0; i < m; i++) {
-      const e = en[i], pv = en[(i - 1 + m) % m], nx = en[(i + 1) % m], soft = (a, b) => a[0] * b[0] + a[1] * b[1] > .82;
-      const avg = (a, b) => { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
-      vn.push([soft(e, pv) ? avg(e, pv) : e, soft(e, nx) ? avg(e, nx) : e]);
+  class Facets {
+    constructor() { this.P = []; this.N = []; this.U = []; this.C = []; }
+    tri(a, b, c, col, ua, ub, uc) {
+      const x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = c[0] - a[0], y2 = c[1] - a[1], z2 = c[2] - a[2];
+      let nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2; const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
+      this.P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { this.N.push(nx, ny, nz); this.C.push(...col); } this.U.push(...ua, ...ub, ...uc);
     }
-    const e1 = new T.Vector3(), e2 = new T.Vector3(), fn = new T.Vector3();
-    for (let j = 0; j < n; j++) {
-      const aa = a0 + (a1 - a0) * j / n, ab = a0 + (a1 - a0) * (j + 1) / n, ca = Math.cos(aa), sa = Math.sin(aa), cb = Math.cos(ab), sb = Math.sin(ab);
-      for (let i = 0; i < m; i++) {
-        const p = prof[i], q = prof[(i + 1) % m], [n0, n1] = vn[i];
-        const A0 = [(Rc + p[0]) * ca, (Rc + p[0]) * sa, p[1]], A1 = [(Rc + q[0]) * ca, (Rc + q[0]) * sa, q[1]];
-        const B0 = [(Rc + p[0]) * cb, (Rc + p[0]) * sb, p[1]], B1 = [(Rc + q[0]) * cb, (Rc + q[0]) * sb, q[1]];
-        const nA0 = [n0[0] * ca, n0[0] * sa, n0[1]], nB0 = [n0[0] * cb, n0[0] * sb, n0[1]], nA1 = [n1[0] * ca, n1[0] * sa, n1[1]], nB1 = [n1[0] * cb, n1[0] * sb, n1[1]];
-        const uA = aa * Rc / 30, uB = ab * Rc / 30, v0 = len[i] / 30, v1 = len[i + 1] / 30;
-        let tri = [[A0, nA0, uA, v0], [B0, nB0, uB, v0], [B1, nB1, uB, v1], [A0, nA0, uA, v0], [B1, nB1, uB, v1], [A1, nA1, uA, v1]];
-        e1.set(B0[0] - A0[0], B0[1] - A0[1], B0[2] - A0[2]); e2.set(B1[0] - A0[0], B1[1] - A0[1], B1[2] - A0[2]); fn.crossVectors(e1, e2);
-        if (fn.x * nA0[0] + fn.y * nA0[1] + fn.z * nA0[2] < 0) tri = [tri[0], tri[2], tri[1], tri[3], tri[5], tri[4]];
-        for (const [v, nn, u, w] of tri) { P.push(...v); Nn.push(...nn); U.push(u, w); }
+    quad(a, b, c, d, col, ua = [0, 0], ub = [1, 0], uc = [1, 1], ud = [0, 1]) { this.tri(a, b, c, col, ua, ub, uc); this.tri(a, c, d, col, ua, uc, ud); }
+    // a prism between two points: k sides, radii r0 and r1, closed at both ends
+    rod(a, b, r0, r1, k, col) {
+      const A = V(...a), d = V(...b).sub(A), L = d.length(); d.normalize();
+      const e = Math.abs(d.y) > .9 ? V(1, 0, 0) : V(0, 1, 0), s = e.clone().cross(d).normalize(), w = d.clone().cross(s);
+      const at = (o, r, i) => { const q = i / k * 2 * PI; return o.clone().addScaledVector(s, Math.cos(q) * r).addScaledVector(w, Math.sin(q) * r).toArray(); }, B = V(...b);
+      for (let i = 0; i < k; i++) {
+        this.quad(at(A, r0, i), at(A, r0, i + 1), at(B, r1, i + 1), at(B, r1, i), col, [i / k, 0], [(i + 1) / k, 0], [(i + 1) / k, L / 24], [i / k, L / 24]);
+        this.tri(a, at(A, r0, i + 1), at(A, r0, i), col, [0, 0], [0, 0], [0, 0]); this.tri(b, at(B, r1, i), at(B, r1, i + 1), col, [0, 0], [0, 0], [0, 0]);
       }
     }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2));
+    mesh(mat, shadow) {
+      const g = new T.BufferGeometry();
+      for (const [k, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
+      const m = new T.Mesh(g, mat); m.castShadow = !!shadow; m.receiveShadow = !!shadow; m.userData.dynamic = true; return m;
+    }
+  }
+  const lin = (hex, k = 1) => { const c = new T.Color(hex).multiplyScalar(k); return [c.r, c.g, c.b]; };
+
+  // One frame: beams mitred at the corners, plates over them, ribs across the channel and a light strip on its floor.
+  function gateFrame(hull, lit, poly, o) {
+    const n = poly.length, turn = o.turn || 0, ct = Math.cos(turn), sn = Math.sin(turn);
+    const out = p => [p[0] * ct + p[2] * sn, p[1], -p[0] * sn + p[2] * ct];
+    const edge = poly.map((p, k) => { const q = poly[(k + 1) % n], x = q[0] - p[0], y = q[1] - p[1], L = Math.hypot(x, y); return { L, nx: y / L, ny: -x / L }; });
+    const mit = poly.map((p, k) => { const a = edge[(k + n - 1) % n], b = edge[k], x = a.nx + b.nx, y = a.ny + b.ny, l = x * x + y * y; return [2 * x / l, 2 * y / l]; });
+    const at = (k, [d, z]) => { const p = poly[k % n], m = mit[k % n], s = p[2]; return [p[0] + m[0] * d * s, p[1] + m[1] * d * s, z * s]; };
+    const on = (k, f, c) => { const a = at(k, c), b = at(k + 1, c); return out([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]); };
+    const total = edge.reduce((a, e) => a + e.L, 0), per = Math.round(total / o.gap), R = rng(o.seed);
+    const deep = lin('#2f6f70'), dark = lin('#173c42'), bone = lin('#e6dfcf'), bone2 = lin('#c9c4b4');
+    let run = 0;
+    for (let k = 0; k < n; k++) {
+      const L = edge[k].L, m = SECT.length; let w = 0;
+      for (let i = 0; i < m; i++) {
+        const a = SECT[i], b = SECT[(i + 1) % m], dw = Math.hypot(b[0] - a[0], b[1] - a[1]), inside = a[0] < -2 || b[0] < -2;
+        hull.quad(on(k, 0, a), on(k, 1, a), on(k, 1, b), on(k, 0, b), inside ? dark : deep, [run / 24, w / 24], [(run + L) / 24, w / 24], [(run + L) / 24, (w + dw) / 24], [run / 24, (w + dw) / 24]); w += dw;
+      }
+      // plates: two or three to a beam, their ends cut on a slant, the odd one missing
+      const parts = Math.max(1, Math.round(L / 17));
+      for (let j = 0; j < parts; j++) for (const s of sides) {
+        if (R() < .1) continue;
+        const f0 = (j + .07) / parts, f1 = (j + .93) / parts, sl = z => 1.6 * (Math.abs(z) / 5 - .5) / L, col = R() < .25 ? bone2 : bone, q = PLATE.length;
+        const pt = (f, i) => { const c = PLATE[i % q]; return on(k, f + (f === f0 ? 1 : -1) * sl(c[1]), [c[0], c[1] * s]); };
+        for (let i = 0; i < q; i++) { const A = pt(f0, i), B = pt(f1, i), Cc = pt(f1, i + 1), D = pt(f0, i + 1), u0 = (run + f0 * L) / 24, u1 = (run + f1 * L) / 24, v0 = i * .13, v1 = v0 + .13;
+          if (s < 0) hull.quad(A, B, Cc, D, col, [u0, v0], [u1, v0], [u1, v1], [u0, v1]); else hull.quad(A, D, Cc, B, col, [u0, v0], [u0, v1], [u1, v1], [u1, v0]); }
+        for (const f of [f0, f1]) for (const [a, b, c, d] of [[0, 1, 4, 5], [1, 2, 3, 4]]) { const Q = [pt(f, a), pt(f, b), pt(f, c), pt(f, d)]; if ((f === f0) === (s > 0)) Q.reverse(); hull.quad(...Q, bone2); }
+      }
+      // ribs across the channel, standing over the strip of light
+      const ribs = Math.floor(L / o.rib);
+      for (let j = 1; j < ribs; j++) {
+        const f = j / ribs, h = .28 / L, c = [[-2.9, 2.6], [-2.9, -2.6], [-2.2, -2.6], [-2.2, 2.6]], a = c.map(x => on(k, f - h, x)), b = c.map(x => on(k, f + h, x));
+        for (let i = 0; i < 4; i++) { const e = (i + 1) % 4; hull.quad(a[i], a[e], b[e], b[i], dark); }
+        hull.quad(a[3], a[2], a[1], a[0], dark); hull.quad(...b, dark);
+      }
+      // light: a strip on the channel's floor and a hairline on each lip; u counts whole chases round the frame
+      const u0 = run / total * per * o.dir, u1 = (run + L) / total * per * o.dir;
+      for (const [d, z0, z1, c] of [[-1.42, -.95, .95, o.light], [-3.66, 2.95, 3.4, o.lip], [-3.66, -3.4, -2.95, o.lip]])
+        lit.quad(on(k, 0, [d, z0]), on(k, 0, [d, z1]), on(k, 1, [d, z1]), on(k, 1, [d, z0]), c, [u0, .2], [u0, .8], [u1, .8], [u1, .2]);
+      run += L;
+    }
+  }
+
+  // Ceramic scribing: a slanted lattice of hairlines, inlaid marks and salt streaks. Neutral, so it tints either colour.
+  let glazeT = null, chaseT = null;
+  function glazeTex() {
+    if (glazeT) return glazeT;
+    const R = rng(616);
+    glazeT = K.tex(K.cv(1024, 1024, g => {
+      g.fillStyle = '#dedede'; g.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 26000; i++) { const v = 175 + R() * 80 | 0; g.fillStyle = `rgba(${v},${v},${v},.14)`; g.fillRect(R() * 1024, R() * 1024, 1 + R() * 2, 1 + R() * 2); }
+      g.lineWidth = 2;
+      for (let j = 0; j < 8; j++) for (let i = -2; i < 10; i++) {
+        const x = i * 128 + (j % 2) * 64, y = j * 128, a = .22 + R() * .3;
+        g.strokeStyle = `rgba(18,30,34,${a})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 64, y + 128); g.stroke();
+        if (R() < .55) { g.beginPath(); g.moveTo(x + 20, y + 40); g.lineTo(x + 148, y + 40); g.stroke(); }
+        if (R() < .3) { g.fillStyle = 'rgba(18,40,44,.3)'; g.beginPath(); g.moveTo(x + 50, y + 60); g.lineTo(x + 92, y + 60); g.lineTo(x + 104, y + 84); g.lineTo(x + 62, y + 84); g.fill(); }
+      }
+      for (let i = 0; i < 46; i++) { const x = R() * 1024, y = R() * 800, h = 80 + R() * 220, q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, 'rgba(40,74,70,.2)'); q.addColorStop(1, 'rgba(40,74,70,0)'); g.fillStyle = q; g.fillRect(x, y, 3 + R() * 14, h); }
+    }));
+    glazeT.wrapS = glazeT.wrapT = T.RepeatWrapping; glazeT.anisotropy = 8;
+    return glazeT;
+  }
+  // One chase of light: a bright head, a long tail and a few beads, on a low steady glow.
+  function chaseTex() {
+    if (chaseT) return chaseT;
+    chaseT = K.tex(K.cv(512, 8, g => {
+      g.fillStyle = '#7c7c7c'; g.fillRect(0, 0, 512, 8);
+      const q = g.createLinearGradient(150, 0, 440, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.75, 'rgba(255,255,255,.55)'); q.addColorStop(1, '#fff'); g.fillStyle = q; g.fillRect(150, 0, 290, 8);
+      g.fillStyle = '#fff'; for (const x of [30, 62, 94]) g.fillRect(x, 0, 14, 8);
+    }));
+    chaseT.wrapS = chaseT.wrapT = T.RepeatWrapping; chaseT.anisotropy = 8;
+    return chaseT;
+  }
+
+  function lanternGate(S) {
+    const g = new T.Group(); g.name = 'Lantern Gate';
+    const map = glazeTex(), chase = chaseTex();
+    const hullM = std('#ffffff', .46, .28, { map, bumpMap: map, bumpScale: .02, vertexColors: true, envMapIntensity: 1.1 });
+    const litM = new T.MeshBasicMaterial({ color: '#ffffff', map: chase, vertexColors: true, side: T.DoubleSide, fog: false });
+    const cyan = lin('#62e4ff', 5), violet = lin('#a070ff', 6), pale = lin('#c9f4ff', 3), teal = lin('#2f6f70'), dark = lin('#173c42'), bone = lin('#e6dfcf');
+    // the still frames, the pins and struts that hang one in the other, and the emitter under the point
+    const hull = new Facets(), lit = new Facets();
+    gateFrame(hull, lit, GATE.outer, { seed: 31, rib: 3.4, gap: 52, dir: 1, light: cyan, lip: pale });
+    gateFrame(hull, lit, GATE.middle, { seed: 47, rib: 3, gap: 44, dir: -1, light: violet, lip: violet, turn: GATE.turn });
+    hull.rod([0, -87, 0], [0, -63, 0], 2.6, 1.2, 6, teal); hull.rod([-3, 92, 0], [0, 61, 0], 1.6, 3, 6, teal);
+    hull.rod([0, -62, 0], [0, -47, 0], 2.4, 1, 6, bone); hull.rod([0, 60, 0], [0, 48, 0], 2.4, 1, 6, bone);
+    const c = Math.cos(GATE.turn), s = Math.sin(GATE.turn), mid = (x, y) => [x * c, y, -x * s];
+    for (const [a, b] of [[[47, 38], [32, 24]], [[44, 6], [31, 2]], [[-49, 27], [-33, 8]], [[-38, -10], [-31, -16]]]) for (const z of sides) hull.rod([a[0], a[1], z * 2.4], mid(b[0], b[1] + z * 3), 1.1, .7, 5, teal);
+    hull.rod([0, -90, 0], [0, -98, 0], 4.6, 3, 6, dark); hull.rod([0, -93, 0], [0, -95, 0], 5.4, 5, 6, bone);
+    lit.rod([0, -97.6, 0], [0, -99.6, 0], 2.7, 1.5, 6, lin('#d6fbff', 2.4));
+    g.add(hull.mesh(hullM, true), lit.mesh(litM));
+    // the inner frame, turning on its pins
+    const inner = new T.Group(), ih = new Facets(), il = new Facets();
+    gateFrame(ih, il, GATE.inner, { seed: 59, rib: 2.4, gap: 34, dir: 1, light: cyan, lip: violet });
+    ih.rod([0, -45, 0], [0, -33, 0], 1.6, .7, 6, teal); ih.rod([0, 45, 0], [0, 37, 0], 1.6, .7, 6, teal);
+    inner.add(ih.mesh(hullM, true), il.mesh(litM)); g.add(inner);
+    // the lantern in the open core: six ribbons of light wound round nothing, and the hoops they pass through
+    const core = new T.Group(), cl = new Facets(), y0 = -33, y1 = 37, rad = f => 2 + 11 * Math.sin(PI * f) ** .7, N = 40;
+    const rib = (a, f, dw) => { const q = a + f * 2.3 + dw, r = rad(f); return [Math.cos(q) * r, y0 + (y1 - y0) * f, Math.sin(q) * r]; };
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 2 * PI, w = k % 2 ? .07 : .13, col = k % 2 ? violet : cyan;
+      for (let i = 0; i < N; i++) { const f = i / N, e = (i + 1) / N; cl.quad(rib(a, f, -w), rib(a, f, w), rib(a, e, w), rib(a, e, -w), col, [f * 2, .2], [f * 2, .8], [e * 2, .8], [e * 2, .2]); } }
+    for (const f of [.2, .5, .8]) for (let i = 0; i < 6; i++) { const p = (j, d) => { const q = j / 6 * 2 * PI, r = rad(f) + .5; return [Math.cos(q) * r, y0 + (y1 - y0) * f + d, Math.sin(q) * r]; }; cl.quad(p(i, -.3), p(i + 1, -.3), p(i + 1, .3), p(i, .3), pale, [i / 6, .2], [(i + 1) / 6, .2], [(i + 1) / 6, .8], [i / 6, .8]); }
+    core.add(cl.mesh(litM)); g.add(core);
+    const halo = new T.PointLight('#8fdcff', 9, 160, 1.2); g.add(halo);
+    const bloom = K.glow(S, '#8fd8ff', 74, 0, 2, 0, .3); g.add(bloom);
+    S.up(t => { inner.rotation.y = -t * .32; core.rotation.y = t * .9; chase.offset.x = -(t * .34) % 1; });
+    g.userData = { bottom: GATE.bottom, outer: GATE.top };
     return g;
   }
-  // The keel-fin: a blade in the ring's plane, canted back, rooted in the lower quarter of the rim, with a ridge
-  // down its middle and knife edges. Faceted on purpose, so its edges catch the light.
-  function finGeo() {
-    const { Rc, H } = QS, Ro = Rc + H, polar = (a, r) => [Math.cos(a * PI / 180) * r, Math.sin(a * PI / 180) * r];
-    const path = (pts, k) => { const out = [], seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); tot += l; }
-      for (let s = 0; s <= k; s++) { let d = tot * s / k, i = 0; while (i < seg.length - 1 && d > seg[i]) { d -= seg[i]; i++; } const f = Math.min(1, d / seg[i]); out.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]); } return out; };
-    const tip = [70, -(Ro + 74)], K = 10;
-    const outer = path([polar(-18, Ro - 12), polar(-36, Ro + 10), [98, -(Ro + 36)], tip], K);
-    const back = path([polar(-96, Ro - 12), [6, -(Ro + 18)], [40, -(Ro + 50)], tip], K);
-    const spine = path([polar(-57, Ro - 16), polar(-64, Ro + 14), [72, -(Ro + 46)], tip], K);
-    const out = d => Math.max(0, Math.hypot(...d) - (Ro - 12));
-    const zc = p => -6 - .3 * out(p);                                  // canted back, away from the face
-    const P = [], quad = (a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);
-    const V3 = (p, t) => [p[0], p[1], zc(p) + t];
-    for (let i = 0; i < K; i++) {
-      const ts = k => 5.5 * (1 - k / K) + .6, te = .3;
-      for (const side of [1, -1]) for (const edge of [outer, back]) {
-        const s0 = V3(spine[i], side * ts(i) / 2), s1 = V3(spine[i + 1], side * ts(i + 1) / 2), e0 = V3(edge[i], side * te / 2), e1 = V3(edge[i + 1], side * te / 2);
-        quad(s0, e0, e1, s1);
-      }
-      for (const edge of [outer, back]) quad(V3(edge[i], te / 2), V3(edge[i + 1], te / 2), V3(edge[i + 1], -te / 2), V3(edge[i], -te / 2));
-    }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-    // both windings, so the faceted blade reads from either side without a winding check per quad
-    const idx = []; for (let i = 0; i < P.length / 3; i += 3) idx.push(i, i + 1, i + 2, i, i + 2, i + 1);
-    g.setIndex(idx); const n = g.toNonIndexed(); n.computeVertexNormals();
-    const uv = []; const pa = n.attributes.position; for (let i = 0; i < pa.count; i++) uv.push(pa.getX(i) / 30, pa.getY(i) / 30);
-    n.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-    return n;
-  }
+
   // a blue street banner (blank event-style lettering, no real artwork), and a ONE WAY sign
   let bannerT = null, oneWayT = null;
   function bannerTex() {
@@ -167,166 +236,84 @@
       g.fillStyle = '#111'; g.font = 'bold 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ONE WAY', 140, 43);
     })));
   }
-  // Fine panel lines and subtle weathering, multiplied over the dark gunmetal.
-  let plateTex = null;
-  function hullTex() {
-    if (plateTex) return plateTex;
-    const R = rng(1801);
-    plateTex = K.tex(K.cv(1024, 1024, g => {
-      g.fillStyle = '#d4d4d4'; g.fillRect(0, 0, 1024, 1024);
-      for (let i = 0; i < 9; i++) { const x = R() * 1024, y = R() * 1024, r = 120 + R() * 260, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, R() < .5 ? 'rgba(40,36,32,.10)' : 'rgba(255,255,255,.08)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-      for (let i = 0; i < 30000; i++) { const v = 170 + R() * 85 | 0; g.fillStyle = `rgba(${v},${v},${v},.12)`; g.fillRect(R() * 1024, R() * 1024, 1 + R() * 2, 1); }
-      // long panels in rows, hairline seams; a few hatches and access plates
-      g.lineWidth = 1.5;
-      for (let y = 0; y < 1024; y += 128) {
-        g.strokeStyle = 'rgba(25,25,28,.42)'; g.beginPath(); g.moveTo(0, y + .5); g.lineTo(1024, y + .5); g.stroke();
-        let x = -R() * 200;
-        while (x < 1024) { const w = 140 + R() * 300; g.beginPath(); g.moveTo(x + .5, y); g.lineTo(x + .5, y + 128); g.stroke();
-          if (R() < .5) { const sy = y + 20 + R() * 80; g.strokeStyle = 'rgba(25,25,28,.25)'; g.beginPath(); g.moveTo(x, sy); g.lineTo(x + w, sy); g.stroke(); g.strokeStyle = 'rgba(25,25,28,.42)'; }
-          if (R() < .3) { const hw = 20 + R() * 40, hh = 14 + R() * 30; g.strokeStyle = 'rgba(25,25,28,.35)'; g.strokeRect(x + 10 + R() * (w - hw - 20), y + 14 + R() * (100 - hh), hw, hh); g.strokeStyle = 'rgba(25,25,28,.42)'; }
-          x += w; }
-      }
-      for (let i = 0; i < 26; i++) { const x = R() * 1024, y = R() * 1024, gr = g.createLinearGradient(0, y, 0, y + 160 + R() * 200); gr.addColorStop(0, 'rgba(30,26,22,.12)'); gr.addColorStop(1, 'rgba(30,26,22,0)'); g.fillStyle = gr; g.fillRect(x, y, 6 + R() * 18, 360); }
-      g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = 1; for (let i = 0; i < 220; i++) { const x = R() * 1024, y = R() * 1024; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - .5) * 40, y + (R() - .5) * 6); g.stroke(); }
-    }));
-    plateTex.wrapS = plateTex.wrapT = T.RepeatWrapping; plateTex.anisotropy = 8;
-    return plateTex;
-  }
-
-  function qship(S, o = {}) {
-    const { Rc, H, N } = QS, Ro = Rc + H, g = new T.Group(); g.name = 'Q-ship';
-    const map = hullTex(), hullM = std('#45484c', .36, .72, { map, bumpMap: map, bumpScale: .012, envMapIntensity: 1.1 });
-    const hull = new T.Mesh(sweep(loop(HALF), Rc, 0, 2 * PI, N), hullM); hull.castShadow = hull.receiveShadow = true; g.add(hull);
-    const fin = new T.Mesh(finGeo(), std('#3e4145', .32, .75, { map, bumpMap: map, bumpScale: .01, envMapIntensity: 1.2 })); fin.castShadow = fin.receiveShadow = true; fin.rotation.z = o.fin || 0; g.add(fin);
-
-    const mat4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = new T.Vector3(), p4 = new T.Vector3();
-    // a part at angle a, radial offset rho, axial z; local x out, y round, z along the axis
-    const place = (a, rho, z, sx = 1, sy = 1, sz = 1) => { e4.set(0, 0, a); q4.setFromEuler(e4); p4.set((Rc + rho) * Math.cos(a), (Rc + rho) * Math.sin(a), z); s4.set(sx, sy, sz); return mat4.compose(p4, q4, s4).clone(); };
-    const cube = new T.BoxGeometry();
-    // the toothed mechanism in the channel: dark teeth over an amber-orange glow
-    const teeth = new T.InstancedMesh(cube, std('#26272a', .45, .7), 300);
-    for (let k = 0; k < 300; k++) teeth.setMatrixAt(k, place(k / 300 * 2 * PI, -24.6, 0, 4.6, 1.15, 17));
-    teeth.receiveShadow = true; g.add(teeth);
-    const glowM = new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.05, .28), fog: false });
-    const glow = new T.Mesh(sweep([[-22.3, 9.4], [-22.3, -9.4], [-22.6, -9.4], [-22.6, 9.4]], Rc, 0, 2 * PI, 300), glowM); g.add(glow);
-    // running streaks along both lips of the channel, and a dimmer pair on the faces near the hole
-    const lights = [], base = [], hot = new T.Color(2.8, 1.25, .35), dim = new T.Color(1.7, .7, .2);
-    for (let k = 0; k < 240; k++) { if (k % 5 === 4) continue; const a = (k + .5) / 240 * 2 * PI; for (const s of sides) { lights.push([place(a, -29.75, s * 11.1, .3, 2.6, .35), a]); base.push(hot); } }
-    for (let k = 0; k < 120; k++) { if (k % 3 === 2) continue; const a = (k + .5) / 120 * 2 * PI; for (const s of sides) { lights.push([place(a, -26.8, s * 10.35, 4.6, 3.2, .14), a]); base.push(dim); } }
-    const lim = new T.InstancedMesh(cube, new T.MeshBasicMaterial({ color: '#ffffff', fog: false }), lights.length);
-    lights.forEach(([mm], k) => { lim.setMatrixAt(k, mm); lim.setColorAt(k, base[k]); }); g.add(lim);
-    const cc = new T.Color();
-    S.up(t => {
-      for (let k = 0; k < lights.length; k++) { const a = lights[k][1]; lim.setColorAt(k, cc.copy(base[k]).multiplyScalar(.75 + .25 * Math.sin(t * .8 - a * 4))); }
-      lim.instanceColor.needsUpdate = true; glowM.color.setRGB(2.6, 1.05, .28).multiplyScalar(.85 + .15 * Math.sin(t * 1.3));
-    });
-    // a warm glow hanging in the hole
-    const halo = new T.PointLight('#ff9a48', 9, 160, 1.2); g.add(halo);
-
-    // the emitter in the rim at the base: a sunk collar, an iris and the lens
-    const A = SANCTUM.kit({ add: m => g.add(m) }), em = std('#3a3c40', .35, .75, { map });
-    A.at(0, -Ro, 0, 0, () => {
-      A.cyl('#ffffff', 0, .6, 0, 11, 3, em, 0, 0, 48);
-      A.cyl('#222326', 0, -.9, 0, 9, 1.2, 'metal', 0, 0, 48);
-      A.cyl('#ffc98a', 0, -1.55, 0, 7.4, .3, 'lit', 0, 0, 48);
-      A.cyl('#1d1e21', 0, -1.65, 0, 6.6, .4, 'metal', 0, 0, 48);
-      A.cyl('#fff0da', 0, -1.85, 0, 5, .25, 'lit', 0, 0, 48);
-      for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; A.box('#2c2e31', Math.cos(a) * 8.2, -1, Math.sin(a) * 8.2, .7, 1.6, 2.6, 'metal', 0, -a); }
-    });
-    A.finish(false);
-    g.userData = { bottom: -Ro - 2, outer: Ro, R: Rc, inner: Rc - H, finTip: -(Ro + 74) };
-    return g;
-  }
-
   // ---------------------------------------------------------------- the beam
-  // A warm white shaft from the emitter to the roadway, amber at its fringes, to match the ship's orange light. level(): 0..1, idle to full (the descent).
+  // A cold white shaft from the emitter to the roadway, cyan then violet at its fringes, to match the ship's light. level(): 0..1, idle to full (the descent).
   function beam(S, x, y0, z, top) {
     const h = top - y0, grp = new T.Group(); grp.position.set(x, y0, z); grp.name = 'beam';
     const add = (col, op) => new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
-    const mk = (r0, r1, col, op) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r0, h, 40, 1, true), add(col, op)); m.position.y = h / 2; m.userData.op = op; grp.add(m); return m; };
-    const tubes = [mk(1.3, 1.05, '#fff4e4', .42), mk(3.6, 3, '#ffd2a0', .085), mk(6.4, 4.8, '#ffb878', .03), mk(11, 7, '#ffa860', .01)];
-    // pulses travelling down the shaft
-    const ringG = new T.RingGeometry(.86, 1, 40); ringG.rotateX(-half);
-    const pulses = []; for (let i = 0; i < 7; i++) { const m = new T.Mesh(ringG, add('#ffe6c8', .35)); grp.add(m); pulses.push(m); }
+    // the shaft: four nested shells in one mesh, each one's strength carried in its vertex colour
+    const shaft = new Facets(), seg = 40;
+    for (const [r0, r1, col, op] of [[1.3, 1.05, '#eefcff', .22], [3.6, 3, '#a4ecff', .06], [6.4, 4.8, '#86c4ff', .026], [11, 7, '#9a80ff', .012]])
+      for (let i = 0; i < seg; i++) { const p = (j, r, y) => { const q = j / seg * 2 * PI; return [Math.cos(q) * r, y, Math.sin(q) * r]; }; shaft.quad(p(i, r0, 0), p(i + 1, r0, 0), p(i + 1, r1, h), p(i, r1, h), lin(col, op)); }
+    const shaftM = add('#ffffff', 1); shaftM.vertexColors = true; grp.add(shaft.mesh(shaftM));
+    // pulses travelling down it: evenly spaced hoops in one mesh, stepped on by one spacing
+    const hoops = new Facets(), PN = 7;
+    for (let k = 0; k < PN; k++) for (let i = 0; i < seg; i++) { const y = h * k / PN, r = 4.4 - 1.2 * k / PN, p = (j, d) => { const q = j / seg * 2 * PI; return [Math.cos(q) * d, y, Math.sin(q) * d]; }; hoops.quad(p(i, r * .9), p(i + 1, r * .9), p(i + 1, r), p(i, r), [1, 1, 1]); }
+    const pulse = hoops.mesh(add('#cdf4ff', .35)); grp.add(pulse);
     // motes
     const n = 700, pos = new Float32Array(n * 3), seed = [], R = rng(18);
     for (let i = 0; i < n; i++) seed.push([R() * 6.283, .3 + R() * R() * 5.5, R()]);
     const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const pm = new T.PointsMaterial({ map: K.dotTex, color: '#ffe8cc', size: .6, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+    const pm = new T.PointsMaterial({ map: K.dotTex, color: '#d2f4ff', size: .6, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
     grp.add(new T.Points(pg, pm));
     // the pool on the road and ripples running out from it
-    const pool = new T.Mesh(new T.CircleGeometry(7, 48), add('#ffd0a0', .45)); pool.rotation.x = -half; pool.position.y = .12; grp.add(pool);
-    const rip = []; for (let i = 0; i < 3; i++) { const m = new T.Mesh(new T.RingGeometry(.9, 1, 48), add('#ffd8b0', .3)); m.rotation.x = -half; m.position.y = .15 + i * .01; grp.add(m); rip.push(m); }
-    const Lg = new T.PointLight('#ffcf9a', 6, 60, 1.4); Lg.position.y = 4; grp.add(Lg);
-    const Le = new T.PointLight('#ffd6a8', 6, 70, 1.3); Le.position.y = h - 6; grp.add(Le);
+    const pool = new T.Mesh(new T.CircleGeometry(7, 48), add('#9fe6ff', .45)); pool.rotation.x = -half; pool.position.y = .12; grp.add(pool);
+    const rip = []; for (let i = 0; i < 3; i++) { const m = new T.Mesh(new T.RingGeometry(.9, 1, 48), add('#b4e8ff', .3)); m.rotation.x = -half; m.position.y = .15 + i * .01; grp.add(m); rip.push(m); }
+    const Lg = new T.PointLight('#9fe2ff', 6, 60, 1.4); Lg.position.y = 4; grp.add(Lg);
+    const Le = new T.PointLight('#a8dcff', 6, 70, 1.3); Le.position.y = h - 6; grp.add(Le);
     S.add(grp);
-    const footGlow = K.glow(S, '#ffdcb4', 20, x, y0 + 2, z, .45), topGlow = K.glow(S, '#fff0dc', 20, x, top - .5, z, .4);
+    const footGlow = K.glow(S, '#b4ecff', 20, x, y0 + 2, z, .45), topGlow = K.glow(S, '#dcf6ff', 20, x, top - .5, z, .4);
     let level = .35;
     S.up(t => {
       const f = (.88 + .12 * Math.sin(t * 9) * Math.sin(t * 3.1)) * (.25 + .75 * level);
-      tubes.forEach(m => m.material.opacity = m.userData.op * f);
+      shaftM.opacity = f;
       const down = level > .6;
       for (let i = 0; i < n; i++) {
         const [a, r, p] = seed[i], u = down ? 1 - (p + t * .07) % 1 : (p + t * .05) % 1, rr = r * (1 + .25 * Math.sin(t + p * 9));
         pos[i * 3] = Math.cos(a + t * .6) * rr; pos[i * 3 + 1] = u * h; pos[i * 3 + 2] = Math.sin(a + t * .6) * rr;
       }
-      pg.attributes.position.needsUpdate = true; pm.opacity = .5 + .5 * level;
-      pulses.forEach((m, i) => { const u = (i / pulses.length + t * .09) % 1; m.position.y = h * (1 - u); const r = 3.2 + 1.2 * u; m.scale.set(r, 1, r); m.material.opacity = .4 * level * Math.sin(u * PI); });
+      pg.attributes.position.needsUpdate = true; pm.opacity = .35 + .35 * level;
+      pulse.position.y = h / PN * (1 - t * .63 % 1); pulse.material.opacity = .26 * level;
       rip.forEach((m, i) => { const u = (i / 3 + t * .35) % 1, r = 6 + u * 22; m.scale.set(r, r, 1); m.material.opacity = .32 * (1 - u) * (.3 + .7 * level); });
-      pool.material.opacity = .25 + .3 * level;
-      Lg.intensity = 3 + 6 * level * f; Le.intensity = 3 + 6 * level;
-      footGlow.material.opacity = .25 + .35 * level; topGlow.material.opacity = .22 + .26 * level; topGlow.scale.setScalar(15 + 9 * level);
+      pool.material.opacity = .14 + .16 * level;
+      Lg.intensity = 1 + 1.6 * level * f; Le.intensity = 1 + 1.6 * level;
+      footGlow.material.opacity = .14 + .16 * level; topGlow.material.opacity = .14 + .16 * level; topGlow.scale.setScalar(15 + 9 * level);
     });
     grp.userData.level = v => { level = v; };
     return grp;
   }
 
   // ---------------------------------------------------------------- dust round the ship
-  // The ship drags the street's dust and litter up into its ring (Framestore: dust added "to show it pulling in the
-  // debris"): a twisting updraft from the road to the keel, a slow ring of grit circling inside the hole, low dust
-  // banks along the street under it, and haze hanging round the lower hull.
+  // The ship draws the street's dust and litter up to it: a twisting updraft that climbs between the housefronts and
+  // opens out above the roofs, a slow drum of grit turning round the frames, low dust banks along the street under it,
+  // and haze hanging round the point. The grit and the haze are still points in a turning group.
   function shipDust(S, q, at, F) {
-    const R = rng(1804), dust = new T.Color('#cdbfa6');
-    // updraft (world frame, round the beam's foot)
-    const n1 = 900, p1 = new Float32Array(n1 * 3), s1 = [];
-    for (let i = 0; i < n1; i++) s1.push([R() * 6.283, 4 + R() * 46, R(), .4 + R()]);
-    const g1 = new T.BufferGeometry(); g1.setAttribute('position', new T.BufferAttribute(p1, 3));
-    S.add(new T.Points(g1, new T.PointsMaterial({ map: K.dotTex, color: dust, size: .9, transparent: true, opacity: .55, depthWrite: false })));
-    // grit circling in the hole (ring frame)
-    const { Rc, H } = QS, n2 = 1400, p2 = new Float32Array(n2 * 3), s2 = [];
-    for (let i = 0; i < n2; i++) s2.push([R() * 6.283, Rc - H - 2 - R() * R() * 34, (R() - .5) * 60, .02 + R() * .05]);
-    const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(p2, 3));
-    q.add(new T.Points(g2, new T.PointsMaterial({ map: K.dotTex, color: '#d8ccb4', size: 1.8, transparent: true, opacity: .45, depthWrite: false })));
-    // haze puffs: banks along the street under the ship, and round the lower hull and keel
-    const puffs = [];
-    for (let i = 0; i < 26; i++) { const u = F[0] + (R() - .5) * 50, v = F[1] - 120 + R() * 170; puffs.push([...at(u, 3 + R() * 10, v), 40 + R() * 40]); }
-    const hz = new T.BufferGeometry(), hp = new Float32Array(puffs.length * 3); puffs.forEach((p, i) => hp.set(p.slice(0, 3), i * 3));
-    hz.setAttribute('position', new T.BufferAttribute(hp, 3));
-    S.add(new T.Points(hz, new T.PointsMaterial({ map: K.smokeTex || K.dotTex, color: '#d9cfbc', size: 70, transparent: true, opacity: .2, depthWrite: false })));
-    const hull = [];
-    for (let i = 0; i < 30; i++) { const a = -PI / 2 + (R() - .5) * 1.4, r = Rc + H + 20 + R() * 50; hull.push((Math.cos(a) * r), Math.sin(a) * r, (R() - .5) * 60); }
-    const hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(hull, 3));
-    const hm = new T.Points(hg, new T.PointsMaterial({ map: K.smokeTex || K.dotTex, color: '#d4cab8', size: 110, transparent: true, opacity: .06, depthWrite: false })); q.add(hm);
+    const R = rng(1804), dust = new T.Color('#cdbfa6'), smoke = K.smokeTex || K.dotTex;
+    const cloud = (parent, list, o) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(list, 3)); const m = new T.Points(g, new T.PointsMaterial({ transparent: true, depthWrite: false, ...o })); parent.add(m); return m; };
+    // how far out a lifted thing swings at height y: inside the roadway below the roofs (about 25 m), free above them
+    const reach = (r, y) => Math.min(r, 3.5) + r * Math.max(0, y - 28) / 75;
+    const n1 = 600, s1 = []; for (let i = 0; i < n1; i++) s1.push([R() * 6.283, 1 + R() * 40, R(), .4 + R()]);
+    const up = cloud(S, new Array(n1 * 3).fill(0), { map: K.dotTex, color: dust, size: .9, opacity: .55 }), p1 = up.geometry.attributes.position; up.frustumCulled = false;
+    const grit = [], haze = [], bank = [];
+    for (let i = 0; i < 1000; i++) { const a = R() * 6.283, r = 24 + R() * 44; grit.push(Math.cos(a) * r, -58 + R() * 140, Math.sin(a) * r); }
+    for (let i = 0; i < 24; i++) { const a = R() * 6.283, r = 10 + R() * 45; haze.push(Math.cos(a) * r, -62 + R() * 40, Math.sin(a) * r); }
+    const drum = cloud(q, grit, { map: K.dotTex, color: '#d5dcd8', size: 1.3, opacity: .4 }), mist = cloud(q, haze, { map: smoke, color: '#ccd2d0', size: 80, opacity: .025 });
+    for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 3 + R() * 10, F[1] - 90 + R() * 150));
+    cloud(S, bank, { map: smoke, color: '#d3d0c6', size: 48, opacity: .15 });
     // litter and chunks lifting into the updraft
-    const ch = new T.InstancedMesh(new T.IcosahedronGeometry(.5, 0), std('#ffffff', .9), 70), cd = [], m = new T.Matrix4(), qq = new T.Quaternion(), ee = new T.Euler(), sv = new T.Vector3(), pv = new T.Vector3();
-    for (let i = 0; i < 70; i++) { cd.push([R() * 6.283, 6 + R() * 34, R(), .2 + R() * .7]); ch.setColorAt(i, C(['#3e3d3c', '#5b5852', '#8a5644', '#a39d90', '#e8e2d2'][i % 5])); }
-    S.add(ch);
+    const ch = new T.InstancedMesh(new T.IcosahedronGeometry(.5, 0), std('#ffffff', .9), 50), cd = [], m = new T.Matrix4(), qq = new T.Quaternion(), ee = new T.Euler(), sv = new T.Vector3(), pv = new T.Vector3();
+    for (let i = 0; i < 50; i++) { cd.push([R() * 6.283, 2 + R() * 30, R(), .2 + R() * .7]); ch.setColorAt(i, C(['#3e3d3c', '#5b5852', '#8a5644', '#a39d90', '#e8e2d2'][i % 5])); }
+    ch.frustumCulled = false; S.add(ch);
     const foot = at(F[0], 0, F[1]);
     S.up(t => {
-      for (let i = 0; i < n1; i++) {
-        const [a, r, p, sp] = s1[i], u = (p + t * .025 * sp) % 1, y = u * u * 98, rr = r * (1 - .55 * u), aa = a + t * .25 * sp + u * 5;
-        p1[i * 3] = foot[0] + Math.cos(aa) * rr; p1[i * 3 + 1] = y; p1[i * 3 + 2] = foot[2] + Math.sin(aa) * rr;
-      }
-      g1.attributes.position.needsUpdate = true;
-      for (let i = 0; i < n2; i++) { const [a, r, z, sp] = s2[i], aa = a + t * sp; p2[i * 3] = Math.cos(aa) * r; p2[i * 3 + 1] = Math.sin(aa) * r; p2[i * 3 + 2] = z + Math.sin(t * .3 + a * 7) * 2; }
-      g2.attributes.position.needsUpdate = true;
-      for (let i = 0; i < 70; i++) {
-        const [a, r, p, s] = cd[i], u = (p + t * .02) % 1, aa = a + t * .3 + u * 4, rr = r * (1 - .5 * u);
-        ee.set(t * .7 + p * 9, t * .5 + p * 4, p); qq.setFromEuler(ee); pv.set(foot[0] + Math.cos(aa) * rr, 1 + u * 96, foot[2] + Math.sin(aa) * rr); const k = s * Math.min(1, (1 - u) * 6); sv.set(k, k * (i % 5 === 4 ? .08 : .45), k);
-        ch.setMatrixAt(i, m.compose(pv, qq, sv));
+      for (let i = 0; i < n1; i++) { const [a, r, p, sp] = s1[i], u = (p + t * .025 * sp) % 1, y = u * u * 98, rr = reach(r, y), aa = a + t * .25 * sp + u * 5; p1.setXYZ(i, foot[0] + Math.cos(aa) * rr, y, foot[2] + Math.sin(aa) * rr); }
+      p1.needsUpdate = true;
+      for (let i = 0; i < 50; i++) {
+        const [a, r, p, k0] = cd[i], u = (p + t * .02) % 1, y = 1 + u * 96, aa = a + t * .3 + u * 4, rr = reach(r, y), k = k0 * Math.min(1, (1 - u) * 6);
+        ee.set(t * .7 + p * 9, t * .5 + p * 4, p); qq.setFromEuler(ee); pv.set(foot[0] + Math.cos(aa) * rr, y, foot[2] + Math.sin(aa) * rr); sv.set(k, k * (i % 5 === 4 ? .08 : .45), k); ch.setMatrixAt(i, m.compose(pv, qq, sv));
       }
       ch.instanceMatrix.needsUpdate = true;
-      hm.rotation.z = t * .004;
+      drum.rotation.y = t * .05; mist.rotation.y = -t * .02;
     });
   }
 
@@ -337,32 +324,27 @@
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     await SC._h.pause();
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
-    // After the film frame (the heroes turn the corner and look up the side street): the ring stands edge-on to Thompson,
-    // its plane along the street just west of it (RU), low, its bottom about rooftop height, its emitter over
-    // Washington Square South (W 4th Street) at RV. From the corner its near rim rises huge on the left.
-    const TU = 151.75, RU = 106, RV = 248, FRONT = 150;
+    // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), half a block short of West 3rd
+    // Street at v = RV. The roofs along that block are 27 m or lower; below 45 m only the narrow point is there.
+    const TU = 151.75, RV = 150, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
     const B = await SC._h.baseA(S, D, 'village18', { filter: (x, z) => Sx.keepStreet(x, z), shadow: 330, at: st(150, 0, 0) });
     await SC._h.pause();
     // Bleecker Street and Washington Square are the city's own (districts/greenwich.js); the stretch under the ship is left
     // clear for this scene's wrecks. The Sanctum comes from the MCU registry.
-    const under = st(172, 0, 0), thom = st(TU, 0, 55), low = st(RU, 0, RV - 14);
-    K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50], [low[0], low[2], 48]] });
+    const under = st(172, 0, 0), thom = st(TU, 0, 55), low = st(TU, 0, RV);
+    K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50], [low[0], low[2], 45]] });
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
 
     await SC._h.pause();
-    // --- the Q-ship, upright and edge-on to Thompson Street, its axis across the street (along Bleecker), the keel-fin
-    // swung to the south side so it hangs toward the corner; the emitter 30 m over W 4th Street. It holds station with a
-    // slow heave and a faint roll, its lights breathing round the ring.
-    const q = qship(S, { fin: .7 }), qy = -q.userData.bottom + 30;
-    const qc = st(RU, qy, RV);
-    q.position.set(...qc); q.rotation.y = Math.atan2(Sx.t[0], Sx.t[1]);
-    { const lx = V(1, 0, 0).applyAxisAngle(V(0, 1, 0), q.rotation.y), vd = V(...st(0, 0, 1)).sub(V(...st(0, 0, 0))); if (lx.dot(vd) > 0) q.rotation.y += PI; }
-    S.add(q); const qr = q.rotation.y;
-    S.up(t => { q.position.y = qc[1] + Math.sin(t * .25) * 1.2; q.rotation.z = Math.sin(t * .11) * .0025; q.rotation.y = qr; });
-    const bp = st(RU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
-    shipDust(S, q, st, [RU, RV]);
+    // --- the ship, its point 30 m over the roadway and its outer frame square across the street, so it faces the
+    // corner. It holds station with a slow heave.
+    const q = lanternGate(S), qc = st(TU, 30 - q.userData.bottom, RV);
+    q.position.set(...qc); q.rotation.y = ry; S.add(q);
+    S.up(t => { q.position.y = qc[1] + Math.sin(t * .25) * 1.2; q.rotation.z = Math.sin(t * .11) * .004; });
+    const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
+    shipDust(S, q, st, [TU, RV]);
 
     await SC._h.pause();
     // --- wrecked and thrown cars between the two sides
@@ -441,7 +423,7 @@
     const clock = t => pin != null ? ({ 1: 11, 2: 6 }[pin] ?? 55) : still ? 55 : t % LOOP;
     const order = { maw: null, cullDown: null, cull: null };
     await SC._h.pause();
-    // a point a fraction f of the way along a polyline of world points (east along W 4th, then down Thompson)
+    // a point a fraction f of the way along a polyline of world points (down Thompson from the beam's foot)
     const along = (pts, f) => { const L = []; let tot = 0; for (let i = 1; i < pts.length; i++) { L.push(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])); tot += L[i - 1]; }
       let d = f * tot, i = 0; while (i < L.length - 1 && d > L[i]) { d -= L[i]; i++; } const k = L[i] ? Math.min(1, d / L[i]) : 1; return [mix(pts[i][0], pts[i + 1][0], k), 0, mix(pts[i][2], pts[i + 1][2], k)]; };
     S.up(t => {
@@ -463,9 +445,9 @@
     const fig = (fn, u, v, y, to, o) => { const [x, , z] = st(u, 0, v); return fn(S, x, z, { y, ry: face(u, v, to[0], to[1]), ...o }); };
     if (window.CH) {
       const at = (k, u, v, y, to, pose, o = {}) => { const [x, , z] = st(u, 0, v); return CH.figure(S, k, x, z, { y, ry: face(u, v, to[0], to[1]), pose, ...o }); };
-      order.maw = [fig(maw, TU, 34, .4, [FRONT, 0], { pose: 'cast' }), [st(RU - 1.4, 0, RV), st(TU - .5, 0, RV - 1), st(TU, 0, 34)]];
-      order.cullDown = [fig(cull, RU + 2, RV, 0, [FRONT, 0], { pose: 'stand' }), st(RU + 2, 0, RV)];
-      order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), [st(RU + 2.4, 0, RV - 1), st(TU + 1, 0, RV - 2), st(150.5, 0, 18)]];
+      order.maw = [fig(maw, TU, 34, .4, [FRONT, 0], { pose: 'cast' }), [st(TU - 1.4, 0, RV), st(TU, 0, 34)]];
+      order.cullDown = [fig(cull, TU + 2, RV, 0, [FRONT, 0], { pose: 'stand' }), st(TU + 2, 0, RV)];
+      order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), [st(TU + 2, 0, RV), st(150.5, 0, 18)]];
       at('strange', FRONT, -1.6, 0, [TU, 34], 'cast');
       at('wong', FRONT - 1.4, 2.6, 0, [TU, 34], 'cast');
       at('ironman-mk50', TU + 1.5, 5.5, .9, [150.5, 18], 'hover');
@@ -496,27 +478,26 @@
     const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dpos, 3));
     S.add(new T.Points(dg, new T.PointsMaterial({ color: '#e9e3d4', map: K.dotTex, size: .07, transparent: true, opacity: .8, depthWrite: false })));
     S.up(t => { for (let i = 0; i < n; i++) { const [u0, v, y, p] = dd[i], u = 230 - ((u0 + t * (6 + p * 6)) % 140), [x, , z] = st(u, 0, v + Math.sin(t + p * 9) * .5); dpos[i * 3] = x; dpos[i * 3 + 1] = (y + Math.sin(t * 2 + p * 7)) * (u > 150 ? 1 : .6) + .2; dpos[i * 3 + 2] = z; } dg.attributes.position.needsUpdate = true; });
-    K.haze(S, [st(TU, 6, 40), st(TU, 5, 20), st(TU - 3, 4, 8), st(TU, 8, 75), st(TU + 2, 7, 110), st(TU - 2, 10, 150), st(TU, 9, 200), st(RU + 10, 8, RV), st(140, 3, 1)], '#b8b3a9', 52, .34);
+    K.haze(S, [st(TU, 6, 40), st(TU, 5, 20), st(TU - 3, 4, 8), st(TU, 8, 75), st(TU + 2, 7, 110), st(TU - 2, 10, 150), st(TU, 9, 200), st(140, 3, 1)], '#b8b3a9', 52, .34);
 
     S.label('177A Bleecker Street', ...Sx.at(0, 22, 0));
-    S.label('Q-ship', ...st(RU, qc[1] + q.userData.outer + 20, RV));
+    S.label('Lantern Gate', ...st(TU, qc[1] + q.userData.outer + 12, RV));
     S.label('Thompson Street', ...st(151, 14, -12));
 
     await SC._h.pause();
-    // --- camera. The opening reproduces the film frame: round the corner from Bleecker, at street level on Thompson's
-    // east side, looking north up the side street with the ring's near rim and keel rising huge on the left through
-    // the dust. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays in the street.
-    const eye = V(...st(TU + 1.5, 1.7, 6)), look = V(...st(TU - 4, 44, 100)).sub(eye).normalize();
-    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 62); S.swing = .1;
-    const lens = qc[1] + q.userData.bottom;
+    // --- camera. The opening stands low in the roadway of Thompson Street just north of the crossing, past the signal's
+    // mast arm, and looks up the street at the ship over it. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays
+    // in the street.
+    const eye = V(...st(TU, 1.8, 13)), look = V(...st(TU, 88, RV)).sub(eye).normalize();
+    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 66); S.swing = .06;
     SANCTUM.loop(S, [
-      { p: st(RU + 30, 14, RV - 14), t: st(RU, 16, RV), fov: 44 },            // 1 Maw and Cull coming down the beam
-      { p: st(RU + 46, 8, RV), t: st(RU, lens - 4, RV), fov: 42 },            // 2 the emitter in the rim
+      { p: st(TU + 2.4, 4, RV - 36), t: st(TU, 15, RV), fov: 52 },            // 1 Maw and Cull coming down the beam
+      { p: st(TU - 26, 112, RV - 88), t: st(TU, 132, RV), fov: 50 },          // 2 the core: the turning frame and lights
       { p: st(147.5, 1.9, -12), t: st(TU, 9, 30), fov: 50 },                  // 3 behind the heroes, Maw and Cull in the street
-      { p: st(TU + 1.5, 1.7, 150), t: st(RU, 200, RV), fov: 72 },             // 4 up Thompson, under the ring, looking up at it
+      { p: st(TU - 1, 1.7, RV - 62), t: st(TU, 112, RV), fov: 72 },           // 4 from the roadway, straight up into the lantern
       { p: st(TU + 2.5, 2.1, 40), t: st(150.5, 5.2, 18), fov: 54 },           // 5 Maw holding the cars
-      { p: st(-330, 120, 200), t: st(RU, 150, RV), fov: 55 },                 // 6 the wide, face-on from the west over the Village
-      { p: st(TU + 40, 140, -380), t: st(RU, 150, RV), fov: 50 },             // 7 edge-on from the south, the keel toward us
+      { p: st(TU, 470, RV - 60), t: st(TU, 0, RV - 12), fov: 46 },            // 6 from above, north up: centred over the roadway
+      { p: st(TU + 215, 150, RV - 235), t: st(TU, 104, RV), fov: 48 },        // 7 the wide, three-quarter over the Village
     ]);
     S.near = .3;
     await SC._h.pause();
@@ -525,5 +506,5 @@
     const adopted = new WeakSet();
     S.up(() => { for (const v of (window.NYC && NYC.views) || []) if (v.S === S && v.controls && !adopted.has(v)) { adopted.add(v); v.controls.maxPolarAngle = PI * .8; v.controls.minDistance = Math.min(v.controls.minDistance, 10); if (v.home) v.cam.position.copy(v.home.p); } });
   };
-  window.BLACKORDER = { maw, cull, qship, beam, banner };
+  window.BLACKORDER = { maw, cull, lanternGate, beam, banner };
 })();
