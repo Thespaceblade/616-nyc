@@ -50,7 +50,7 @@ window.EVENTS = [
     text: "On the night the Avengers move upstate, Adrian Toomes hijacks the cargo jet carrying their gear out of Avengers Tower. Peter Parker rides it all the way down.",
     after: 'The jet ploughs into the beach at Coney Island. Peter beats the Vulture in the wreckage, pulls him out of the fire and leaves him webbed up for the police. The cargo is left intact for Happy Hogan.' },
   { id: 'village', y: 2018, year: '2018', title: "Thanos's children land", place: 'Bleecker Street to Washington Square', boro: 'Manhattan', film: 'Avengers: Infinity War', rel: '2018',
-    text: 'Ebony Maw and Cull Obsidian bring a Q-ship down over Greenwich Village to take the Time Stone. Strange, Wong and Tony Stark fight them through the streets. Bruce Banner can\'t bring out the Hulk, and Peter Parker swings in from a school field trip.',
+    text: 'Ebony Maw and Cull Obsidian bring their ship down over Greenwich Village to take the Time Stone. Strange, Wong and Tony Stark fight them through the streets. Bruce Banner can\'t bring out the Hulk, and Peter Parker swings in from a school field trip.',
     after: 'Maw captures Strange and takes him aboard. Tony and Peter follow the ship into space, and Wong stays behind to guard the Sanctum.' },
   { id: 'heist', y: 2023, year: '2023 → 2012', title: 'The time heist', place: 'Stark Tower, during the Battle of New York', boro: 'Manhattan', film: 'Avengers: Endgame', rel: '2019',
     text: 'Steve, Tony, Bruce and Scott jump back to 2012 for three Infinity Stones. Steve talks Hydra\'s agents out of the scepter in an elevator, then has to fight his younger self. At the Sanctum, Bruce talks the Ancient One into giving up the Time Stone.',
