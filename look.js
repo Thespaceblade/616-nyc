@@ -313,6 +313,7 @@ window.LOOK = (() => {
     const g = chunk.indexOf('float getShadow(');
     if (a < 0 || b < a || g < 0 || g > a) return false;
     const helper = `
+	bool nycTurned = false;   // set by the light loop: this surface faces away from the light being worked out
 	float nycCmp( sampler2D m, vec2 uv, float cmp ) { return step( cmp, unpackRGBAToDepth( textureLod( m, uv, 0. ) ) ); }
 	float nycLerp( sampler2D m, vec2 size, vec2 uv, float cmp ) {
 		vec2 t = uv * size - .5, f = fract( t ), e = 1. / size, o = ( floor( t ) + .5 ) * e;
@@ -332,6 +333,8 @@ window.LOOK = (() => {
 			// shadowRadius carries two numbers: the widest penumbra in texels, and its growth per unit of depth.
 			float nycMax = max( floor( shadowRadius / 4096. ), 1.25 ), nycGrow = ( shadowRadius - floor( shadowRadius / 4096. ) * 4096. ) * 16.;
 			float nycRad = 1.25, nycHit = 1.;
+			// Turned away from the light, the surface gets none of it: whatever the filter found would be multiplied by 0.
+			if ( nycTurned ) return 0.;
 			#if ${SEARCH} > 0
 				float nycGap = 0.; nycHit = 0.;
 				for ( int i = 0; i < ${SEARCH}; i ++ ) {
@@ -472,12 +475,22 @@ window.LOOK = (() => {
     T.ShaderChunk.lights_fragment_begin = c;
     return true;
   }
+  // A clear coat has a normal of its own, and toon shading lights surfaces past the terminator: both keep the full filter.
+  function patchTurned() {
+    const at = 'getDirectionalLightInfo( directionalLight, geometry, directLight );', c = T.ShaderChunk.lights_fragment_begin;
+    if (c.split(at).length !== 2) return;
+    T.ShaderChunk.lights_fragment_begin = c.replace(at, at + `
+		#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0 && ! defined( USE_CLEARCOAT ) && ! defined( TOON )
+		nycTurned = dot( geometry.normal, directLight.direction ) <= 0.;
+		#endif`);
+  }
   const physical = () => !!(renderer && renderer.physicallyCorrectLights);
   function init(r) {
     renderer = r;
     const gl = r.getContext(), gl2 = r.capabilities.isWebGL2;
     soft = gl2 && patchShadowChunk();
     if (q.get('lightskip') !== '0') patchLightLoop();
+    if (soft && q.get('turned') !== '0') patchTurned();
     r.shadowMap.type = soft ? T.PCFShadowMap : T.PCFSoftShadowMap;
     maxMap = L.tier === 'full' && r.capabilities.maxTextureSize >= 4096 ? 4096 : innerWidth < 760 ? 1024 : 2048;
     canPost = gl2 && !!gl.getExtension('EXT_color_buffer_float');
@@ -515,6 +528,19 @@ window.LOOK = (() => {
       // Penumbra, in texels per unit of shadow depth: a slope in metres over the texel size.
       sh.radius = soft ? Math.round(T.MathUtils.clamp(fit.pen / texel, 2.5, 22)) * 4096 + Math.min(4095, Math.round(look.soft * (cs.far - cs.near) / texel / 16)) : 1;
     }
+    hold(S, d, texel);
+  }
+  // The city map's buildings do not move, and from high up a shadow texel is wider than anything that does. There the
+  // finished shadow map is kept, and drawn again only when the light's volume or the set of casters changes.
+  function hold(S, d, texel) {
+    const sh = d.shadow;
+    if (S.sunLight || texel < 2) { sh.autoUpdate = true; S._held = null; return; }
+    let n = 0; const mix = v => { n = (Math.imul(n, 31) + v) | 0; };
+    const note = o => mix((o.visible ? 1 : 0) + (o.castShadow ? 2 : 0) + (o.count || 0) * 4 + o.id * 8);
+    for (const o of S.scene.children) { note(o); if (o.visible) for (const c of o.children) note(c); }
+    const a = d.position, b = d.target.position, key = [n, a.x, a.y, a.z, b.x, b.y, b.z, S._fit.r].join();
+    sh.autoUpdate = false;
+    if (key !== S._held || !sh.map) { S._held = key; sh.needsUpdate = true; }
   }
 
   // ---------- contact shadows: a soft dark patch under every small thing that stands on the ground
