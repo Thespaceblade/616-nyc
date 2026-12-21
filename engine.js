@@ -42,6 +42,33 @@
   const soon = key => { if (key === 'today' || !SC[key] && !NEED[key]) return; for (const src of KIT.concat(NEED[key] || [])) if (!scripts.has(src) && !document.querySelector(`link[data-src="${src}"]`)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = ver(src); l.dataset.src = src; document.head.appendChild(l); } };
   const need = key => key === 'today' || !SC[key] && !NEED[key] ? Promise.resolve() : Promise.all(KIT.concat(NEED[key] || []).map(script));
 
+  // ---------- stills
+  // Every event is one frozen moment. A scene is built as before, its updates are run in small fixed steps up to
+  // S.still seconds of its own clock (so whatever grows over time: smoke, debris, particles, is where the loop
+  // would have it), S.onStill composes the frame, and then the updates stop: the clock holds, nothing runs per
+  // frame, the camera rests on the scene's hero shot until the viewer orbits or zooms. ?still=0 runs the loop.
+  const STILL = !/[?&]still=0/.test(location.search), STEP = 1 / 30;
+  if (window.K) K.still = STILL;
+  async function freeze(S) {
+    const def = SC[S.key] || {}, to = Math.max(0, S.still ?? def.still ?? 6);
+    // from S.stillFrom on in fine steps (default: all of it); the stretch before, if any, in half-second ones
+    const from = Math.min(to, Math.max(0, S.stillFrom ?? 0));
+    const run = dt => { S.t += dt; for (const f of S.ups) { try { f(S.t, dt); } catch (e) { if (!S._upErr) { S._upErr = true; console.warn('still', S.key, e); } } } };
+    run(0);
+    while (S.t < from - 1e-6) { run(Math.min(.5, from - S.t)); await K.slice(); }
+    while (S.t < to - 1e-6) { run(Math.min(STEP, to - S.t)); await K.slice(); }
+    if (S.onStill) { try { S.onStill(S.t); } catch (e) { console.warn('still', S.key, e); } }
+    run(0);   // lets followers (contact shadows, labels on moved parts) catch up with the composed frame
+    S.scene.updateMatrixWorld(true);
+    S.frozen = true; S.live = S.ups; S.ups = [];   // S.up() after this is run once, on the next frame drawn (below)
+  }
+  // The picture is drawn only when it changes (the loop, below). Anything outside the loop that changes it asks here.
+  let dirty = 3;
+  const redraw = (n = 2) => { if (dirty < n) dirty = n; };
+  addEventListener('visibilitychange', () => redraw(3)); addEventListener('pageshow', () => redraw(3)); addEventListener('focus', () => redraw(2));
+  canvas.addEventListener('webglcontextrestored', () => redraw(3));
+  document.fonts?.ready.then(() => redraw(3));
+
   // ---------- views
   const views = [];
   const built = new Map(); // key -> finished scene, shared by every view that shows it
@@ -94,8 +121,8 @@
   function resetView(v) {
     if (!v.home || !v.controls) return;
     v.cam.position.copy(v.home.p); v.controls.target.copy(v.home.t);
-    v.swing = v.S.swing; v.swingStart = v.S.t;
-    v.controls.autoRotate = !reduce && !v.swing; v.fly = null;
+    v.swing = v.S.frozen ? 0 : v.S.swing; v.swingStart = v.S.t;
+    v.controls.autoRotate = !reduce && !v.swing && !v.S.frozen; v.fly = null;
     v.cam.fov = v.home.fov;
     if (v.S.flys) fly(v, 'city');
   }
@@ -148,10 +175,10 @@
     v.cam.position.set(...cfg.p);
     const c = new T.OrbitControls(v.cam, v.el); c.enabled = !v.opts.passive;
     c.target.set(...cfg.t); c.enableDamping = true; c.dampingFactor = .08; c.enableZoom = false; c.enablePan = false;
-    c.autoRotate = !reduce && !S.swing; c.autoRotateSpeed = S.spin || .35; c.maxPolarAngle = Math.PI * .49;
+    c.autoRotate = !reduce && !S.swing && !S.frozen; c.autoRotateSpeed = S.spin || .35; c.maxPolarAngle = Math.PI * .49;
     const d = v.cam.position.distanceTo(c.target); c.minDistance = d * .25; c.maxDistance = d * 2.4;
     // Start the swing from the home angle; a cached scene's clock has kept running.
-    v.swing = S.swing; v.swingStart = S.t;
+    v.swing = S.frozen ? 0 : S.swing; v.swingStart = S.t;
     v.azimuth = Math.atan2(v.cam.position.x - c.target.x, v.cam.position.z - c.target.z);
     c.addEventListener('start', () => { v.swing = 0; c.autoRotate = false; v.fly = null; });
     v.el.style.touchAction = v.opts.passive ? 'auto' : v.opts.wheel ? 'none' : 'pan-y';
@@ -192,7 +219,7 @@
   function progress(key, text) { for (const v of views) if (v.key === key && v.load && v.state !== 'ready') v.load.textContent = text; }
   function produce(key) {
     if (!building.has(key)) building.set(key, (key === 'today' ? buildToday() : buildScene(key))
-      .then(S => { S.key = key; S.org = new T.Vector3(...ground(key, S.at)); built.set(key, S); evict(key); return S; })
+      .then(async S => { S.key = key; S.org = new T.Vector3(...ground(key, S.at)); if (STILL && key !== 'today') await freeze(S); built.set(key, S); evict(key); redraw(); return S; })
       .finally(() => building.delete(key)));
     return building.get(key);
   }
@@ -608,6 +635,13 @@
     for (const [p, vis] of chain) p.visible = vis; for (const o of others) o.visible = true;
     if (w.i >= w.list.length) { end(); w.group.visible = true; w.done && w.done(); }
   }
+  // Updates registered after a scene froze (a city tile or district that streamed in): run once, at the held moment.
+  function late(S) {
+    if (!S.ups.length) return false;
+    const fs = S.ups; S.ups = [];
+    for (const f of fs) { try { f(S.t, 0); } catch (e) { console.warn(e); } S.live.push(f); }
+    return true;
+  }
   function unprime(S) {
     const w = S.warm; S.warm = null;
     for (const o of w.list.concat(w.glass)) { o.visible = o._vis; o.frustumCulled = o._fc; delete o._fc; delete o._vis; }
@@ -719,7 +753,7 @@
     shift(v, r, dt);
     const see = S => {
       const t0 = performance.now();
-      if (S.frame !== frame) { S.frame = frame; S.t += dt; for (const f of S.ups) f(S.t, dt); }
+      if (S.frame !== frame) { S.frame = frame; if (S.frozen) late(S); else { S.t += dt; for (const f of S.ups) f(S.t, dt); } }
       const t1 = performance.now();
       let cam = tr.cams.get(S); if (!cam) tr.cams.set(S, cam = new T.PerspectiveCamera(40, 1, S.near || 1, S.far || 9000));
       eye(tr.pose, cam.position).sub(S.org); cam.lookAt(aim.copy(tr.pose.q).sub(S.org)); cam.fov = tr.pose.fov;
@@ -1027,29 +1061,50 @@
     if (window.LOOK) LOOK.render(renderer, S, cam, target, r); else renderer.render(S.scene, cam);
     S.drawn = true;
   }
+  // Draw on demand. A frozen scene's picture only changes when the camera, the stage or the look does: a frame
+  // that would be the same as the one on the canvas is not drawn at all (the canvas keeps it). `sig` is what the
+  // last drawn frame of a view was made from. Flights, fades, scenes still running (the map, ?still=0), building,
+  // staging and priming draw every frame, and a few more after they end. ?bench=1 or ?draw=1 draws always.
+  const ALWAYS = /[?&](bench|draw)=1/.test(location.search), NSIG = 24;
+  const pendingBatch = S => { const B = S._bt; return !!B && (B.queue.length > 0 || B.roots.some(R => R.t0 != null)); };
+  let sid = 0, drewLast = false, govT = 0, govOK = false;
+  function sigOf(v, r, top, out) {
+    const c = v.cam, p = c.position, q = c.quaternion, t = v.controls.target, o = v.ofs, S = v.S;
+    out[0] = p.x; out[1] = p.y; out[2] = p.z; out[3] = q.x; out[4] = q.y; out[5] = q.z; out[6] = q.w; out[7] = t.x; out[8] = t.y; out[9] = t.z;
+    out[10] = c.fov; out[11] = r.left; out[12] = r.top; out[13] = r.width; out[14] = r.height; out[15] = Math.round(o.x * 4) / 4; out[16] = Math.round(o.y * 4) / 4;
+    out[17] = top; out[18] = S._sid || (S._sid = ++sid); out[19] = window.LOOK ? LOOK.level : 0; out[20] = v.labelEls.length; out[21] = c.near;
+    out[22] = S.exposure; out[23] = S.scene.children.length;
+  }
+  const TOL = [1e-4, 1e-4, 1e-4, 2e-6, 2e-6, 2e-6, 2e-6, 1e-4, 1e-4, 1e-4, 1e-4, .01, .01, .01, .01, .01, .01, .01, 0, 0, 0, 1e-4, 0, 0];
+  const sigSame = (a, b) => { for (let i = 0; i < NSIG; i++) if (Math.abs(a[i] - b[i]) > TOL[i]) return false; return true; };
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
     const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio, 1.75) * (window.LOOK?.state.scale || 1);
     // Size the buffer and the element together, in px: 100vh is not innerHeight on mobile.
-    if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); }
+    if (W !== sizeW || H !== sizeH || dpr !== sizeDpr) { sizeW = W; sizeH = H; sizeDpr = dpr; renderer.setPixelRatio(dpr); renderer.setSize(W, H, true); redraw(); }
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
-    renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
     // The governor (look.js) lowers quality for a machine that cannot hold the frame rate. It judges the steady
     // picture only: frames spent flying, building or drawing a new scene out of sight are not the machine's pace.
     let busy = staging.some(w => w.kick) || views.some(v => v.trip || v.state === 'loading');
-    if (staging.length) stage(6);
-    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) { prime(S, 8); busy = true; } else if (S) eager = null; }
-    if (!busy) window.LOOK?.govern();
+    const Se = eager && !views.some(v => v.trip) ? built.get(eager) : null;
+    if (Se && Se.drawn) eager = null;
+    const priming = !!Se && !Se.drawn;
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
+    // First, move everything to this frame's state and see whether any view's picture changed.
+    let live = busy || priming || staging.length > 0 || ALWAYS;
     for (const v of views) {
-      const r = v.el.getBoundingClientRect();
+      const r = v.r = v.el.getBoundingClientRect(); v.on = false;
       const near = r.bottom > -H * 1.2 && r.top < H * 2.2;
-      if (near && v.state === 'idle' && v.el.getClientRects().length > 0) build(v);
-      if (v.trip) { if (r.width && r.height && v.el.getClientRects().length) drawTrip(v, r, dt, W, H, top); continue; }
-      if (v.state !== 'ready' || !r.width || !r.height || r.bottom <= top || r.top >= H || !v.el.getClientRects().length) continue;
-      const S = v.S;
-      if (S.frame !== frame) { S.frame = frame; S.t += reduce ? 0 : dt; for (const f of S.ups) f(S.t, reduce ? 0 : dt); }
+      if (near && v.state === 'idle' && v.el.getClientRects().length > 0) { build(v); live = true; }
+      if (v.trip) { live = true; continue; }
+      if (v.state !== 'ready' || !r.width || !r.height || r.bottom <= top || r.top >= H || !v.el.getClientRects().length) { if (v.shown) { v.shown = false; live = true; } continue; }
+      const S = v.S; v.on = true;
+      if (S.frame !== frame) {
+        S.frame = frame;
+        if (S.frozen) { if (late(S)) redraw(); }
+        else { S.t += reduce ? 0 : dt; for (const f of S.ups) f(S.t, reduce ? 0 : dt); live = true; }
+      }
       if (v.fly) {
         const f = v.fly, k = reduce ? 1 : T.MathUtils.clamp((now - f.t0) / 1800, 0, 1);
         const e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
@@ -1067,6 +1122,26 @@
       v.controls.update(); v.controls.autoRotate = spin;
       if (S.flys) { const d = v.cam.position.distanceTo(v.controls.target); mapFog(S, d, (v.cam.position.y - v.controls.target.y) / d); }
       shift(v, r, dt); clip(S, v.cam, v.controls.target); lens(v, r, v.cam);
+      if (!v.sig) { v.sig = new Float64Array(NSIG); v.sig0 = new Float64Array(NSIG).fill(NaN); }
+      sigOf(v, r, top, v.sig);
+      if (!v.shown || (S._w && S._w.anim) || pendingBatch(S) || !sigSame(v.sig, v.sig0)) live = true;
+    }
+    if (live) redraw(2);
+    if (dirty <= 0) { drewLast = false; return; }
+    dirty--;
+    renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
+    if (staging.length) stage(6);
+    if (priming) { prime(Se, 8); busy = true; }
+    // Only on a frame that follows a drawn frame: the gap after frames that drew nothing is not a slow frame.
+    if (busy || !drewLast) govOK = false;
+    if (!busy && window.LOOK) { const pn = performance.now(); if (govOK || pn - govT > 250) { LOOK.govern(); govT = pn; govOK = true; } }
+    drewLast = true;
+    for (const v of views) {
+      const r = v.r;
+      if (v.trip) { if (r.width && r.height && v.el.getClientRects().length) drawTrip(v, r, dt, W, H, top); v.shown = false; continue; }
+      if (!v.on) continue;
+      const S = v.S;
+      v.shown = true; v.sig0.set(v.sig);
       const y = H - r.bottom, sy = Math.max(y, 0), st = Math.min(r.bottom, H) - Math.max(r.top, top);
       renderer.setViewport(r.left, y, r.width, r.height);
       renderer.setScissor(r.left, sy, r.width, Math.max(0, st));
@@ -1102,5 +1177,5 @@
     }
   }
   requestAnimationFrame(loop);
-  window.NYC = { renderer, makeView, show, travel, warm, need: key => need(key).catch(() => {}), soon, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
+  window.NYC = { renderer, redraw, still: STILL, makeView, show, travel, warm, need: key => need(key).catch(() => {}), soon, has: key => built.has(key), fly, dolly, resetView, flyToEvent, views, EV_LL, events: E };
 }
