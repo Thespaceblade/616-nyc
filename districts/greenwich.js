@@ -141,9 +141,9 @@
               const rf = g.createLinearGradient(X + wx, Y + 30, X + wx + 40, Y + 100); rf.addColorStop(0, 'rgba(170,198,220,.34)'); rf.addColorStop(.5, 'rgba(170,198,220,.05)'); rf.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = rf; g.fillRect(X + wx, Y + 30, 54, 70);
               g.fillStyle = 'rgba(214,206,190,.5)'; g.fillRect(X + wx + 2, Y + 32, 9 + Q() * 8, 66); g.fillRect(X + wx + 54 - 11 - Q() * 8, Y + 32, 10, 66);        // curtains drawn back
               g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(X + wx, Y + 30, 54, 3); g.fillRect(X + wx, Y + 30, 2, 70);                                                     // the reveal's shadow
-              g.fillStyle = '#cfc6b2'; g.fillRect(X + wx - 5, Y + 21, 64, 9); g.fillRect(X + wx - 4, Y + 100, 62, 5);                                                   // stone lintel and sill
+              g.fillStyle = '#b9ae98'; g.fillRect(X + wx - 5, Y + 21, 64, 9); g.fillRect(X + wx - 4, Y + 100, 62, 5);                                                   // stone lintel and sill
               g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X + wx - 5, Y + 21, 64, .8); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + wx - 5, Y + 29.2, 64, .8); g.fillRect(X + wx - 4, Y + 104.4, 62, 1.2);
-              g.fillStyle = '#d8d1c0'; for (const fx of [0, 26, 52]) g.fillRect(X + wx + fx, Y + 30, 2, 70); g.fillRect(X + wx, Y + 30, 54, 2); g.fillRect(X + wx, Y + 63, 54, 3); g.fillRect(X + wx, Y + 98, 54, 2);   // the sashes
+              g.fillStyle = '#c4bba8'; for (const fx of [0, 26, 52]) g.fillRect(X + wx + fx, Y + 30, 2, 70); g.fillRect(X + wx, Y + 30, 54, 2); g.fillRect(X + wx, Y + 63, 54, 3); g.fillRect(X + wx, Y + 98, 54, 2);   // the sashes
               g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + wx, Y + 66, 54, 1.2);
               for (let q = 0; q < 5; q++) { const st = g.createLinearGradient(0, Y + 105, 0, Y + 124); st.addColorStop(0, 'rgba(15,10,8,.3)'); st.addColorStop(1, 'rgba(15,10,8,0)'); g.fillStyle = st; g.fillRect(X + wx - 4 + (q < 2 ? q * 2 : q > 2 ? 58 + q : Q() * 56), Y + 105, 1.6, 10 + Q() * 9); }
               // a window box
@@ -151,7 +151,7 @@
             }
           }
           if (!emit) {
-            g.fillStyle = '#cfc6b2'; g.fillRect(X + 100, Y + 14, 56, 114); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + 104, Y + 17, 48, 1); g.fillRect(X + 100, Y + 14, 1, 114); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X + 100, Y + 14, 56, .8);
+            g.fillStyle = '#b9ae98'; g.fillRect(X + 100, Y + 14, 56, 114); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + 104, Y + 17, 48, 1); g.fillRect(X + 100, Y + 14, 1, 114); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X + 100, Y + 14, 56, .8);
             g.fillStyle = '#1b2f25'; g.fillRect(X + 108, Y + 34, 40, 94); g.fillStyle = '#141b21'; g.fillRect(X + 108, Y + 20, 40, 11); g.fillStyle = 'rgba(170,198,220,.3)'; g.fillRect(X + 108, Y + 20, 40, 4);
             g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = .8; for (const [dx, dy, dw, dh] of [[4, 5, 14, 34], [22, 5, 14, 34], [4, 44, 14, 40], [22, 44, 14, 40]]) { g.strokeRect(X + 108 + dx, Y + 34 + dy, dw, dh); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(X + 108 + dx, Y + 34 + dy, dw, .8); }
             g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X + 127.5, Y + 34, 1, 94); g.fillStyle = '#c9a24a'; g.fillRect(X + 130, Y + 82, 2, 6); g.fillRect(X + 124, Y + 82, 2, 6); g.fillStyle = '#8a7a52'; g.fillRect(X + 109, Y + 120, 38, 6);
