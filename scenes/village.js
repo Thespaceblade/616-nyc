@@ -723,7 +723,7 @@
       order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), [st(TU + 2, 0, RV), st(150.5, 0, 18)]];
       at('strange', FRONT, -1.6, 0, [TU, 34], 'cast');
       at('wong', FRONT - 1.4, 2.6, 0, [TU, 34], 'cast');
-      at('ironman-mk50', TU + 1.5, 5.5, .9, [150.5, 18], 'hover');
+      at('ironman-mk50', 151.75, -.9, .55, [TU, 34], 'hover'); // beside Strange, clear of his shield and the signal pole in the opening view
       fig(banner, FRONT - 4, -5, 0, [150.5, 18], { pose: 'crouch' });
       await SC._h.pause();
       // Spider-Man swinging in over the corner on a line from the cornice
