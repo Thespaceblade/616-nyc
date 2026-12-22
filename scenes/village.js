@@ -431,7 +431,7 @@
       g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
       const m = new T.Mesh(g, mat); m.userData.dynamic = true; m.visible = false; m.renderOrder = 3; q.add(m); return m; });
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(ends, 3)); gg.computeBoundingSphere();
-    const gm = new T.PointsMaterial({ map: K.dotTex, color: '#8ff2e6', size: 95, transparent: true, opacity: .1, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const gm = new T.PointsMaterial({ map: K.dotTex, color: '#8ff2e6', size: 95, transparent: true, opacity: .045, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     const glow = new T.Points(gg, gm); glow.userData.dynamic = true; q.add(glow);
     const lamp = new T.PointLight('#a9fff0', 1, 70, 1.6); lamp.position.set(from[0][0], from[0][1], from[0][2]).addScaledVector(down, from[0][3] * .8); q.add(lamp);
     let last = -1;
@@ -511,8 +511,8 @@
     const haze = [], bank = [], Ro = q.userData.outer / q.scale.x;
     for (let i = 0; i < 20; i++) { const a = (-150 + R() * 125) * deg, r = Ro - 40 + R() * 95; haze.push(Math.cos(a) * r, Math.sin(a) * r, (R() - .5) * 70); }
     cloud(q, haze, { map: smoke, color: '#b9bfbc', size: 120, opacity: .045 });
-    for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 3 + R() * 10, F[1] - 90 + R() * 150));
-    cloud(S, bank, { map: smoke, color: '#bdbab0', size: 48, opacity: .08 });
+    for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 2 + R() * R() * 12, F[1] - 90 + R() * 150));   // low, and dark enough not to stack to white
+    cloud(S, bank, { map: smoke, color: '#857c6e', size: 44, opacity: .07 });
     S.up(t => { const s = (t * 1.6) % H; lifts[0].position.y = s; lifts[1].position.y = s - H; col.rotation.y = t * .22; litter.position.y = 1.2 * Math.sin(t * .4); });
   }
 
@@ -664,14 +664,14 @@
     const pn = 240, paper = new T.InstancedMesh(new T.PlaneGeometry(.28, .21), new T.MeshStandardMaterial({ color: '#eae6da', roughness: .9, side: T.DoubleSide }), pn), pd = [];
     for (let i = 0; i < pn; i++) pd.push([TU + (R() - .5) * 14, R() * 150, R() * R() * 14, R(), .6 + R() * .8]);
     S.add(paper);
-    const gn = 2600, gp = new Float32Array(gn * 3), gd = [];
+    const gn = 4200, gp = new Float32Array(gn * 3), gd = [];
     for (let i = 0; i < gn; i++) gd.push([TU + (R() - .5) * 18, R() * 160, R() * R() * 22, R()]);
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(gp, 3));
-    S.add(new T.Points(gg, new T.PointsMaterial({ color: '#6d6a64', map: K.dotTex, size: .16, transparent: true, opacity: .75, depthWrite: false })));
-    const bn = 40, bk = new Float32Array(bn * 3), bd = [];
-    for (let i = 0; i < bn; i++) bd.push([TU + (R() - .5) * 12, R() * 170, 2 + R() * 14, R()]);
+    S.add(new T.Points(gg, new T.PointsMaterial({ color: '#6a6256', map: K.dotTex, size: .19, transparent: true, opacity: .8, depthWrite: false })));
+    const bn = 72, bk = new Float32Array(bn * 3), bd = [];
+    for (let i = 0; i < bn; i++) bd.push([TU + (R() - .5) * 13, R() * 170, 1.5 + R() * R() * 15, R()]);
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bk, 3));
-    S.add(new T.Points(bg, new T.PointsMaterial({ color: '#a9a49b', map: K.smokeTex || K.dotTex, size: 26, transparent: true, opacity: .2, depthWrite: false })));
+    S.add(new T.Points(bg, new T.PointsMaterial({ color: '#8d8373', map: K.smokeTex || K.dotTex, size: 22, transparent: true, opacity: .17, depthWrite: false })));
     // nothing blows across the lens of the opening camera: paper shrinks away and grit drops out within a few metres of it
     const near = (x, z) => T.MathUtils.smoothstep(Math.hypot(x - eye0[0], z - eye0[2]), 4, 10);
     { const pm = new T.Matrix4(), pq = new T.Quaternion(), pe = new T.Euler(), one = V(1, 1, 1);
