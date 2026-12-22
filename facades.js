@@ -25,19 +25,19 @@
   // every nth bay] of the alternate cell (air conditioners, fire escapes, balconies). band: 1 a stone
   // base on taller buildings, 2 plant floors. shop: [bays per shop, bays between entrances].
   const SPEC = {
-    prewar: { row: 0, bay: 3.4, floor: 3.3, office: 0, alt: [.16, 0], band: 1, rhythm: 1, blind: .62, curtain: .5, lit: .36, metal: .3, tilt: .02, shop: [1, 7], mix: [.44, .86], normal: 1,
+    prewar: { fine: [1, .5, 1], row: 0, bay: 3.4, floor: 3.3, office: 0, alt: [.16, 0], band: 1, rhythm: 1, blind: .62, curtain: .5, lit: .36, metal: .3, tilt: .02, shop: [1, 7], mix: [.44, .86], normal: 1,
       palette: ['#8a4b38', '#74382a', '#9b5d42', '#a9805a', '#b89a72', '#6b4a3c', '#8d6f5a', '#bcae96', '#7d4434', '#a2674a'] },
-    brownstone: { row: 1, bay: 2.05, floor: 3.45, office: 0, alt: [0, 3], band: 0, rhythm: 0, blind: .6, curtain: .6, lit: .4, metal: .3, tilt: .02, shop: [1, 3], mix: [.14, .8], normal: 1,
+    brownstone: { fine: [1, .95, 1], row: 1, bay: 2.05, floor: 3.45, office: 0, alt: [0, 3], band: 0, rhythm: 0, blind: .6, curtain: .6, lit: .4, metal: .3, tilt: .02, shop: [1, 3], mix: [.14, .8], normal: 1,
       palette: ['#6b4636', '#7a5240', '#5a3a2e', '#8c4a3a', '#b7a892', '#6e4a3c', '#9a5a44', '#66402f', '#84523c', '#8a6450', '#7b3f31', '#5e4034'] },
-    castiron: { row: 2, bay: 2.3, floor: 4.3, office: 0, alt: [0, 5], band: 0, rhythm: 0, blind: .4, curtain: .25, lit: .42, metal: .3, tilt: .02, shop: [1, 5], mix: [.45, .88], normal: 1,
+    castiron: { fine: [1, .3, 1], row: 2, bay: 2.3, floor: 4.3, office: 0, alt: [0, 5], band: 0, rhythm: 0, blind: .4, curtain: .25, lit: .42, metal: .3, tilt: .02, shop: [1, 5], mix: [.45, .88], normal: 1,
       palette: ['#d8d2c4', '#e6e3dc', '#b9b5ab', '#8f9a8c', '#3d4540', '#c9b48a', '#a55a4a', '#cfc8b8', '#9aa3a8', '#ded6c0'] },
-    deco: { row: 3, bay: 2.7, floor: 3.6, office: 1, alt: [.08, 0], band: 1, rhythm: 0, blind: .7, curtain: 0, lit: .3, metal: .35, tilt: .02, shop: [1, 11], mix: [.45, .9], normal: 1,
+    deco: { fine: [.85, .55, 1], row: 3, bay: 2.7, floor: 3.6, office: 1, alt: [.08, 0], band: 1, rhythm: 0, blind: .7, curtain: 0, lit: .3, metal: .35, tilt: .02, shop: [1, 11], mix: [.45, .9], normal: 1,
       palette: ['#b8ac94', '#ab9b7e', '#a08766', '#beb6a3', '#84705c', '#9a988f', '#ad9e80', '#a89072', '#947a5e'] },
-    curtain: { row: 4, bay: 1.5, floor: 3.8, office: 1, alt: [.05, 0], band: 2, rhythm: 0, blind: .55, curtain: 0, lit: .34, metal: .62, tilt: .035, shop: [3, 24], mix: [.5, .8], normal: .8,
+    curtain: { fine: [.7, .35, 1], row: 4, bay: 1.5, floor: 3.8, office: 1, alt: [.05, 0], band: 2, rhythm: 0, blind: .55, curtain: 0, lit: .34, metal: .62, tilt: .035, shop: [3, 24], mix: [.5, .8], normal: .8,
       palette: ['#4a6a68', '#3c5060', '#54483a', '#2f373c', '#506672', '#5f6e60', '#3c4644', '#5e5244', '#40545e', '#2a3034', '#3a4248', '#4a5258'] },
-    glass: { row: 5, bay: 1.5, floor: 4.0, office: 1, alt: [.04, 0], band: 2, rhythm: 0, blind: .25, curtain: 0, lit: .38, metal: .86, tilt: .06, shop: [3, 24], mix: [.55, .85], normal: .6,
+    glass: { fine: [.6, .25, 1], row: 5, bay: 1.5, floor: 4.0, office: 1, alt: [.04, 0], band: 2, rhythm: 0, blind: .25, curtain: 0, lit: .38, metal: .86, tilt: .06, shop: [3, 24], mix: [.55, .85], normal: .6,
       palette: ['#5f8298', '#4a6c7e', '#6a9292', '#3a4a58', '#869aa8', '#2c3b4c', '#56626a', '#4f7488', '#728892', '#44525c', '#66747c'] },
-    whitebrick: { row: 6, bay: 3.7, floor: 2.95, office: 0, alt: [0, 3], band: 0, rhythm: 0, blind: .7, curtain: .5, lit: .38, metal: .3, tilt: .02, shop: [1, 9], mix: [.4, .78], normal: 1,
+    whitebrick: { fine: [.5, .4, 1], tight: .45, row: 6, bay: 3.7, floor: 2.95, office: 0, alt: [0, 3], band: 0, rhythm: 0, blind: .7, curtain: .5, lit: .38, metal: .3, tilt: .02, shop: [1, 9], mix: [.4, .78], normal: 1,
       palette: ['#cfccc2', '#c6c2b6', '#bfb8a6', '#bababa', '#c6b49e', '#c9b1a3', '#d2cfc6', '#b3ad9f'] },
   };
   const PANE = {}, PAIR = {};                    // per type: four typical styles, [x, y from floor, w, h] and [pitch, count]
@@ -45,20 +45,25 @@
   const timeOfDay = { value: 1 };
 
   // ---------------------------------------------------------------- atlas painter
+  // N: albedo texels to a cell. The height and data drawings are half that on a desktop (their own
+  // detail comes from the fine layer in the shader), drawn through a scaled context.
   function paint(N) {
-    const W = COLS * N, H = ROWS * N;
-    const mk = bg => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = bg; g.fillRect(0, 0, W, H); return g; };
-    const ca = mk(WALL), ch = mk('#999'), cd = mk('rgb(232,0,255)'), all = [ca, ch, cd];
+    const W = COLS * N, H = ROWS * N, M = N > 64 ? 2 : 1, W2 = W / M, H2 = H / M;
+    const mk = (bg, k) => { const c = document.createElement('canvas'); c.width = W / k; c.height = H / k; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(1 / k, 1 / k); g.fillStyle = bg; g.fillRect(0, 0, W, H); return g; };
+    const ca = mk(WALL, 1), ch = mk('#999', M), cd = mk('rgb(232,31,255)', M), all = [ca, ch, cd];
     let ox = 0, oy = 0, R = rng(1);
     const px = v => Math.round(v * N), b8 = v => Math.round(Math.max(0, Math.min(1, v)) * 255);
     const grey = v => { const k = b8(v); return `rgb(${k},${k},${k})`; };
     const mat = (c, h, r, k, t) => ({ c, h, d: `rgb(${b8(r)},${b8(k)},${b8(t)})` });
-    const wall = (c = WALL, h = .6, r = .92) => mat(c, h, r, 0, 1);       // takes the building colour
-    const trim = (c, h = .72, r = .82) => mat(c, h, r, 0, .5);            // stone, paint, timber: fixed colour
+    // Surface class (data alpha): 0 brick, .12 stone, render and paint, .5 metal, 1 glass.
+    const ST = .12;
+    const wall = (c = WALL, h = .6, r = .92) => mat(c, h, r, ST, 1);      // takes the building colour
+    const trim = (c, h = .72, r = .82) => mat(c, h, r, ST, .5);           // stone, paint, timber: fixed colour
+    const asBrick = m => ({ ...m, d: m.d.replace(/,\d+,(\d+)\)$/, ',0,$1)') });
     const metal = (c, h = .5, r = .42) => mat(c, h, r, .5, .5);
     const glass = (c = '#1c252e', h = .16, r = .1) => mat(c, h, r, 1, .5);
     const tglass = (c = '#a6a6a6', h = .3, r = .07) => mat(c, h, r, 1, 1);  // tinted by the building colour
-    const acc = (c = '#909090', h = .7, r = .7) => mat(c, h, r, 0, 0);    // awnings and signs
+    const acc = (c = '#909090', h = .7, r = .7) => mat(c, h, r, ST, 0);   // awnings and signs
     const put = (m, f) => {
       if (m.c != null) { ca.fillStyle = m.c; f(ca); }
       if (m.h != null) { ch.fillStyle = grey(m.h); f(ch); }
@@ -91,92 +96,138 @@
     };
 
     // ---- surfaces
-    const course = Math.max(3, Math.round(N * .0235)) / N;          // one brick course with its joint
-    function brick(m = wall(), o = {}) {
-      r(0, 0, 1, 1, m);
-      const cs = course * (o.scale || 1), len = cs * 2.9, k = o.k ?? 1;
-      for (let j = 0, y = 0; y < 1; j++, y += cs) {
-        for (let x = -(j % 2) * len / 2; x < 1; x += len) {
-          const v = R();
-          if (v < .5) sh(x, y, len, cs, (.02 + .12 * R()) * k); else hi(x, y, len, cs, (.02 + .09 * R()) * k);
-          r(x, y, 1 / N, cs, { c: `rgba(0,0,0,${.13 * k})`, h: m.h - .05 });
-        }
-        r(0, y, 1, 1 / N, { c: o.joint || `rgba(${o.light ? '90,90,90' : '0,0,0'},${.2 * k})`, h: m.h - .06 });
+    // The bricks themselves are laid by the fine layer in the shader, at their real size. The atlas
+    // paints what a wall collects in a century: blotches, patches of newer brick, stains.
+    function blot(x, y, w, h, n, a) {
+      for (let i = 0; i < n; i++) {
+        const cx = ox + (x + w * (.22 + .56 * R())) * N, cy = oy + (y + h * R()) * N, rad = (.07 + .13 * R()) * N * Math.min(1, w * 1.4);
+        const g = ca.createRadialGradient(cx, cy, 0, cx, cy, rad), c = R() < .55 ? '0,0,0' : '255,236,214', k = a * (.5 + R());
+        g.addColorStop(0, `rgba(${c},${k})`); g.addColorStop(1, `rgba(${c},0)`); ca.fillStyle = g; ca.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad);
       }
     }
-    function stone(m, o = {}) {                                     // ashlar: large blocks, faint joints, speckle
-      r(0, 0, 1, 1, m);
+    function brick(m = wall(), o = {}) {
+      const k = o.k ?? 1;
+      r(0, 0, 1, 1, asBrick(m)); blot(0, 0, 1, 1, 5, .07 * k);
+      if (R() < .45) { const w = .12 + .2 * R(), h = .05 + .12 * R(), x = .1 + R() * (.8 - w), y = R() * (1 - h); (R() < .5 ? sh : hi)(x, y, w, h, .05 + .05 * R()); }   // relaid brick
+    }
+    function stone(m, o = {}) {                                     // ashlar: large blocks, joints, chipped arrises
+      r(0, o.off || 0, 1, 1 - (o.off || 0), m);                     // (from o.off down: what is drawn above it stays)
       const ch_ = o.course || .125, len = o.len || .34;
       for (let j = 0, y = o.off || 0; y < 1; j++, y += ch_) {
         for (let x = -(j % 2) * len / 2; x < 1; x += len) {
-          if (R() < .5) sh(x, y, len, ch_, .015 + .05 * R()); else hi(x, y, len, ch_, .015 + .05 * R());
-          if (!o.plain) r(x, y, 1 / N, ch_, { c: 'rgba(0,0,0,.16)', h: m.h - (o.groove || .06) });
+          const v_ = o.vary || 1;
+          if (R() < .5) sh(x, y, len, ch_, (.02 + .07 * R()) * v_); else hi(x, y, len, ch_, (.02 + .06 * R()) * v_);
+          if (!o.plain) { r(x, y, (o.rust ? 2.5 : 1.5) / N, ch_, { c: `rgba(0,0,0,${o.rust ? .3 : .2})`, h: m.h - (o.groove || .06) * (o.rust ? 2 : 1) }); hi(x + (o.rust ? 2.5 : 1.5) / N, y, 1 / N, ch_, o.rust ? .14 : .1); }
+          if (o.rust && R() < .5) streaks(x + .02, y + 2.5 / N, len - .04, ch_ * .8, 2, .1);
+          if (!o.plain && R() < .4) { const s = .008 + .014 * R(); poly([[x - s, y], [x + s * 1.6, y], [x, y + s * 1.5]], { c: 'rgba(0,0,0,.26)', h: m.h - .08 }); }
         }
-        r(0, y, 1, (o.rust ? 2 : 1) / N, { c: `rgba(0,0,0,${o.rust ? .3 : .17})`, h: m.h - (o.groove || .06) * (o.rust ? 2 : 1) });
-        if (o.rust) hi(0, y + 2 / N, 1, 1 / N, .12);
+        r(0, y, 1, (o.rust ? 2.5 : 1.5) / N, { c: `rgba(0,0,0,${o.rust ? .32 : .2})`, h: m.h - (o.groove || .06) * (o.rust ? 2 : 1) });
+        hi(0, y + (o.rust ? 2.5 : 1.5) / N, 1, 1 / N, o.rust ? .14 : .08);
       }
-      speck(0, 0, 1, 1, 90, .05);
+      blot(0, 0, 1, 1, 4, .05); speck(0, 0, 1, 1, 90 * (N / 128), .04);
     }
     function speck(x, y, w, h, n, a) {
       const q = box(x, y, w, h);
       for (let i = 0; i < n; i++) { ca.fillStyle = R() < .5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`; ca.fillRect(q[0] + R() * q[2], q[1] + R() * q[3], 1 + R() * 2, 1 + R() * 2); }
     }
-    function streaks(x, y, w, h, n, a) {                            // rain marks below a ledge
+    // Marks that run down a wall below a ledge: soot (dark) or salts (c: a light colour).
+    function streaks(x, y, w, h, n, a, c = '20,16,12') {
       const q = box(x, y, w, h);
       for (let i = 0; i < n; i++) {
         const sx = q[0] + R() * q[2], len = q[3] * (.3 + .7 * R()), g = ca.createLinearGradient(0, q[1], 0, q[1] + len);
-        g.addColorStop(0, `rgba(20,16,12,${a * (.5 + R())})`); g.addColorStop(1, 'rgba(20,16,12,0)');
-        ca.fillStyle = g; ca.fillRect(sx, q[1], 1 + R() * 2, len);
+        g.addColorStop(0, `rgba(${c},${a * (.5 + R())})`); g.addColorStop(1, `rgba(${c},0)`);
+        ca.fillStyle = g; ca.fillRect(sx, q[1], (1 + R() * 2.5) * N / 128, len);
       }
     }
+    const salts = (x, y, w, h, n, a) => streaks(x, y, w, h, n, a, '236,230,216');
+    function rust(x, y, w, h, n) { const q = box(x, y, w, h); for (let i = 0; i < n; i++) { ca.fillStyle = `rgba(${120 + R() * 50 | 0},${52 + R() * 26 | 0},22,${.25 + .4 * R()})`; ca.fillRect(q[0] + R() * q[2], q[1] + R() * q[3], (1 + R() * 3) * N / 128, (1 + R() * 2) * N / 128); } }
+    // An abstract spray tag: a few looping strokes, never letters.
+    function tag(x, y, w, h, col) {
+      const c = col || ['#1b1b1d', '#e9e6dc', '#b3262d', '#2a55a8', '#c9c9cf', '#1f7a4a', '#d98a1c'][R() * 7 | 0];
+      ca.save(); ca.strokeStyle = c; ca.globalAlpha = .6 + .3 * R(); ca.lineWidth = Math.max(1.2, N * (.006 + .006 * R())); ca.lineCap = ca.lineJoin = 'round'; ca.beginPath();
+      let px_ = ox + (x + w * .05) * N, py = oy + (y + h * (.3 + .5 * R())) * N; ca.moveTo(px_, py);
+      const n = 5 + (R() * 4 | 0);
+      for (let i = 1; i <= n; i++) { const nx = ox + (x + w * (i / n) * (.8 + .2 * R())) * N, ny = oy + (y + h * R()) * N; ca.quadraticCurveTo((px_ + nx) / 2 + (R() - .5) * w * N * .3, oy + (y + h * R()) * N, nx, ny); px_ = nx; py = ny; }
+      ca.stroke(); ca.restore();
+    }
+    const disc = (x, y, rad, m) => put(m, g => { g.beginPath(); g.arc(ox + x * N, oy + y * N, rad * N, 0, 6.2832); g.fill(); });
     // ---- glass and windows
     function pane(x, y, w, h, m) {
       r(x, y, w, h, m || glass());
       const q = box(x, y, w, h), g = ca.createLinearGradient(q[0], q[1], q[0] + q[2] * .55, q[1] + q[3]);
       const tint = m && m.d.endsWith(',255)');
-      g.addColorStop(0, tint ? 'rgba(255,255,255,.2)' : 'rgba(150,185,215,.34)'); g.addColorStop(.5, 'rgba(150,185,215,.04)'); g.addColorStop(1, 'rgba(0,0,0,.22)');
+      g.addColorStop(0, tint ? 'rgba(255,255,255,.2)' : 'rgba(150,185,215,.3)'); g.addColorStop(.5, 'rgba(150,185,215,.04)'); g.addColorStop(1, 'rgba(0,0,0,.22)');
       ca.fillStyle = g; ca.fillRect(...q);
     }
-    // A punched window: reveal, frame, lights divided by cols and bars (fractions of the height).
+    // A punched window: the reveal, the frame with its sashes, lights divided by cols and bars
+    // (fractions of the height). o.open: the lower sash pushed up. o.box: a planter on the sill.
     function win(x, y, w, h, o = {}) {
-      const fw = o.fw ?? .013, fr = o.fr || trim('#e7e2d6', .3, .6), cols = o.cols || 1, ys = [0, ...(o.bars || []), 1];
-      const j = o.rev ?? .02;                    // the opening in the wall: shaded head and jamb, lit far jamb
-      r(x - j, y - j, w + 2 * j, h + j + .004, trim('#15120f', .12, .9));
-      sh(x - j, y - j, w + 2 * j, h + j, 0); ca.fillStyle = 'rgba(205,195,180,.5)'; ca.fillRect(...box(x + w, y - j * .4, j * .8, h + j * .4));
+      const fw = o.fw ?? .013, fr = o.fr || trim('#ddd6c6', .3, .6), cols = o.cols || 1, ys = [0, ...(o.bars || []), 1];
+      const j = o.rev ?? .022;                   // the opening in the wall: shaded head and jamb, lit far jamb and sill
+      r(x - j, y - j, w + 2 * j, h + j + .004, trim('#15120f', .1, .9));
+      ca.fillStyle = 'rgba(190,180,164,.5)'; ca.fillRect(...box(x + w, y - j * .4, j * .8, h + j * .4));
       r(x, y, w, h, fr);
-      for (let i = 0; i < cols; i++) for (let j = 0; j < ys.length - 1; j++) {
+      for (let i = 0; i < cols; i++) for (let k = 0; k < ys.length - 1; k++) {
         const gx = x + fw + (w - fw) * i / cols, gw = (w - fw) / cols - fw;
-        const gy = y + fw + (h - fw) * ys[j], gh = (h - fw) * (ys[j + 1] - ys[j]) - fw;
+        let gy = y + fw + (h - fw) * ys[k], gh = (h - fw) * (ys[k + 1] - ys[k]) - fw;
+        const up = o.open && k === ys.length - 2 && ys.length > 2 && (o.open === 1 || i === o.open - 2);
+        if (up) {                                // the raised sash sits behind the upper one; the room shows below it
+          const lift = gh * (.3 + .3 * R()); r(gx, gy + gh - lift, gw, lift, glass('#0b0d10', .04, .5));
+          gy -= lift * .75; gh -= lift * .25; r(gx - fw * .3, gy - fw, gw + fw * .6, gh + fw * 1.6, { ...fr, h: fr.h - .08 });
+          pane(gx, gy, gw, gh - fw * .4, o.g); sh(gx, gy + gh + fw * .6, gw, .012, .5); continue;
+        }
         pane(gx, gy, gw, gh, o.g);
+        hi(gx - fw, gy - 1 / N, gw + fw, 1 / N, .16); sh(gx, gy, gw, .012, .35); sh(gx, gy, .006, gh, .25);   // each sash stands proud of its glass
       }
-      sh(x, y, w, .045, .5); sh(x, y, .022, h, .3); drop(x, y + .045, w, .1, .28);
+      // the meeting rail of a double-hung sash: the upper sash is the outer one
+      for (const b of o.bars || []) { const by = y + fw + (h - fw) * b - fw; r(x, by, w, fw * 1.25, { ...fr, h: fr.h + .1 }); sh(x, by + fw * 1.25, w, .01, .4); }
+      sh(x, y, w, .05, .5); sh(x, y, .024, h, .3); drop(x, y + .05, w, .1, .26);
+      speck(x, y, w, h, 14, .05);
       if (o.ac) acUnit(x + fw, y + h * .7, w / cols - fw * 1.2, h * .3 - fw);
+      if (o.box) planter(x - .01, y + h - .035, w + .02);
+    }
+    function planter(x, y, w) {
+      r(x, y + .02, w, .05, trim(R() < .5 ? '#5a4a3c' : '#2d3a33', .9, .8)); hi(x, y + .02, w, 1 / N, .2);
+      for (let i = 0; i < 26; i++) { const g = 70 + R() * 70 | 0; ca.fillStyle = `rgb(${g * .45 | 0},${g},${g * .3 | 0})`; ca.beginPath(); ca.arc(ox + (x + R() * w) * N, oy + (y + .02 - R() * .045) * N, (.008 + .012 * R()) * N, 0, 6.2832); ca.fill(); }
+      for (let i = 0; i < 5; i++) { ca.fillStyle = ['#c9404a', '#e6c84a', '#d9d4e8', '#c85a9a'][R() * 4 | 0]; ca.fillRect(ox + (x + R() * w) * N, oy + (y - .01 - R() * .02) * N, Math.max(1, N * .008), Math.max(1, N * .008)); }
+      drop(x, y + .07, w, .04, .4);
     }
     function acUnit(x, y, w, h) {
-      r(x, y, w, h, metal('#b3b2aa', .66, .6)); r(x + .01, y + .012, w - .02, h - .03, metal('#7f7f79', .6, .6));
-      for (let i = 1; i < 5; i++) r(x + .01, y + .012 + (h - .03) * i / 5, w - .02, 1 / N, { c: 'rgba(0,0,0,.4)' });
-      drop(x, y + h, w, .05, .5); streaks(x, y + h, w, .22, 5, .2);
+      r(x, y, w, h, metal('#a9a79d', .66, .6)); r(x + .01, y + .012, w - .02, h - .03, metal('#74746e', .6, .6));
+      for (let i = 1; i < 9; i++) r(x + .01, y + .012 + (h - .03) * i / 9, w - .02, 1 / N, { c: 'rgba(0,0,0,.4)' });
+      r(x + w * .72, y + .014, .012, h - .034, metal('#8a8980', .62, .6)); hi(x, y, w, 1 / N, .25);
+      rust(x, y + h * .7, w, h * .3, 8); drop(x, y + h, w, .05, .5); streaks(x, y + h, w, .26, 7, .22); rust(x + w * .3, y + h, w * .4, .1, 5);
     }
-    function sill(x, y, w, m, t = .028) { r(x - .022, y, w + .044, t, { ...m, h: .84 }); hi(x - .022, y, w + .044, 1 / N, .25); drop(x - .022, y + t, w + .044, .045, .42); streaks(x - .02, y + t, w + .04, .14, 4, .1); }
-    function lintel(x, y, w, t, m) { r(x - .026, y - t, w + .052, t, { ...m, h: .8 }); hi(x - .026, y - t, w + .052, 1 / N, .22); }
+    function sill(x, y, w, m, t = .028) {
+      r(x - .022, y, w + .044, t, { ...m, h: .84 }); hi(x - .022, y, w + .044, 1.5 / N, .28); sh(x - .022, y + t - 1.5 / N, w + .044, 1.5 / N, .25);
+      drop(x - .022, y + t, w + .044, .05, .45);
+      // water runs off the ends of a sill and leaves its mark down the wall
+      for (const e of [x - .03, x + w - .01]) streaks(e, y + t, .04, .3, 5, .26);
+      streaks(x - .02, y + t, w + .04, .12, 4, .08); salts(x, y + t + .01, w, .1, 3, .1);
+    }
+    function lintel(x, y, w, t, m) {
+      r(x - .026, y - t, w + .052, t, { ...m, h: .8 }); hi(x - .026, y - t, w + .052, 1.5 / N, .24); sh(x - .026, y - 2 / N, w + .052, 2 / N, .3);
+      r(x - .026 + (w + .052) / 2, y - t, 1 / N, t, { c: 'rgba(0,0,0,.2)' }); streaks(x - .02, y - t, w + .04, t, 3, .08);
+    }
     // A cornice: the projecting shelf with its shadow, optional dentils or brackets below.
     function cornice(y, t, m, o = {}) {
-      r(0, y, 1, t, { ...m, h: 1 }); hi(0, y, 1, 1.5 / N, .3); sh(0, y + t * .55, 1, t * .45, .14);
+      r(0, y, 1, t, { ...m, h: 1 }); hi(0, y, 1, 2 / N, .3); sh(0, y + t * .5, 1, t * .5, .16); r(0, y + t * .32, 1, 1 / N, { c: 'rgba(0,0,0,.22)', h: .9 });
       const n = o.n || 0, by = y + t, bh = o.bh || .05;
-      if (o.frieze) { r(0, by, 1, o.frieze, { ...m, h: .78 }); }
-      for (let i = 0; i < n; i++) { const w = 1 / n; r((i + .22) * w, by, w * .56, bh, { ...m, h: .92 }); sh((i + .22) * w + w * .4, by, w * .16, bh, .25); }
-      drop(0, by, 1, (o.frieze || 0) + .1, o.dark ?? .55);
+      if (o.frieze) { r(0, by, 1, o.frieze, { ...m, h: .78 }); for (let i = 0; i < n * 3; i++) r((i + .2) / (n * 3), by + bh, .6 / (n * 3), .016, { ...m, h: .86 }); }
+      for (let i = 0; i < n; i++) { const w = 1 / n; r((i + .22) * w, by, w * .56, bh, { ...m, h: .92 }); sh((i + .22) * w + w * .4, by, w * .16, bh, .28); hi((i + .22) * w, by, 1 / N, bh, .2); drop((i + .22) * w, by + bh, w * .56, .02, .4); }
+      drop(0, by, 1, (o.frieze || 0) + .1, o.dark ?? .55); streaks(0, by, 1, (o.frieze || 0) + .16, 12, .1); rust(0, y, 1, t, o.rust ? 30 : 0);
       return by + (o.frieze || 0);
     }
-    // Abstract lettering for a sign band: blocks, never words.
-    function letters(x, y, w, h, m) { let p = x; while (p < x + w - .03) { const lw = .018 + R() * .03; if (R() < .82) r(p, y, lw, h, m); p += lw + .012 + (R() < .15 ? .03 : 0); } }
+    // Abstract lettering for a sign band: blocks, never words. Worn: some strokes have faded.
+    function letters(x, y, w, h, m) { let p = x; while (p < x + w - .03) { const lw = .014 + R() * .024; if (R() < .84) { r(p, y, lw, h, m); if (R() < .5) r(p + lw * .3, y + h * (.25 + .3 * R()), lw * .7, h * .22, { c: 'rgba(0,0,0,.35)' }); } p += lw + .01 + (R() < .15 ? .03 : 0); } }
     function awning(x, y, w, h, o = {}) {
       poly([[x + .02, y], [x + w - .02, y], [x + w, y + h], [x, y + h]], acc('#909090', .95));
       const n = o.stripes ?? 0;
       for (let i = 0; i < n; i += 2) poly([[x + .02 + (w - .04) * i / n, y], [x + .02 + (w - .04) * (i + 1) / n, y], [x + w * (i + 1) / n, y + h], [x + w * i / n, y + h]], acc('#e6e6e6', .95));
       const q = box(x, y, w, h), g = ca.createLinearGradient(0, q[1], 0, q[1] + q[3]);
       g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(0,0,0,.2)'); ca.fillStyle = g; ca.fillRect(...q);
-      r(x, y + h, w, .03, acc('#7a7a7a', .93)); drop(x, y + h + .03, w, .14, .6);
+      streaks(x, y, w, h, 9, .12); for (let i = 1; i < 5; i++) r(x + w * i / 5, y, 1 / N, h, { c: 'rgba(0,0,0,.12)' });       // the frame shows through the canvas
+      r(x, y + h, w, .03, acc('#7a7a7a', .93)); for (let i = 0; i < 16; i++) r(x + w * (i + .5) / 16, y + h + .03, w / 34, .012, acc('#7a7a7a', .9)); drop(x, y + h + .03, w, .14, .6);
     }
     function door(x, y, w, h, o = {}) {
       const m = o.m || trim('#3a2a20', .3, .5);
@@ -184,12 +235,27 @@
       r(x, y, w, h, m);
       const n = o.leaves || 1;
       for (let i = 0; i < n; i++) {
-        const lx = x + w * i / n + .012, lw = w / n - .024;
-        if (o.glazed !== 0) pane(lx, y + .02, lw, h * (o.glazed || .55), o.g);
-        r(lx, y + h * ((o.glazed || .55) + .1), lw, h * .22, { c: 'rgba(0,0,0,.22)', h: m.h - .05 });
+        const lx = x + w * i / n + .012, lw = w / n - .024, gz = o.glazed || .55;
+        if (o.glazed !== 0) { pane(lx, y + .02, lw, h * gz, o.g); sh(lx, y + .02, lw, .012, .4); }
+        r(lx, y + h * (gz + .1), lw, h * .22, { c: 'rgba(0,0,0,.22)', h: m.h - .05 }); hi(lx, y + h * (gz + .1) + h * .22, lw, 1 / N, .12);
         r(x + w * (i + 1) / n - .03, y + h * .55, .012, .05, metal('#c2a560', .5, .3));
+        r(lx, y + h - .05, lw, .04, metal('#8a7a52', .4, .4));                                     // kick plate
       }
-      sh(x, y, w, .03, .4);
+      sh(x, y, w, .03, .4); speck(x, y + h * .7, w, h * .3, 12, .06);
+    }
+    function vent(x, y, w, h) { r(x, y, w, h, metal('#7d8183', .5, .55)); for (let i = 0; i < 5; i++) sh(x + .006, y + h * (i + .3) / 5, w - .012, h * .4 / 5, .5); hi(x, y, w, 1 / N, .2); streaks(x, y + h, w, .1, 4, .2); }
+    function standpipe(x, y) {                      // the fire department connection on the base course
+      r(x - .012, y - .012, .1, .06, metal('#7a2a22', .7, .5)); for (const dx of [.016, .058]) { disc(x + dx, y + .02, .017, metal('#b89a52', .9, .32)); disc(x + dx, y + .02, .008, metal('#5a4a22', .7, .4)); }
+      drop(x - .012, y + .048, .1, .03, .4);
+    }
+    function paper(x, y, w, h) { r(x, y, w, h, trim('#e4dfd2', .3, .7)); for (let i = 0; i < 6; i++) r(x + w * .12, y + h * (.14 + i * .13), w * (.4 + .36 * R()), Math.max(1 / N, h * .04), { c: 'rgba(30,30,30,.55)' }); }
+    function gate(x, y, w, h, o = {}) {             // a rolled-down shutter: ribs, guides, the day's tags
+      const m = metal(o.c || '#6a6e70', .32, .6); r(x, y, w, h, m);
+      const n = Math.round(h / .016); for (let i = 0; i < n; i++) { sh(x, y + h * (i + .55) / n, w, h * .45 / n, .28); r(x, y + h * i / n, w, 1 / N, { h: m.h + .14 }); }
+      for (const gx of [x, x + w - .016]) r(gx, y, .016, h, metal('#3e4244', .5, .5));
+      r(x, y + h - .03, w, .03, metal('#4a4e50', .6, .5)); r(x + w * .5 - .012, y + h - .05, .024, .03, metal('#b9a055', .8, .4));
+      streaks(x, y, w, h, 12, .14); rust(x, y + h * .75, w, h * .25, 26); blot(x, y, w, h, 3, .08);
+      if (o.tags !== 0) { tag(x + w * .08, y + h * .25, w * .5, h * .4); tag(x + w * .45, y + h * .5, w * .5, h * .35); if (R() < .6) tag(x + w * .1, y + h * .62, w * .35, h * .25); }
     }
     function shopGlass(x, y, w, h, o = {}) {       // display window with a bulkhead and a recessed door
       const fr = o.fr || metal('#3b3d40', .42, .45), bk = o.bulk ?? .1;
@@ -197,27 +263,37 @@
       const dw = o.door ? .24 : 0, dx = o.door === 'l' ? x : x + w - dw;
       const gx = o.door === 'l' ? x + dw : x, gw = w - dw;
       if (o.transom) { const n = o.transom; for (let i = 0; i < n; i++) pane(gx + .012 + (gw - .012) * i / n, y + .012, (gw - .012) / n - .012, .09, o.g); }
-      const ty = o.transom ? .11 : 0;
-      pane(gx + .012, y + .012 + ty, gw - .024, h - bk - .024 - ty, o.g);
-      r(gx, y + h - bk, gw, bk, o.bm || trim('#2c2a28', .5, .5)); hi(gx, y + h - bk, gw, 1 / N, .12);
-      // a hint of the display inside
-      for (let i = 0; i < 5; i++) { ca.fillStyle = `rgba(${150 + R() * 90 | 0},${130 + R() * 80 | 0},${100 + R() * 80 | 0},.22)`; const q = box(gx + .03 + R() * (gw - .14), y + h - bk - .05 - R() * .16, .04 + R() * .06, .04 + R() * .12); ca.fillRect(...q); }
-      if (dw) { r(dx, y + ty, dw, h - ty, trim('#17191b', .12, .7)); door(dx + .03, y + ty + .05, dw - .06, h - ty - .05, { m: fr, glazed: .78, g: o.g }); }
+      const ty = o.transom ? .11 : 0, gy = y + .012 + ty, gh = h - bk - .024 - ty;
+      pane(gx + .012, gy, gw - .024, gh, o.g);
+      // what is inside: a back wall falling into shadow, shelves, stock, a lamp or two
+      { const q = box(gx + .012, gy + gh * .35, gw - .024, gh * .65), g = ca.createLinearGradient(0, q[1], 0, q[1] + q[3]); g.addColorStop(0, 'rgba(120,100,80,0)'); g.addColorStop(1, 'rgba(150,125,95,.22)'); ca.fillStyle = g; ca.fillRect(...q); }
+      for (let i = 0; i < 3; i++) r(gx + .03, gy + gh * (.42 + i * .16), gw - .06, 1.5 / N, { c: 'rgba(200,180,150,.2)' });
+      for (let i = 0; i < 26; i++) { const v = 105 + R() * 70; ca.fillStyle = `rgba(${v + R() * 40 | 0},${v * .9 + R() * 24 | 0},${v * .72 + R() * 24 | 0},${.1 + .14 * R()})`; const bw = .012 + R() * .03, bh = .02 + R() * .06, q = box(gx + .03 + R() * (gw - .1), gy + gh * (.42 + .16 * (R() * 3 | 0) + .16) - bh, bw, bh); ca.fillRect(...q); }
+      for (let i = 0; i < 2; i++) { const cx = ox + (gx + gw * (.25 + .5 * i) + (R() - .5) * .08) * N, cy = oy + (gy + gh * .16) * N, g = ca.createRadialGradient(cx, cy, 0, cx, cy, N * .07); g.addColorStop(0, 'rgba(255,225,170,.5)'); g.addColorStop(1, 'rgba(255,225,170,0)'); ca.fillStyle = g; ca.fillRect(cx - N * .07, cy - N * .07, N * .14, N * .14); }
+      // on the glass: a line of lettering, stickers by the door, a menu or a notice
+      if (R() < .7) { let p = gx + .06; const ly = gy + gh * (.1 + .1 * R()); while (p < gx + gw - .1) { const lw = .012 + R() * .02; ca.fillStyle = 'rgba(235,225,200,.5)'; ca.fillRect(...box(p, ly, lw, .028)); p += lw + .008; } }
+      if (R() < .75) paper(gx + (o.door === 'l' ? .03 : gw - .1), gy + gh * .45, .065, .1);
+      for (let i = 0; i < 3; i++) { ca.fillStyle = ['rgba(170,70,60,.6)', 'rgba(210,195,110,.6)', 'rgba(80,110,160,.6)', 'rgba(220,220,215,.6)', 'rgba(70,130,95,.6)'][R() * 5 | 0]; ca.fillRect(...box(gx + .02 + R() * (gw - .08), gy + gh * (.8 + .14 * R()), .012 + .012 * R(), .01 + .008 * R())); }
+      r(gx, y + h - bk, gw, bk, o.bm || trim('#2c2a28', .5, .5)); hi(gx, y + h - bk, gw, 1.5 / N, .14); sh(gx, y + h - bk * .45, gw, 1 / N, .3); speck(gx, y + h - bk, gw, bk, 30, .06);
+      streaks(gx, y + h - bk, gw, bk, 6, .14); if (R() < .5) tag(gx + R() * gw * .5, y + h - bk * .9, gw * .3, bk * .8);
+      if (dw) { r(dx, y + ty, dw, h - ty, trim('#17191b', .12, .7)); door(dx + .03, y + ty + .05, dw - .06, h - ty - .05, { m: fr, glazed: .78, g: o.g }); for (let i = 0; i < 2; i++) { ca.fillStyle = ['rgba(220,220,215,.6)', 'rgba(170,70,60,.6)'][i]; ca.fillRect(...box(dx + .05 + R() * (dw - .13), y + ty + .3 + R() * .14, .016, .011)); } }
       sh(x, y, w, .035, .45);
     }
     function fireEscape() {                        // one bay of iron balcony and the stair down to it
-      const iron = metal('#1f1f21', .98, .6), gh = { c: 'rgba(0,0,0,.2)' };
+      const iron = metal('#232221', .98, .62), gh = { c: 'rgba(0,0,0,.2)' };
       line(.69, 0, .345, .82, .011, gh); line(.75, 0, .405, .82, .011, gh);
-      line(.644, 0, .30, .82, .012, iron); line(.704, 0, .36, .82, .012, iron);
-      for (let i = 0; i < 9; i++) { const t = i / 9; line(.644 - .344 * t, .82 * t, .704 - .344 * t, .82 * t, .008, iron); }
-      line(.72, .84, .644, 1, .012, iron); line(.78, .84, .704, 1, .012, iron);
-      drop(0, .86, 1, .1, .4);
-      r(0, .82, 1, .035, iron); hi(0, .82, 1, 1 / N, .2);
-      r(0, .56, 1, .014, iron);
-      for (let i = 0; i < 17; i++) r(.012 + i / 17, .56, .009, .26, iron);
-      for (let i = 0; i < 17; i++) sh(.03 + i / 17, .62, .008, .22, .12);
+      line(.644, 0, .30, .82, .011, iron); line(.704, 0, .36, .82, .011, iron);
+      for (let i = 0; i < 9; i++) { const t = i / 9; line(.644 - .344 * t, .82 * t, .704 - .344 * t, .82 * t, .007, iron); }
+      line(.72, .84, .644, 1, .011, iron); line(.78, .84, .704, 1, .011, iron);
+      // the platform is a grating of flat bars: from the street its edge, the slat ends, the striped shadow under it
+      for (let i = 0; i < 25; i++) sh(i / 25, .862, .022, .1 - .03 * (i % 3), .22);
+      r(0, .82, 1, .01, iron); r(0, .846, 1, .008, iron); for (let i = 0; i < 34; i++) r(i / 34, .83, .012, .016, iron); hi(0, .82, 1, 1 / N, .22);
+      r(0, .56, 1, .012, iron); r(0, .69, 1, .006, iron);
+      for (let i = 0; i < 17; i++) r(.012 + i / 17, .56, .008, .26, iron);
+      for (let i = 0; i < 17; i++) sh(.03 + i / 17, .62, .008, .22, .1);
+      rust(0, .56, 1, .3, 40); rust(.3, 0, .45, .82, 22); streaks(0, .86, 1, .14, 6, .16, '110,52,24');
     }
-    function louvres(x, y, w, h, m, n = 12) { r(x, y, w, h, m); for (let i = 0; i < n; i++) { sh(x, y + h * (i + .55) / n, w, h * .45 / n, .5); r(x, y + h * i / n, w, 1 / N, { h: m.h + .15 }); } }
+    function louvres(x, y, w, h, m, n = 12) { r(x, y, w, h, m); for (let i = 0; i < n; i++) { sh(x, y + h * (i + .55) / n, w, h * .45 / n, .5); r(x, y + h * i / n, w, 1 / N, { h: m.h + .15 }); } streaks(x, y, w, h, 5, .1); }
 
     // ============================================================ prewar brick and limestone
     const LIME = '#cfc5b1';
@@ -228,7 +304,7 @@
       for (let alt = 0; alt < 2; alt++) {
         cell(0 + alt * 4, row, 1, () => {           // A: a pair of double-hung windows, stone lintel and sill
           brick(); const fr = trim(frames[0], .3, .6), st = trim(LIME);
-          for (const x of [.13, .63]) { lintel(x, .2, .24, .05, st); r(x + .1, .14, .04, .06, { ...st, h: .86 }); win(x, .2, .24, .54, { fr, bars: [.5], ac: alt && x < .5 }); sill(x, .74, .24, st); }
+          for (const x of [.13, .63]) { lintel(x, .2, .24, .05, st); r(x + .1, .14, .04, .06, { ...st, h: .86 }); win(x, .2, .24, .54, { fr, bars: [.5], ac: alt && x < .5, open: alt && x > .5 ? 1 : 0 }); sill(x, .74, .24, st); }
         });
         cell(1 + alt * 4, row, 2, () => {           // B: a wide three-light window in a stone surround
           brick(); const fr = trim(frames[1], .3, .5), st = trim(LIME);
@@ -237,19 +313,19 @@
         });
         cell(2 + alt * 4, row, 3, () => {           // C: a single window under a soldier-course head
           brick(); const fr = trim(frames[2], .3, .6), st = trim('#bdb09a');
-          r(.31, .125, .38, .075, wall('#b2b2b2', .66)); for (let i = 0; i < 13; i++) r(.31 + .38 * i / 13, .125, 1 / N, .075, { c: 'rgba(0,0,0,.25)', h: .58 });
-          win(.35, .2, .3, .56, { fr, cols: 2, bars: [.5], ac: alt }); sill(.35, .76, .3, st);
+          r(.31, .125, .38, .075, asBrick(wall('#b2b2b2', .66))); for (let i = 0; i < 13; i++) r(.31 + .38 * i / 13, .125, 1 / N, .075, { c: 'rgba(0,0,0,.25)', h: .58 });
+          win(.35, .2, .3, .56, { fr, cols: 2, bars: [.5], open: alt ? 3 : 0, box: alt }); sill(.35, .76, .3, st);
         });
         cell(3 + alt * 4, row, 4, () => {           // D: a joined pair over a terracotta panel
           brick(); const fr = trim(frames[3], .3, .5), tc = trim('#b89c78', .7);
           r(.15, .15, .7, .05, { ...tc, h: .8 }); r(.41, .2, .18, .5, { ...tc, h: .7 });
-          for (const x of [.19, .59]) win(x, .2, .22, .5, { fr, bars: [.38], ac: alt && x > .5 });
+          for (const x of [.19, .59]) win(x, .2, .22, .5, { fr, bars: [.38], ac: alt && x > .5, box: alt && x < .5 });
           sill(.17, .7, .66, tc, .03);
           r(.19, .78, .62, .15, { ...tc, h: .66 }); poly([[.5, .79], [.6, .855], [.5, .92], [.4, .855]], { ...tc, c: '#a38763', h: .74 });
           for (const x of [.25, .75]) poly([[x, .81], [x + .05, .855], [x, .9], [x - .05, .855]], { ...tc, c: '#a38763', h: .74 });
         });
       }
-      const base = () => { stone(trim(LIME, .68), { rust: 1, course: .142, len: .5 }); r(0, 0, 1, .06, trim('#d6cdb9', .9)); hi(0, 0, 1, 1 / N, .3); drop(0, .06, 1, .07, .5); };
+      const base = () => { stone(trim(LIME, .68), { rust: 1, course: .142, len: .5 }); r(0, 0, 1, .06, trim('#d6cdb9', .9)); hi(0, 0, 1, 1 / N, .3); drop(0, .06, 1, .07, .5); streaks(0, .06, 1, .3, 8, .1); drop(0, .9, 1, .1, -.0); const q = box(0, .86, 1, .14), g = ca.createLinearGradient(0, q[1], 0, q[1] + q[3]); g.addColorStop(0, 'rgba(20,16,12,0)'); g.addColorStop(1, 'rgba(20,16,12,.3)'); ca.fillStyle = g; ca.fillRect(...q); };
       cell(8, row, 5, () => { base(); r(.05, .1, .9, .86, trim('#1b1c1e', .12)); r(.05, .1, .9, .1, acc('#8a8a8a', .5)); letters(.12, .125, .7, .05, acc('#f2f2f2', .56)); shopGlass(.05, .2, .9, .76, { door: 'r' }); awning(.02, .2, .96, .19, { stripes: 8 }); });
       cell(9, row, 6, () => { base(); r(.05, .1, .9, .86, trim('#1b1c1e', .12)); r(.05, .1, .9, .13, acc('#909090', .56)); letters(.1, .135, .78, .06, acc('#f4f4f4', .62)); hi(.05, .1, .9, 1 / N, .2); drop(.05, .23, .9, .05, .5); shopGlass(.05, .23, .9, .73, { door: 'l', transom: 4, fr: trim('#2d3a33', .42, .5) }); });
       cell(10, row, 7, () => {                      // the apartment entrance: stone arch, canopy, timber doors
@@ -258,7 +334,7 @@
         r(.08, .3, .84, .045, acc('#909090', 1)); hi(.08, .3, .84, 1 / N, .25); drop(.08, .345, .84, .12, .55);
         for (const x of [.12, .84]) { r(x, .5, .04, .09, metal('#2a2a2a', .8)); r(x + .008, .52, .024, .05, glass('#e8c98a', .8)); }
       });
-      cell(11, row, 8, () => { base(); for (const x of [.14, .58]) { win(x, .22, .28, .3, { fr: trim('#2a2a2a', .3), cols: 2 }); for (let i = 1; i < 6; i++) r(x + .28 * i / 6, .22, .008, .3, metal('#1c1c1c', .5)); sill(x, .52, .28, trim(LIME)); } r(.3, .72, .4, .2, metal('#2b2b2b', .3, .7)); for (let i = 0; i < 9; i++) r(.3 + .4 * i / 9, .72, 1 / N, .2, { c: 'rgba(0,0,0,.5)' }); });
+      cell(11, row, 8, () => { base(); for (const x of [.14, .58]) { win(x, .22, .28, .3, { fr: trim('#2a2a2a', .3), cols: 2 }); for (let i = 1; i < 6; i++) r(x + .28 * i / 6, .22, .008, .3, metal('#1c1c1c', .5)); sill(x, .52, .28, trim(LIME)); } r(.3, .72, .4, .2, metal('#2b2b2b', .3, .7)); for (let i = 0; i < 9; i++) r(.3 + .4 * i / 9, .72, 1 / N, .2, { c: 'rgba(0,0,0,.5)' }); standpipe(.06, .66); vent(.78, .64, .14, .08); tag(.02, .78, .26, .14); streaks(0, .6, 1, .4, 8, .1); });
       cell(12, row, 9, () => {                      // crown: top-floor windows under a bracketed stone cornice
         brick(); const st = trim(LIME);
         r(0, 0, 1, .035, { ...st, h: .9 }); const y = cornice(.11, .085, st, { n: 9, bh: .045, frieze: .075 });
@@ -283,7 +359,9 @@
     function brownstone(row) {
       PANE.brownstone = [[.29, .2, .42, .62], [.3, .2, .4, .6], [.3, .22, .4, .58], [.29, .2, .42, .6]];
       PAIR.brownstone = [[0, 1], [0, 1], [0, 1], [0, 1]];
-      const bs = () => stone(wall('#c4c4c4', .62, .85), { course: .2, len: .6, groove: .03 });
+      const bs = () => { stone(wall('#c4c4c4', .62, .85), { course: .2, len: .6, groove: .04, rust: true, vary: 1.7 });
+        for (let i = 0; i < 5; i++) { const x = .08 + R() * .7, y = R() * .9, w = .05 + R() * .12, h = .03 + R() * .07; r(x, y, w, h, { c: 'rgba(255,230,205,.1)', h: .55 }); sh(x, y, w, 1.5 / N, .25); sh(x, y, 1.5 / N, h, .18); }
+        streaks(0, 0, 1, 1, 10, .1); };
       const tr = (h = .78) => wall('#d2d2d2', h, .8), dk = (h = .7) => wall('#b0b0b0', h, .85);
       for (let alt = 0; alt < 2; alt++) {
         cell(0 + alt * 4, row, 1, () => {           // A: brownstone, a bracketed hood over each window
@@ -377,7 +455,7 @@
       const shop = (c, seed, o) => cell(c, row, seed, () => {
         column(); r(.085, .1, .83, .9, trim('#151617', .12));
         if (o.sign) { r(.085, .1, .83, .09, acc('#8c8c8c', .5)); letters(.14, .122, .7, .045, acc('#f2f2f2', .56)); }
-        if (o.dock) { r(.1, .14, .8, .64, metal('#55585a', .3, .6)); for (let i = 0; i < 16; i++) r(.1, .14 + .64 * i / 16, .8, 1 / N, { c: 'rgba(0,0,0,.4)', h: .22 }); r(.085, .78, .83, .22, metal('#3a3b3c', .7, .6)); for (let i = 0; i < 3; i++) hi(.085, .78 + i * .073, .83, 1 / N, .2); }
+        if (o.dock) { gate(.1, .14, .8, .64, { c: '#55585a' }); r(.085, .78, .83, .22, metal('#3a3b3c', .7, .6)); for (let i = 0; i < 3; i++) hi(.085, .78 + i * .073, .83, 1 / N, .2); }
         else shopGlass(.085, o.sign ? .19 : .1, .83, o.sign ? .81 : .9, { door: o.door, transom: 3, fr: trim('#22262a', .42, .5), bulk: .12 });
       });
       shop(8, 5, { sign: 1, door: 'r' }); shop(9, 6, { door: null }); shop(10, 7, { door: 'l', sign: 1 }); shop(11, 8, { dock: 1 });
@@ -572,7 +650,7 @@
         r(0, .14, 1, .07, acc('#8c8c8c', 1)); letters(.34, .16, .32, .03, acc('#f4f4f4', 1)); hi(0, .14, 1, 1 / N, .25); drop(0, .21, 1, .12, .55);
         for (const x of [0, .9]) { r(x, .8, .1, .13, trim('#8a877f', .9)); r(x + .01, .74, .08, .07, trim('#3c5a36', .95, .9)); }
       });
-      cell(11, row, 8, () => { base(); r(.08, .16, .84, .84, trim('#141516', .1)); r(.1, .18, .8, .4, metal('#6f7376', .3, .6)); for (let i = 0; i < 10; i++) r(.1, .18 + .4 * i / 10, .8, 1 / N, { c: 'rgba(0,0,0,.4)', h: .22 }); drop(.1, .58, .8, .3, .5); });
+      cell(11, row, 8, () => { base(); r(.08, .16, .84, .84, trim('#141516', .1)); gate(.1, .18, .8, .4, { c: '#6f7376' }); standpipe(.02, .7); drop(.1, .58, .8, .3, .5); });
       cell(12, row, 9, () => { wb(); r(0, 0, 1, .035, alu); hi(0, 0, 1, 1 / N, .3); drop(0, .035, 1, .04, .35); r(0, .22, 1, .03, cs); drop(0, .25, 1, .04, .3); win(.16, .36, .68, .44, { fr: alu, cols: 3, fw: .012 }); sill(.16, .8, .68, cs, .022); streaks(0, .04, 1, .2, 16, .1); });
       cell(13, row, 10, () => { wb(); r(0, 0, 1, .22, wall('#b0b0b0', .62, .6)); r(0, 0, 1, .035, cs); hi(0, 0, 1, 1 / N, .3); r(0, .22, 1, .02, cs); drop(0, .24, 1, .04, .3); win(.1, .36, .46, .44, { fr: alu, cols: 2, fw: .012 }); win(.68, .36, .2, .44, { fr: alu, bars: [.6], fw: .012 }); streaks(0, .04, 1, .2, 16, .1); });
       cell(14, row, 11, wb); cell(15, row, 12, wb);
@@ -581,39 +659,77 @@
     prewar(0); brownstone(1); castiron(2); deco(3); curtain(4); glassTower(5); whitebrick(6);
 
     // ---- pack: albedo + tint mask, and normal (from the height drawing) + roughness + surface class
-    const ia = ca.getImageData(0, 0, W, H).data, ih = ch.getImageData(0, 0, W, H).data, id = cd.getImageData(0, 0, W, H).data;
-    const alb = new Uint8Array(W * H * 4), dat = new Uint8Array(W * H * 4), S = 3.2;
-    for (let y = 0; y < H; y++) {
-      const y0 = Math.floor(y / N) * N, ym = Math.max(y0, y - 1), yp = Math.min(y0 + N - 1, y + 1);
-      for (let x = 0; x < W; x++) {
-        const i = (y * W + x) * 4, x0 = Math.floor(x / N) * N;
+    const ia = new Uint32Array(ca.getImageData(0, 0, W, H).data.buffer), ih = ch.getImageData(0, 0, W2, H2).data, id = cd.getImageData(0, 0, W2, H2).data;
+    const alb = new Uint8Array(W * H * 4), a32 = new Uint32Array(alb.buffer), dat = new Uint8Array(W2 * H2 * 4), S = 3.2 * M, n = N / M;
+    for (let y = 0; y < H; y++) { const r2 = (y / M | 0) * W2; for (let x = 0, i = y * W; x < W; x++, i++) a32[i] = (ia[i] & 0xffffff) | (id[(r2 + (x / M | 0)) * 4 + 2] << 24); }
+    for (let y = 0; y < H2; y++) {
+      const y0 = Math.floor(y / n) * n, ym = Math.max(y0, y - 1), yp = Math.min(y0 + n - 1, y + 1);
+      for (let x = 0; x < W2; x++) {
+        const i = (y * W2 + x) * 4, x0 = Math.floor(x / n) * n;
         // Bays repeat sideways: wrap inside the cell. Storeys differ: clamp.
-        const xm = x0 + (x - x0 + N - 1) % N, xp = x0 + (x - x0 + 1) % N;
-        const dx = (ih[(y * W + xp) * 4] - ih[(y * W + xm) * 4]) / 255 * S, dy = (ih[(yp * W + x) * 4] - ih[(ym * W + x) * 4]) / 255 * S;
+        const xm = x0 + (x - x0 + n - 1) % n, xp = x0 + (x - x0 + 1) % n;
+        const dx = (ih[(y * W2 + xp) * 4] - ih[(y * W2 + xm) * 4]) / 255 * S, dy = (ih[(yp * W2 + x) * 4] - ih[(ym * W2 + x) * 4]) / 255 * S;
         const l = 1 / Math.hypot(dx, dy, 1);
-        alb[i] = ia[i]; alb[i + 1] = ia[i + 1]; alb[i + 2] = ia[i + 2]; alb[i + 3] = id[i + 2];
         dat[i] = 127.5 - dx * l * 127.5; dat[i + 1] = 127.5 + dy * l * 127.5; dat[i + 2] = id[i]; dat[i + 3] = id[i + 1];
       }
     }
-    const tex = (d, srgb) => {
+    const tex = (d, srgb, W = COLS * N, H = ROWS * N) => {
       const t = new T.DataTexture(d, W, H, T.RGBAFormat, T.UnsignedByteType);
       if (srgb) t.encoding = T.sRGBEncoding;
-      t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8;
+      t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = srgb ? 8 : 2;
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
     };
-    return { albedo: tex(alb, true), data: tex(dat, false), N, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
+    return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail: fine(), noise: noise(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
+  }
+
+  // ---------------------------------------------------------------- the fine layer
+  // One small tiling texture, mapped in metres: r = brick by brick tone (1 in the mortar joints),
+  // gb = the normal of the brickwork (recessed joints, uneven faces), a = a mineral grain for stone,
+  // render and paint. 8 stretchers by 24 courses of a modular brick: 1.626 m square.
+  const FINE = 512, FINE_M = 1.626;
+  function fine() {
+    const n = FINE, R = rng(4217), d = new Uint8Array(n * n * 4), hgt = new Float32Array(n * n), BW = n / 8, CH = n / 24, J = n * .0034;
+    const L = 64, lat = Float32Array.from({ length: L * L }, () => R()), sm = t => t * t * (3 - 2 * t);
+    const vn = (x, y, f) => { x *= f / n * L; y *= f / n * L; const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j), P = f * L, at = (a, b) => lat[((a % P + P) % L) + ((b % P + P) % L) * L] * 1;
+      return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+    const tone = Float32Array.from({ length: 8 * 24 }, () => { const t = (R() + R() + R()) / 3, k = R(); return k < .07 ? .08 + .2 * R() : k > .94 ? .8 + .2 * R() : .18 + .64 * t; });
+    const tilt = Float32Array.from({ length: 8 * 24 * 2 }, () => R() - .5), chip = Float32Array.from({ length: 8 * 24 }, () => R());
+    const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let y = 0; y < n; y++) {
+      const j = Math.floor(y / CH), fy = y - j * CH;
+      for (let x = 0; x < n; x++) {
+        const xo = x + (j & 1) * BW / 2, bi = Math.floor(xo / BW), fx = xo - bi * BW, b = j * 8 + (bi & 7), i = y * n + x;
+        const n1 = vn(x, y, 1), n2 = vn(x + 37, y + 91, 2), spk = R();
+        // the arris is never a ruled line: it wanders, and one brick in five has lost a corner
+        let e = Math.min(fx, BW - fx, fy, CH - fy) + (n2 - .5) * 1.6;
+        if (chip[b] < .2) e = Math.min(e, Math.hypot(fx - (chip[b] < .1 ? 0 : BW), fy - (tilt[b * 2] > 0 ? 0 : CH)) - 3.5 - 20 * chip[b]);
+        const m = ss(J - .9, J + .9, e);
+        const t = Math.max(0, Math.min(1, tone[b] + (n1 - .5) * .25 + (spk - .5) * .12));
+        d[i * 4] = Math.round(255 * (m * t * .75 + (1 - m) * (.96 + .04 * spk)));
+        hgt[i] = m * (.72 + .12 * (n1 - .5) + .16 * (spk - .5) + (fx / BW - .5) * tilt[b * 2] * .16 + (fy / CH - .5) * tilt[b * 2 + 1] * .2) + (1 - m) * (.22 + .1 * spk);
+        const g = .5 + (vn(x, y, 4) - .5) * .5 + (n2 - .5) * .34 + (spk - .5) * .3 + (spk > .985 ? -.3 : 0);
+        d[i * 4 + 3] = Math.round(255 * Math.max(0, Math.min(1, g)));
+      }
+    }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const i = y * n + x, dx = (hgt[y * n + (x + 1) % n] - hgt[y * n + (x + n - 1) % n]) * 2.6, dy = (hgt[((y + 1) % n) * n + x] - hgt[((y + n - 1) % n) * n + x]) * 2.6, l = 1 / Math.hypot(dx, dy, 1);
+      d[i * 4 + 1] = 127.5 - dx * l * 127.5; d[i * 4 + 2] = 127.5 - dy * l * 127.5;
+    }
+    const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.UnsignedByteType);
+    t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 2;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
   }
 
   function init(o = {}) {
     if (A && !o.size) return A;
     const small = o.tier ? o.tier === 'mobile' : (Math.min(innerWidth, innerHeight) < 760 || (navigator.deviceMemory || 8) <= 4);
-    const N = o.size ? o.size / COLS : small ? 64 : 128;
+    const N = o.size ? o.size / COLS : small ? 64 : 256;
     if (A && A.N === N) return A;
     const old = A, t0 = performance.now(); A = paint(N); A.ms = Math.round(performance.now() - t0);
-    if (old) { old.albedo.dispose(); old.data.dispose(); }
+    if (old) { old.albedo.dispose(); old.data.dispose(); old.detail.dispose(); }
     return A;
   }
-  const info = () => { init(); const bytes = Math.round(A.W * A.H * 4 * 4 / 3) * 2; return { atlases: 2, width: A.W, height: A.H, cell: A.N, bytes, mb: +(bytes / 1048576).toFixed(1), ms: A.ms }; };
+  const info = () => { init(); const bytes = Math.round((A.W * A.H * (1 + 1 / (A.M * A.M)) + FINE * FINE) * 4 * 4 / 3); return { atlases: 3, width: A.W, height: A.H, cell: A.N, data: [A.W / A.M, A.H / A.M], fine: FINE, bytes, mb: +(bytes / 1048576).toFixed(1), ms: A.ms }; };
 
   // ---------------------------------------------------------------- shader
   const VERT_HEAD = `
@@ -633,11 +749,11 @@
   `;
   const FRAG_HEAD = `
     varying vec4 vFP; varying vec3 vFTint;
-    uniform vec2 fScale; uniform vec4 fGrid, fKind, fAlt, fGl, fTime, fShop;
+    uniform vec2 fScale; uniform vec4 fGrid, fKind, fAlt, fGl, fTime, fShop, fDet; uniform sampler2D fFine, fNoise;
     uniform vec4 fPane[4]; uniform vec4 fPair[4];
     vec3 fH(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yxx) * q.zyx); }
-    float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-      return mix(mix(fH(i).x, fH(i + vec2(1., 0.)).x, f.x), mix(fH(i + vec2(0., 1.)).x, fH(i + vec2(1., 1.)).x, f.x), f.y); }
+    // value noise from a 64 x 64 table: one lookup where four hashes were
+    float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return texture2DLodEXT(fNoise, (i + f + .5) * .015625, 0.).r; }
     vec3 fAccent(float h) { h *= 9.;
       return h < 1. ? vec3(.04, .2, .1) : h < 2. ? vec3(.4, .035, .05) : h < 3. ? vec3(.03, .06, .2) : h < 4. ? vec3(.025, .025, .028) :
         h < 5. ? vec3(.58, .07, .04) : h < 6. ? vec3(.72, .47, .05) : h < 7. ? vec3(.04, .23, .28) : h < 8. ? vec3(.5, .47, .4) : vec3(.3, .12, .03); }
@@ -660,8 +776,9 @@
     float shopId = floor(sb / fGl.z);
     vec3 shop = fH(vec2(shopId, fseed + 7.));
     float cell = style, kind = 0.;
-    bool tall = floors >= 1.5;
-    if (tall && fc.y > ftop - 1.) { kind = 2.; cell = 12. + mod(style0 + floor(vFR.w * 2.), 2.); ff.y = clamp(fc.y - (ftop - 1.), 0., 1.); }
+    bool tall = floors >= 1.5, blank = floors < .5;          // no storeys: a lot-line wall, ftop its height in storeys
+    if (blank) { kind = 4.; cell = 15.; }
+    else if (tall && fc.y > ftop - 1.) { kind = 2.; cell = 12. + mod(style0 + floor(vFR.w * 2.), 2.); ff.y = clamp(fc.y - (ftop - 1.), 0., 1.); }
     else if (flev < .5) {
       kind = 1.;
       cell = mod(sb + 1., fGl.w + floor(vFR.w * 3.)) < 1. ? 10. : shop.x < fShop.x ? 8. : shop.x < fShop.y ? 9. : 11.;
@@ -686,43 +803,149 @@
     vec3 accent = fAccent(shop.y) * .7 + .012;
     vec3 fcol = falb.rgb * mix(vec3(1.), vFTint * ${(1 / WALL_LIN).toFixed(3)}, wTint);
     fcol = mix(fcol, accent * falb.rgb * ${(1 / ACC_LIN).toFixed(3)}, wAcc);
+    float n1 = fN(fc * vec2(2.7, .22) + fseed), n2 = fN(fc * vec2(.45, .6) + fseed * 1.7);
 
+    // ---- the fine layer, in metres: bricks at their real size, the grain of stone and paint.
+    // It fades out as a pixel grows past a few centimetres of wall, so nothing shimmers far off.
+    vec2 fmS = vec2(fDet.z, vFP.w), fm = fc * fmS;
+    float mpp = max(length(fdx * fmS), length(fdy * fmS));
+    #ifdef FAC_LITE
+      const float fnear = 0.;                                  // a far copy: no bricks, no rooms (the branches fall away)
+    #else
+      float fnear = 1. - smoothstep(.008, .026, mpp);
+    #endif
+    float bsc = fDet.w * (.94 + .12 * vFR.y) * ${(1 / FINE_M).toFixed(4)};
+    vec4 fine = vec4(.5, .5, .5, .5);                          // far walls skip the lookup altogether
+    if (fnear > .002 && glass < .99) fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
+    float isBrick = masonry * (1. - smoothstep(.02, .09, fdat.a)), parge = 0.;
+    if (blank) {
+      // What a lot-line wall keeps: the render where a lower neighbour stood, an old painted sign,
+      // a leader pipe, a vent or two, the anchor plates of the floor beams.
+      float wh = ftop * vFP.w, gh = (.14 + .22 * vFR.x) * wh * step(.55, vFR.w);
+      // always: brick relaid in patches over the years, soot washed down from the coping
+      vec2 pt = vec2(fm.x / 4.3 + vFR.y * 9., fm.y / 2.9 + vFR.x * 5.); vec3 ph = fH(floor(pt) + fseed * .7); vec2 pq = fract(pt);
+      float patchM = step(ph.x, .45) * step(.1 + .3 * ph.y, pq.x) * step(pq.x, .6 + .35 * ph.z) * step(.12, pq.y) * step(pq.y, .5 + .45 * ph.y);
+      fcol *= 1. + patchM * (ph.z - .45) * .5; fcol = mix(fcol, fcol.gbr * 1.2 + fcol * .5, patchM * .12 * ph.y);
+      fcol *= 1. - (.3 + .5 * n1) * (1. - smoothstep(0., 3.5 + 4. * n2, wh - fm.y)) * .6;
+      parge = smoothstep(0., .35, gh + (n2 - .5) * 1.6 + (fine.a - .5) * .5 - fm.y);
+      fcol = mix(fcol, mix(fcol, vec3(.4, .385, .36), .72) * (.8 + .4 * n1) * (.94 + .12 * fine.a) * (.88 + .24 * fN(fm * vec2(1.9, 1.3) + fseed * 3.)), parge * .92);
+      float tx = fm.x / 12. + vFR.z * 7.; vec3 sg = fH(vec2(floor(tx), fseed + 5.)); vec2 sp = vec2(fract(tx) * 12., fm.y - max(gh + 1., wh * (.38 + .3 * sg.y)));
+      float sh_ = 2.6 + 2.4 * sg.z, inSign = step(1., sp.x) * step(sp.x, 11.) * step(0., sp.y) * step(sp.y, sh_) * step(sg.x, .6) * step(sp.y + 1.5, wh - fm.y + sp.y);
+      float wear = clamp(.25 + .5 * n2 + .6 * (fine.r - .55), 0., 1.) * (.5 + .5 * fnear) + .3 * (1. - fnear);
+      vec3 paintC = sg.y < .3 ? vec3(.5, .46, .36) : sg.y < .55 ? vec3(.03, .03, .035) : sg.y < .8 ? vec3(.2, .04, .03) : vec3(.07, .12, .2);
+      fcol = mix(fcol, paintC, inSign * wear * .75);
+      vec2 lt = vec2(sp.x * 1.25, sp.y / sh_ * 2.4); vec3 lh = fH(floor(lt) + sg.xy * 31.);
+      float glyph = step(.3, lh.x) * step(abs(fract(lt.x) - .5), .34) * step(abs(fract(lt.y) - .5), .3) * step(abs(lt.y - 1.2), 1.) * step(1.6, sp.x) * step(sp.x, 10.4);
+      fcol = mix(fcol, mix(vec3(.55, .52, .44), vec3(.5, .1, .06), step(.8, sg.z)), inSign * glyph * wear * .7);
+      float pipe = step(abs(fract(fm.x / 9. + vFR.w) - .5) * 9., .055);
+      vec2 vt = vec2(fm.x / 4.7 + vFR.x * 3., fm.y / vFP.w); vec3 vh = fH(floor(vt) + fseed); vec2 vq = (fract(vt) - vec2(.5, .62)) * vec2(4.7, vFP.w);
+      float ventM = step(vh.x, .14) * step(abs(vq.x), .28) * step(abs(vq.y), .2) * step(1., vt.y);
+      float plate = step(length(vec2((fract(fm.x / 2.7 + vFR.y) - .5) * 2.7, (fract(fm.y / vFP.w) - .93) * vFP.w)), .085) * step(.5, vt.y);
+      fcol = mix(fcol, vec3(.035, .033, .03), max(pipe * .9, max(plate, ventM * (.6 + .4 * step(.5, fract(vq.y * 16.))))));
+      fcol *= 1. - .3 * (1. - smoothstep(0., .3, abs(fract(fm.x / 9. + vFR.w) - .5) * 9. - .055)) * (.4 + .6 * n1) * (1. - pipe);
+      isBrick *= (1. - parge) * (1. - inSign * wear * .35);
+    }
+    float isStone = masonry - isBrick;
+    float bt = .5, mort = 0.;
+    if (fnear > .002 && glass < .99) {
+      bt = fine.r * 1.3333; mort = smoothstep(1.06, 1.22, bt) * (1. - .7 * fShop.w); bt = min(bt, 1.);
+      vec3 bcol = fcol * (.72 + .56 * bt) * mix(vec3(.9, .97, 1.1), vec3(1.08, 1., .9), bt);
+      vec3 mcol = mix(vec3(.3, .27, .22), fcol, .38) * mix(1., 1.7, smoothstep(.66, .72, n2) * step(.5, vFR.x));    // patches repointed
+      fcol = mix(fcol, mix(bcol, mcol, mort), isBrick * fnear * fDet.x);
+      fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y * (1. - .65 * parge) + fmetal * .18);
+    }
+    // salts bloom where water gets into brickwork
+    fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * (1. - smoothstep(.25, .55, n2)));
+
+    // Everything from here to the weather concerns glass alone, so masonry skips it.
+    float typical = step(kind, .5), office = fKind.x, blind = 0., curt = 0., cover = 0., rIn = .6;
+    vec4 pn = vec4(0., 0., 1., 1.); vec2 pp = ff; vec3 wr = vec3(.5), coverCol = vec3(.5), rc = vec3(.4);
+    // (walls stand upright and are flat, so the frame needs no normalising; the derivatives that tell
+    // which way the bays run are taken out here, so the branch below is a real one)
+    vec3 fNv = vNormal, fUpv = viewMatrix[1].xyz, fTv = cross(fUpv, fNv);
+    float fsx = -sign(dot(dFdx(vViewPosition), fTv) * fdx.x + dot(dFdy(vViewPosition), fTv) * fdy.x);
+    if (glass > .001) {
     // the window this fragment belongs to (typical floors only): blinds, curtains, what is inside
-    vec4 pn = style < .5 ? fPane[0] : style < 1.5 ? fPane[1] : style < 2.5 ? fPane[2] : fPane[3];
+    pn = style < .5 ? fPane[0] : style < 1.5 ? fPane[1] : style < 2.5 ? fPane[2] : fPane[3];
     vec4 pr = style < .5 ? fPair[0] : style < 1.5 ? fPair[1] : style < 2.5 ? fPair[2] : fPair[3];
     float pxo = ff.x - pn.x, widx = 0.;
     if (pr.x > 0.) { widx = clamp(floor(pxo / pr.x), 0., pr.y - 1.); pxo -= widx * pr.x; }
-    vec2 pp = kind < .5 ? vec2(pxo / pn.z, (ff.y - pn.y) / pn.w) : ff;
-    vec3 wr = fH(vec2(fbay * 3. + widx, flev) + fseed * vec2(.91, .53));
-    float typical = step(kind, .5);
-    float office = fKind.x;
+    pp = kind < .5 ? vec2(pxo / pn.z, (ff.y - pn.y) / pn.w) : ff;
+    wr = fH(vec2(fbay * 3. + widx, flev) + fseed * vec2(.91, .53));
     float hasBlind = step(wr.x, fAlt.z);
     float bdrop = hasBlind * mix(mix(.12, .95, wr.y * wr.y * wr.y), .1 + .35 * wr.y, office);
     // offices set their blinds floor by floor
     bdrop = mix(bdrop, hasBlind * (.08 + .3 * flr.y), office * .6);
-    float blind = step(1. - bdrop, pp.y);
+    blind = step(1. - bdrop, pp.y);
     vec3 blindCol = mix(vec3(.7, .67, .6), vec3(.5, .52, .53), step(.72, wr.z));
     blindCol *= .84 + .16 * mix(.5, .5 + .5 * sin(pp.y * pn.w * 250.), (1. - smoothstep(.003, .009, fg)) * step(wr.z, .5));
     float hasCurt = step(wr.z, fAlt.w) * (1. - office);
     float cw = .1 + .22 * room.y;
-    float curt = hasCurt * step(.5 - cw, abs(pp.x - .5)) * (1. - blind);
+    curt = hasCurt * step(.5 - cw, abs(pp.x - .5)) * (1. - blind);
     vec3 curtCol = wr.y < .45 ? vec3(.8, .78, .72) : wr.y < .7 ? vec3(.62, .55, .42) : wr.y < .85 ? vec3(.36, .2, .17) : vec3(.3, .36, .42);
     curtCol *= .8 + .2 * step(.5, fract(pp.x * 14.));
-    float cover = max(blind, curt) * glass * typical * det * (.95 - .8 * fGl.x);
-    vec3 coverCol = mix(curtCol, blindCol, blind);
+    cover = max(blind, curt) * glass * typical * det * (.95 - .8 * fGl.x);
+    coverCol = mix(curtCol, blindCol, blind);
     fcol = mix(fcol, coverCol * .5 * mix(vec3(1.), vFTint * 1.4 + .2, .5 * fGl.x * wTint), cover * .9);
-    fcol *= 1. + glass * (1. - cover) * det * (wr.x - .5) * (.5 - .4 * fGl.x);
+    fcol *= 1. + glass * (1. - cover) * det * (wr.x - .5) * (.5 - .25 * fGl.x);
+
+    // ---- the room behind the glass: a box the view ray is followed into, so what shows moves with
+    // the eye (ceilings from the street, floors from above). By day it is a faint depth; at night it
+    // is what the lamp lights.
+    // Only where a pixel is under about six centimetres of wall: further off a room is a tone.
+    float troffer = 0.;
+    #ifdef FAC_LITE
+      const float rnear = 0.;
+    #else
+      float rnear = det * (1. - smoothstep(.02, .04, mpp));
+    #endif
+    if (glass * rnear > .02 && kind < 3.5) {
+      vec3 fI = normalize(-vViewPosition);
+      vec3 rd = vec3(dot(fI, fTv) * fsx, dot(fI, fUpv), max(-dot(fI, fNv), .06));
+      vec2 wsz = mix(fmS, vec2(pn.z, pn.w) * fmS, typical);                       // the opening, metres
+      float open_ = max(office, 1. - typical);                                    // offices and shops run on past the frame
+      vec3 ro = vec3(pp * wsz, 0.);
+      float depth = 2.6 + 2.6 * wr.x + 6. * open_;
+      float sideL = -.3 - 1.6 * room.x - 30. * open_, sideR = wsz.x + .3 + 1.6 * room.y + 30. * open_;
+      float flo = -mix(0., pn.y, typical) * vFP.w - .02, cei = flo + vFP.w - .3;
+      vec3 tt = vec3(rd.x > 0. ? (sideR - ro.x) / max(rd.x, 1e-4) : (sideL - ro.x) / min(rd.x, -1e-4),
+                     rd.y > 0. ? (cei - ro.y) / max(rd.y, 1e-4) : (flo - ro.y) / min(rd.y, -1e-4), depth / rd.z);
+      float th = min(tt.x, min(tt.y, tt.z));
+      vec3 hp = ro + rd * th;
+      float onBack = step(tt.z, th + 1e-4), onY = step(tt.y, th + 1e-4) * (1. - onBack), onCeil = onY * step(0., rd.y), onFloor = onY - onCeil;
+      vec3 wallc = wr.z < .4 ? vec3(.6, .56, .48) : wr.z < .6 ? vec3(.46, .52, .54) : wr.z < .78 ? vec3(.58, .47, .34) : wr.z < .9 ? vec3(.38, .47, .38) : vec3(.46, .22, .17);
+      wallc = mix(wallc, vec3(.55, .56, .56), office);
+      rc = wallc * (.72 + .28 * onBack);
+      rc = mix(rc, vec3(.78, .76, .72), onCeil); rc = mix(rc, mix(vec3(.2, .13, .08), vec3(.16, .17, .19), office), onFloor);
+      vec2 bw = hp.xy - vec2(mix(sideL, 0., open_), flo);
+      float doorM = onBack * step(abs(bw.x - .7 - 2. * wr.y), .43) * step(bw.y, 2.05) * step(.35, wr.x);
+      rc = mix(rc, wallc * .3, doorM);
+      float pic = onBack * step(abs(bw.x - 1.9 - wr.x * 1.4), .28 + .2 * wr.y) * step(abs(bw.y - 1.65), .2 + .12 * wr.x) * (1. - doorM);
+      rc = mix(rc, wr.zxy * .5 + .06, pic * .85);
+      // an office ceiling: rows of troffers; partitions every few metres on the back wall
+      troffer = onCeil * step(.5, fract(hp.z * .6 + .25)) * step(fract(hp.x * .42 + wr.y), .72) * office;
+      rc *= 1. - .25 * office * onBack * step(fract(bw.x * .31 + wr.x), .06);
+      vec3 lp3 = vec3(mix(sideL, sideR, .2 + .6 * wr.x) * (1. - open_) + ro.x * open_, flo + 1.1 + 1.1 * wr.y, depth * (.3 + .4 * wr.z));
+      vec3 ldv = hp - lp3;
+      float homeIn = .22 + 1.9 / (1. + dot(ldv, ldv) * 1.1);
+      float officeIn = onCeil * (.3 + 1.7 * troffer) + (1. - onCeil) * (.42 + .2 * wr.z) * (1. - .45 * onFloor);
+      rIn = mix(.6, mix(homeIn, officeIn, office), rnear); rc = mix(vec3(.4), rc + troffer * .9, rnear);
+      float dayIn = 1. / (1. + .45 * hp.z + .12 * hp.z * hp.z);
+      fcol = mix(fcol, rc * dayIn * (.3 + .8 * falb.rgb / max(falb.r, max(falb.g, max(falb.b, .05)))), glass * rnear * (1. - cover) * (.62 - .22 * fGl.x) * mix(1., .55, kind > .5 && kind < 1.5 ? 1. : 0.));
+    }
+    }
 
     // weather: soot rising from the street, rain streaks, blotches; lighter with height
-    float n1 = fN(fc * vec2(2.7, .22) + fseed), n2 = fN(fc * vec2(.45, .6) + fseed * 1.7);
     float low = 1. - smoothstep(0., 2.2 + 3. * vFR.w, fc.y);
-    float grime = fTime.y * (low * (.24 + .4 * n2) + .3 * n1 * n2 + .14 * (n1 - .5));
+    float grime = fTime.y * (low * (.24 + .4 * n2) + .42 * n1 * n2 + .2 * (n1 - .5) + .16 * smoothstep(.55, .8, n2) * masonry); grime = clamp(grime, -.1, .55);
     fcol *= 1. - grime * (masonry + .35 * fmetal + .3 * glass);
     fcol *= mix(.86, 1.05, smoothstep(0., 9., fc.y)) * (.93 + .14 * n2);
     fcol *= mix(vec3(1.), (.8 + .26 * vFR.z) * (1. + (vFR.xyw - .5) * vec3(.07, .02, -.07)), masonry * (1. - wTint) * (1. - wAcc));
     diffuseColor.rgb *= fcol * mix(1., .85, masonry);
 
     // ---- who has the lights on
+    vec3 fglow = vec3(0.);
+    if (glass > .001) {
     float pOn = fKind.y * (.3 + .7 * clamp(fTime.x / 1.4, 0., 1.));
     float tf = 1. + floor(vFR.z * 4.);
     vec3 ten = fH(vec2(floor((flev + floor(vFR.w * 5.)) / tf), fseed + 3.));
@@ -742,16 +965,10 @@
       lamp = room.y < .62 ? vec3(1., .6, .28) : room.y < .86 ? vec3(1., .8, .55) : vec3(.55, .72, 1.);
       lamp *= .4 + .6 * room.z;
     }
-    vec2 lp = pp - vec2(.25 + .5 * wr.x, .2 + .35 * wr.y);
-    // What shows through the glass: a lamp and a dim floor at home; ceiling lights, a back wall
-    // and the dark line of desks in an office.
-    float desk = 1. - smoothstep(.16, .3 + .1 * wr.y, pp.y);
-    float officeIn = mix(mix(.42 + .2 * wr.z, .16, desk), .72 + .3 * step(.4, fract(pp.x * 2. + wr.x)), smoothstep(.72, .8, pp.y));
-    float homeIn = (.28 + .95 * exp(-dot(lp, lp) * 5.)) * mix(1., .5, step(pp.y, .22 + .12 * wr.x) * step(.4, wr.y));
-    float inside = mix(homeIn, officeIn, office);
+    float inside = mix(rIn, mix(.55, .5, office), 1. - det);
     float covered = max(blind, curt) * typical;
     float through = mix(1., mix(.34, .62, blind), covered);
-    vec3 fglow = lamp * lon * inside * through * mix(vec3(1.), coverCol * 1.5, covered * .7);
+    fglow = lamp * lon * inside * through * mix(mix(vec3(1.), rc * 1.7, .6 * det), coverCol * 1.5, covered * .7);
     fglow = mix(lamp * lavg * mix(.3, .2, office), fglow * mix(.56, .25, office), det);
     if (kind > .5 && kind < 1.5) {                              // the street: shops, lobbies and their signs
       float open = step(shop.z, .8);
@@ -760,16 +977,20 @@
       if (!res) fglow = sl * (falb.rgb * 1.5 + .05) * (cell > 10.5 ? .2 : cell > 9.5 ? .6 : .3 + .7 * open);
     }
     fglow *= glass;
+    }
     if (kind > .5 && kind < 1.5) fglow += wAcc * accent * falb.rgb * .7 * step(shop.z, .8);
   `;
-  const FRAG_ROUGH = `float roughnessFactor = clamp(mix(fdat.b, .7, cover * .5) + .25 * grime * masonry, .03, 1.);`;
+  const FRAG_ROUGH = `float roughnessFactor = clamp(mix(fdat.b, .7, cover * .5) + .25 * grime * masonry + (.1 * mort - .12 * (bt - .5)) * isBrick * fnear + (fine.a - .5) * .2 * fnear * (1. - glass), .03, 1.);`;
   const FRAG_METAL = `float metalnessFactor = fmetal * .9 + glass * fGl.x * (1. - cover * .85);`;
   const FRAG_NORMAL = `
     vec3 mapN = vec3((fdat.rg * 2. - 1.) * normalScale, 0.);
-    mapN.xy += (room.xy - .5) * fGl.y * glass * typical;        // no two panes sit quite flat
+    mapN.xy += (room.xy - .5) * fGl.y * glass * typical * 1.4;  // no two panes sit quite flat
+    mapN.xy += (fine.gb * 2. - 1.) * fnear * (isBrick * fDet.x * 1.1 + isStone * fDet.y * .22);
     mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));
     normal = perturbNormal2Arb(-vViewPosition, normal, normalize(mapN), faceDirection);
   `;
+  // Window glass mirrors the sky more than its dark body colour alone would let it.
+  const FRAG_SPEC = `material.specularColor = mix(material.specularColor, max(material.specularColor, vec3(.09 + .07 * wr.x)), glass * (1. - cover) * (1. - .5 * step(.5, kind) * step(kind, 1.5)));`;
   const FRAG_EMISSIVE = `totalEmissiveRadiance *= fglow * fTime.x;`;
 
   function compile(shader, u) {
@@ -780,7 +1001,8 @@
       .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <metalnessmap_fragment>', FRAG_METAL)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
-      .replace('#include <emissivemap_fragment>', FRAG_EMISSIVE);
+      .replace('#include <emissivemap_fragment>', FRAG_EMISSIVE)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + FRAG_SPEC);
   }
 
   const lin = hex => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
@@ -809,23 +1031,26 @@
     const time = o.lit != null || o.weather != null ? new T.Vector4(o.lit ?? timeOfDay.value, o.weather ?? 1, 0, 0) : shared.time;
     const u = {
       fScale: { value: new T.Vector2(...(o.uvScale || [1 / bay, 1 / floor])) },
-      fGrid: { value: new T.Vector4(COLS, ROWS, sp.row, A.N) },
+      fGrid: { value: new T.Vector4(COLS, ROWS, sp.row, A.N / A.M) },
       fKind: { value: new T.Vector4(sp.office, sp.lit, sp.band, sp.rhythm) },
       fAlt: { value: new T.Vector4(sp.alt[0], sp.alt[1], sp.blind, sp.curtain) },
       fGl: { value: new T.Vector4(sp.metal, sp.tilt, sp.shop[0], sp.shop[1]) },
       fTime: { value: time },
-      fShop: { value: new T.Vector4(sp.mix[0], sp.mix[1], name === 'brownstone' ? 1 : 0, 0) },
+      fShop: { value: new T.Vector4(sp.mix[0], sp.mix[1], name === 'brownstone' ? 1 : 0, sp.tight || 0) },
+      fDet: { value: new T.Vector4(sp.fine[0], sp.fine[1], bay, sp.fine[2]) },
+      fFine: { value: A.detail }, fNoise: { value: A.noise },
       fPane: { value: PANE[name].map(p => new T.Vector4(...p)) },
       fPair: { value: PAIR[name].map(p => new T.Vector4(p[0], p[1], 0, 0)) },
     };
+    if (o.lite) m.defines = { ...m.defines, FAC_LITE: 1 };      // for copies only ever seen from afar
     if (o.batched) m.defines = { ...m.defines, FAC_BATCH: 1 };
     else {
-      u.fP = { value: new T.Vector4(floors, o.top ?? floors, seedF(seed), floor) };
+      u.fP = { value: new T.Vector4(o.blank ? 0 : floors, o.top ?? floors, seedF(seed), floor) };
       u.fTint = { value: new T.Color().fromArray(o.tint ? lin(o.tint) : color(name, seed)) };
     }
     m.extensions = { derivatives: true, shaderTextureLOD: true };
     m.onBeforeCompile = shader => compile(shader, u);
-    m.customProgramCacheKey = () => 'nyc-facade-1' + (o.batched ? 'b' : 'u');
+    m.customProgramCacheKey = () => 'nyc-facade-2' + (o.batched ? 'b' : 'u');
     m.userData.facade = { type: name, bay, floor, floors, uniforms: u };
     return m;
   }
@@ -904,5 +1129,51 @@
     return g;
   }
 
-  K.facades = { types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
+  // A 64 x 64 table of random bytes, read between its texels: the shaders' smooth noise in one lookup.
+  function noise() {
+    const n = 64, d = new Uint8Array(n * n * 4), R = rng(977);
+    for (let i = 0; i < d.length; i++) d[i] = Math.floor(R() * 256);
+    const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  }
+
+  // ---------------------------------------------------------------- weather for plain materials
+  // Cornices, sills, shop frames, fire escapes and the like are flat-coloured parts. This gives any
+  // standard material the same fine grain as the walls, soot on what faces up or down, streaks down
+  // what stands, and rust on dark iron (o.rust). Fragment only and in world space, so merged and
+  // instanced parts keep working. Returns the material.
+  function weather(m, o = {}) {
+    if (!m || !m.isMeshStandardMaterial || m.userData.weathered) return m;
+    init(); m.userData.weathered = true;
+    const u = { nycFine: { value: A.detail }, nycNoise: { value: A.noise }, nycWx: { value: new T.Vector4(o.grain ?? .3, o.dirt ?? 1, o.rust ?? 0, o.scale ?? 1) } }, prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+    const f = shader => {
+      Object.assign(shader.uniforms, u);
+      shader.fragmentShader = 'uniform sampler2D nycFine, nycNoise; uniform vec4 nycWx;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 wP = cameraPosition - vViewPosition * mat3(viewMatrix), wN = normalize(vNormal) * mat3(viewMatrix);
+          vec2 wU = (abs(wN.y) > .6 ? wP.xz : abs(wN.x) > abs(wN.z) ? wP.zy : wP.xy) * nycWx.w;
+          float wD = length(vViewPosition), wF = 1. - smoothstep(25., 70., wD);
+          // one lookup for the grain; streaks and blotches are a few sines
+          float wG = .5; if (wF > .002) wG = texture2DGradEXT(nycFine, wU * .55, dFdx(wU) * .55, dFdy(wU) * .55).a;
+          // streaks and blotches from the noise table (no mips: they flatten out with distance instead)
+          vec4 wA = texture2DLodEXT(nycNoise, wU * vec2(.047, .0021) + .31, 0.), wC = texture2DLodEXT(nycNoise, wU * vec2(.0059, .0047) + .77, 0.);
+          float wFar = 1. - smoothstep(90., 220., wD);
+          float wS = .5 + ((wA.r + wA.g * .5 - .75) * .62 + (wG - .5) * .25) * wFar, wB = .5 + (wC.b - .5) * .9 * wFar;
+          float wTop = smoothstep(.5, .9, wN.y), wUnder = smoothstep(.5, .9, -wN.y);
+          float wDirt = clamp((wS - .44) * 2.4, 0., 1.) * (1. - wTop) * .3 + wTop * (.1 + .3 * wB) + wUnder * .28 + (wB - .5) * .3;
+          diffuseColor.rgb *= (1. + (wG - .5) * nycWx.x * wF) * (1. - clamp(wDirt * nycWx.y, -.12, .55));
+          float wDark = 1. - smoothstep(.02, .09, dot(diffuseColor.rgb, vec3(.3, .5, .2)));
+          float wRust = smoothstep(.5, .66, wB + (wG - .5) * .5 * wF) * nycWx.z * wDark;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .062, .024) * (.6 + .8 * wG), wRust * .8);
+        }`);
+    };
+    f.batchSafe = true; f.prev = prev;
+    m.onBeforeCompile = (shader, r) => { if (prev) prev(shader, r); f(shader); };
+    m.onBeforeCompile.batchSafe = true; m.onBeforeCompile.prev = prev;
+    m.extensions = { ...(m.extensions || {}), derivatives: true, shaderTextureLOD: true };
+    m.customProgramCacheKey = () => (key ? key.call(m) : '') + 'wx';
+    return m;
+  }
+
+  K.facades = { weather, types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
 })();
