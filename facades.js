@@ -815,14 +815,14 @@
     if (blank) {
       // What a lot-line wall keeps: the render where a lower neighbour stood, an old painted sign,
       // a leader pipe, a vent or two, the anchor plates of the floor beams.
-      float wh = ftop * vFP.w, gh = (.25 + .3 * vFR.x) * wh * step(.35, vFR.w);
+      float wh = ftop * vFP.w, gh = (.14 + .22 * vFR.x) * wh * step(.55, vFR.w);
       // always: brick relaid in patches over the years, soot washed down from the coping
       vec2 pt = vec2(fm.x / 4.3 + vFR.y * 9., fm.y / 2.9 + vFR.x * 5.); vec3 ph = fH(floor(pt) + fseed * .7); vec2 pq = fract(pt);
       float patchM = step(ph.x, .45) * step(.1 + .3 * ph.y, pq.x) * step(pq.x, .6 + .35 * ph.z) * step(.12, pq.y) * step(pq.y, .5 + .45 * ph.y);
       fcol *= 1. + patchM * (ph.z - .45) * .5; fcol = mix(fcol, fcol.gbr * 1.2 + fcol * .5, patchM * .12 * ph.y);
-      fcol *= 1. - (.3 + .5 * n1) * smoothstep(3.5 + 4. * n2, 0., wh - fm.y) * .6;
+      fcol *= 1. - (.3 + .5 * n1) * (1. - smoothstep(0., 3.5 + 4. * n2, wh - fm.y)) * .6;
       parge = smoothstep(0., .35, gh + (n2 - .5) * 1.6 + (fine.a - .5) * .5 - fm.y);
-      fcol = mix(fcol, vec3(.2, .195, .185) * (.7 + .6 * n1) * (.85 + .3 * fine.a), parge * .92);
+      fcol = mix(fcol, mix(fcol, vec3(.4, .385, .36), .72) * (.8 + .4 * n1) * (.85 + .3 * fine.a), parge * .92);
       float tx = fm.x / 12. + vFR.z * 7.; vec3 sg = fH(vec2(floor(tx), fseed + 5.)); vec2 sp = vec2(fract(tx) * 12., fm.y - max(gh + 1., wh * (.38 + .3 * sg.y)));
       float sh_ = 2.6 + 2.4 * sg.z, inSign = step(1., sp.x) * step(sp.x, 11.) * step(0., sp.y) * step(sp.y, sh_) * step(sg.x, .6) * step(sp.y + 1.5, wh - fm.y + sp.y);
       float wear = clamp(.25 + .5 * n2 + .6 * (fine.r - .55), 0., 1.) * (.5 + .5 * fnear) + .3 * (1. - fnear);
@@ -836,7 +836,7 @@
       float ventM = step(vh.x, .14) * step(abs(vq.x), .28) * step(abs(vq.y), .2) * step(1., vt.y);
       float plate = step(length(vec2((fract(fm.x / 2.7 + vFR.y) - .5) * 2.7, (fract(fm.y / vFP.w) - .93) * vFP.w)), .085) * step(.5, vt.y);
       fcol = mix(fcol, vec3(.035, .033, .03), max(pipe * .9, max(plate, ventM * (.6 + .4 * step(.5, fract(vq.y * 16.))))));
-      fcol *= 1. - .3 * smoothstep(.3, 0., abs(fract(fm.x / 9. + vFR.w) - .5) * 9. - .055) * (.4 + .6 * n1) * (1. - pipe);
+      fcol *= 1. - .3 * (1. - smoothstep(0., .3, abs(fract(fm.x / 9. + vFR.w) - .5) * 9. - .055)) * (.4 + .6 * n1) * (1. - pipe);
       isBrick *= (1. - parge) * (1. - inSign * wear * .35);
     }
     float isStone = masonry - isBrick;
@@ -849,7 +849,7 @@
       fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y + fmetal * .18);
     }
     // salts bloom where water gets into brickwork
-    fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * smoothstep(.55, .25, n2));
+    fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * (1. - smoothstep(.25, .55, n2)));
 
     // the window this fragment belongs to (typical floors only): blinds, curtains, what is inside
     vec4 pn = style < .5 ? fPane[0] : style < 1.5 ? fPane[1] : style < 2.5 ? fPane[2] : fPane[3];
@@ -920,7 +920,7 @@
 
     // weather: soot rising from the street, rain streaks, blotches; lighter with height
     float low = 1. - smoothstep(0., 2.2 + 3. * vFR.w, fc.y);
-    float grime = fTime.y * (low * (.24 + .4 * n2) + .42 * n1 * n2 + .2 * (n1 - .5) + .16 * smoothstep(.55, .8, n2) * masonry);
+    float grime = fTime.y * (low * (.24 + .4 * n2) + .42 * n1 * n2 + .2 * (n1 - .5) + .16 * smoothstep(.55, .8, n2) * masonry); grime = clamp(grime, -.1, .55);
     fcol *= 1. - grime * (masonry + .35 * fmetal + .3 * glass);
     fcol *= mix(.86, 1.05, smoothstep(0., 9., fc.y)) * (.93 + .14 * n2);
     fcol *= mix(vec3(1.), (.8 + .26 * vFR.z) * (1. + (vFR.xyw - .5) * vec3(.07, .02, -.07)), masonry * (1. - wTint) * (1. - wAcc));
