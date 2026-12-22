@@ -71,6 +71,8 @@ window.SANCTUM = (() => {
   const cache = new Map();
   const once = (k, f) => cache.has(k) ? cache.get(k) : (cache.set(k, f()), cache.get(k));
   // Running-bond brick with recessed mortar; metre UVs (one tile = 2.4 m x 2.4 m).
+  // soot, streaks and a mineral grain on the flat-coloured parts, as on the city's own trim (facades.js)
+  const aged = (m, o) => K.facades && K.facades.weather ? K.facades.weather(m, o) : m;
   function brickTex(kind) {
     return once('brick' + kind, () => {
       const R = rng(kind === 'flemish' ? 19 : kind === 'stone' ? 31 : 7);
@@ -95,7 +97,7 @@ window.SANCTUM = (() => {
     });
   }
   function wallMat(kind) {
-    return once('wall' + kind, () => { const m = brickTex(kind); return std(white, kind === 'stone' ? .8 : .9, 0, { map: m, bumpMap: m, bumpScale: .02, vertexColors: true }); });
+    return once('wall' + kind, () => { const m = brickTex(kind); return aged(std(white, kind === 'stone' ? .8 : .9, 0, { map: m, bumpMap: m, bumpScale: .02, vertexColors: true }), { grain: .3, dirt: .9 }); });
   }
 
   // ---------------------------------------------------------------- the workshop
@@ -109,8 +111,8 @@ window.SANCTUM = (() => {
       wedge = once('g-wedge', () => { const g = new T.BufferGeometry(); const p = [-.5, -.5, -.5, .5, -.5, -.5, .5, -.5, .5, -.5, -.5, .5, -.5, .5, -.5, .5, .5, -.5];
         const idx = [0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1, 3, 2, 5, 3, 5, 4, 0, 3, 4, 1, 5, 2]; g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(idx); const n = g.toNonIndexed(); n.computeVertexNormals(); return n; });
     const M = {
-      matte: once('m-matte', () => std(white, .86)), paint: once('m-paint', () => std(white, .52, .05)),
-      metal: once('m-metal', () => std(white, .38, .7)), glass: once('m-glass', () => std(white, .08, .25, { envMapIntensity: 1.25 })),
+      matte: once('m-matte', () => aged(std(white, .86), { grain: .34 })), paint: once('m-paint', () => aged(std(white, .52, .05), { grain: .22, dirt: .75 })),
+      metal: once('m-metal', () => aged(std(white, .38, .7), { grain: .16, dirt: .6, rust: .7 })), glass: once('m-glass', () => std(white, .08, .25, { envMapIntensity: 1.25 })),
       lit: once('m-lit', () => new T.MeshBasicMaterial({ color: white, toneMapped: true })), gloss: once('m-gloss', () => std(white, .22, .45)),
       cloth: once('m-cloth', () => std(white, .95, 0, { side: T.DoubleSide })),
     };
@@ -208,7 +210,7 @@ window.SANCTUM = (() => {
         g.setAttribute('position', new T.Float32BufferAttribute(W.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(W.n, 3));
         g.setAttribute('uv', new T.Float32BufferAttribute(W.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(W.c, 3)); g.setIndex(W.i);
         g.computeBoundingSphere();
-        const m = kind === 'roof' ? once('m-roof', () => std(white, .95, 0, { vertexColors: true, map: roofTex() })) : wallMat(kind);
+        const m = kind === 'roof' ? once('m-roof', () => aged(std(white, .95, 0, { vertexColors: true, map: roofTex() }), { grain: .3 })) : wallMat(kind);
         const mesh = new T.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = shadow; S.add(mesh); out.push(mesh);
       }
       groups.clear(); walls.clear();

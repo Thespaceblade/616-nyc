@@ -20,6 +20,8 @@
       glass: K.std(white,.2,.35), lamp: new T.MeshBasicMaterial(),
       foliage: K.std(white,.96,0,{vertexColors:true})
     };
+    // Flat-coloured parts take the walls' grain, soot and streaks; dark iron rusts (facades.js).
+    if(K.facades?.weather){ K.facades.weather(finishes.paint,{grain:.34}); K.facades.weather(finishes.metal,{grain:.22,dirt:.8,rust:1}); }
     function shape(name) {
       if (!shapes.has(name)) {
         let g;
@@ -149,16 +151,76 @@
     ['NEWS  &  TOBACCO','#203647'],['FINE FOODS','#25432f'],['BOOKS','#483732'],['BAKERY','#805637'],
     ['HARDWARE','#8b3a26'],['FLORIST','#345143'],['TAILOR','#2e3741'],['LUNCHEONETTE','#834f28']
   ];
+  // One sheet for everything flat at street level. Top half: the sign bands, lettered, with the
+  // wear of a few winters. Bottom half: eight shop windows seen from the pavement (stock on
+  // shelves, a counter, lamps, a notice, stickers) and, for the shut ones, a roll gate with tags.
+  const DISPLAYS=8;
   function signSheet() {
-    if(!lettering) lettering=shared(tex(cv(512,1024,g=>{
+    if(!lettering) lettering=shared(tex(cv(1024,2048,g=>{
+      const r=rng(4471);
       signs.forEach(([name,col],i)=>{
         const y=i*64;
-        g.fillStyle=col;g.fillRect(0,y,512,64);
-        g.fillStyle='#f5e3bd';g.textAlign='center';g.textBaseline='middle';
-        g.font='bold 41px '+(i%3?'Georgia':'Arial');
-        g.fillText(name,256,y+34,465);
-        g.fillRect(9,y+5,494,1.5);g.fillRect(9,y+57,494,1.5);
+        g.fillStyle=col;g.fillRect(0,y,1024,64);
+        const sh=g.createLinearGradient(0,y,0,y+64);sh.addColorStop(0,'rgba(255,255,255,.1)');sh.addColorStop(.5,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.22)');
+        g.fillStyle=sh;g.fillRect(0,y,1024,64);
+        g.fillStyle='#f0deb8';g.textAlign='center';g.textBaseline='middle';
+        g.font='bold 80px '+(i%3?'Georgia':'Arial');
+        g.save();g.translate(512,y+34);g.scale(1,.5);g.fillText(name,0,0,930);g.restore();
+        g.fillRect(14,y+6,996,1.5);g.fillRect(14,y+57,996,1.5);
+        // weather: rain streaks from the top edge, chips in the paint, a board joint or two
+        for(let k=0;k<26;k++){const x=r()*1024,l=14+r()*44,st=g.createLinearGradient(0,y,0,y+l);st.addColorStop(0,`rgba(12,10,8,${.1+.18*r()})`);st.addColorStop(1,'rgba(12,10,8,0)');g.fillStyle=st;g.fillRect(x,y,2+r()*5,l);}
+        for(let k=0;k<70;k++){g.fillStyle=r()<.6?'rgba(0,0,0,.2)':'rgba(255,240,210,.14)';g.fillRect(r()*1024,y+r()*64,1+r()*4,1+r()*2);}
+        g.fillStyle='rgba(0,0,0,.3)';for(let k=1;k<4;k++)if(r()<.6)g.fillRect(k*256+r()*20,y,1.5,64);
       });
+      for(let j=0;j<DISPLAYS;j++){
+        const X=(j%2)*512, Y=1024+(j>>1)*256, W=512, H=256;
+        g.save();g.beginPath();g.rect(X,Y,W,H);g.clip();
+        if(j>=6){                                        // shut: a steel roll gate
+          g.fillStyle=j===6?'#3f4244':'#34363a';g.fillRect(X,Y,W,H);
+          for(let y=0;y<H;y+=8){g.fillStyle='rgba(255,255,255,.1)';g.fillRect(X,Y+y,W,2);g.fillStyle='rgba(0,0,0,.26)';g.fillRect(X,Y+y+4,W,4);}
+          for(let k=0;k<40;k++){const x=X+r()*W,l=40+r()*200,st=g.createLinearGradient(0,Y,0,Y+l);st.addColorStop(0,`rgba(20,14,8,${.1+.2*r()})`);st.addColorStop(1,'rgba(20,14,8,0)');g.fillStyle=st;g.fillRect(x,Y,3+r()*8,l);}
+          for(let k=0;k<160;k++){g.fillStyle=`rgba(${120+r()*50|0},${50+r()*30|0},20,${.2+.4*r()})`;g.fillRect(X+r()*W,Y+H*.7+r()*H*.3,2+r()*5,1+r()*3);}
+          for(let k=0;k<5;k++){                          // tags: loops of spray, no letters
+            g.strokeStyle=['#16161a','#e8e4d8','#b2262c','#2b58ad','#d0d0d6','#d98c1e'][r()*6|0];g.globalAlpha=.75;g.lineWidth=3+r()*4;g.lineCap=g.lineJoin='round';g.beginPath();
+            let x=X+20+r()*300,y=Y+60+r()*150;g.moveTo(x,y);
+            for(let q=0;q<7;q++){const nx=x+18+r()*34,ny=Y+50+r()*170;g.quadraticCurveTo((x+nx)/2+(r()-.5)*50,Y+40+r()*190,nx,ny);x=nx;y=ny;}
+            g.stroke();g.globalAlpha=1;
+          }
+          g.fillStyle='#3d4042';g.fillRect(X,Y+H-12,W,12);g.fillStyle='#b9a055';g.fillRect(X+W/2-6,Y+H-22,12,12);
+          g.restore();continue;
+        }
+        // open: the room behind the glass
+        const wall=['#4a3f33','#3b4347','#4d3a2f','#39403a','#45413c','#3d3a44'][j];
+        const bg=g.createLinearGradient(0,Y,0,Y+H);bg.addColorStop(0,'#15130f');bg.addColorStop(.35,wall);bg.addColorStop(1,'#1c1915');g.fillStyle=bg;g.fillRect(X,Y,W,H);
+        for(let k=0;k<3;k++){const cx=X+90+k*166+(r()-.5)*40,cy=Y+34,rg=g.createRadialGradient(cx,cy,2,cx,cy,90);rg.addColorStop(0,'rgba(255,224,160,.75)');rg.addColorStop(.12,'rgba(255,214,150,.35)');rg.addColorStop(1,'rgba(255,214,150,0)');g.fillStyle=rg;g.fillRect(cx-90,cy-90,180,180);g.fillStyle='#161412';g.fillRect(cx-1,Y,2,26);}
+        const shelves=j===5?0:j%3===0?4:3;
+        if(j===5){                                       // not a shop: a lobby, its desk, panelled back wall, two plants
+          for(let k=0;k<6;k++){g.fillStyle=k%2?'rgba(255,235,200,.07)':'rgba(0,0,0,.12)';g.fillRect(X+20+k*80,Y+60,76,150);}
+          g.fillStyle='#2a221b';g.fillRect(X+150,Y+176,210,80);g.fillStyle='rgba(255,230,190,.25)';g.fillRect(X+150,Y+176,210,3);
+          for(const px of [60,430]){g.fillStyle='#3a3029';g.fillRect(X+px,Y+214,30,42);for(let k=0;k<40;k++){const v=60+r()*60;g.fillStyle=`rgb(${v*.45|0},${v|0},${v*.35|0})`;g.beginPath();g.arc(X+px+15+(r()-.5)*50,Y+200-r()*60,5+r()*7,0,6.283);g.fill();}}
+        }
+        for(let q=0;q<shelves;q++){
+          const sy=Y+70+q*(150/shelves);
+          g.fillStyle='rgba(20,16,12,.8)';g.fillRect(X+16,sy+30,W-32,5);g.fillStyle='rgba(255,235,200,.16)';g.fillRect(X+16,sy+30,W-32,1.5);
+          for(let x=X+22;x<X+W-30;){
+            const w=6+r()*(j===2?26:16),h=10+r()*20,v=90+r()*90;
+            g.fillStyle=`rgb(${v*(.8+.4*r())|0},${v*(.7+.3*r())|0},${v*(.5+.4*r())|0})`;
+            if(j===4){g.beginPath();g.ellipse(x+w/2,sy+30-h/2,w/2,h/2,0,0,6.283);g.fill();} else g.fillRect(x,sy+30-h,w,h);
+            g.fillStyle='rgba(255,255,255,.14)';g.fillRect(x,sy+30-h,Math.max(1,w*.25),h);
+            x+=w+2+r()*(r()<.12?30:5);
+          }
+        }
+        // a counter along the front, something standing on the floor
+        g.fillStyle='#231d17';g.fillRect(X+40+r()*120,Y+206,200,50);g.fillStyle='rgba(255,230,190,.18)';g.fillRect(X+40,Y+206,330,2);
+        for(let k=0;k<3;k++){const x=X+300+k*60+r()*20,h=50+r()*40;g.fillStyle=['#5c4a3a','#3f4a44','#584038'][k];g.fillRect(x,Y+H-h,26+r()*16,h);}
+        // on the glass: a notice, a row of stickers, a soft reflection of the street
+        g.fillStyle='#e6e0d2';g.fillRect(X+W-78,Y+120,44,58);g.fillStyle='rgba(30,30,30,.6)';for(let k=0;k<6;k++)g.fillRect(X+W-72,Y+128+k*8,20+r()*14,2);
+        for(let k=0;k<5;k++){g.fillStyle=['#b8463c','#d6c468','#5273a8','#dcdcd6','#4f8f6a'][r()*5|0];g.fillRect(X+20+r()*90,Y+214+r()*24,10+r()*8,7+r()*5);}
+        if(j%2===0&&j<5){g.strokeStyle=j===2?'#ff5a4a':'#7fe0ff';g.lineWidth=3;g.shadowColor=g.strokeStyle;g.shadowBlur=10;g.strokeRect(X+34,Y+96,74,30);g.shadowBlur=0;g.fillStyle=g.strokeStyle;for(let k=0;k<4;k++)g.fillRect(X+44+k*15,Y+105,9,12);}
+        const rf=g.createLinearGradient(X,Y,X+W*.6,Y+H);rf.addColorStop(0,'rgba(170,195,215,.22)');rf.addColorStop(.45,'rgba(170,195,215,.03)');rf.addColorStop(1,'rgba(0,0,0,.18)');g.fillStyle=rf;g.fillRect(X,Y,W,H);
+        for(let k=0;k<60;k++){g.fillStyle='rgba(210,200,180,.05)';g.fillRect(X+r()*W,Y+H*.75+r()*H*.25,2+r()*10,1+r()*2);}
+        g.restore();
+      }
     })));
     return lettering;
   }
@@ -167,7 +229,8 @@
     const B=A.local(f), u=start+w/2, col=store?signs[index][1]:pick([iron,'#635443','#575c58'],r);
     const y=.16, top=h-.09, head=top-.63, door=u+(r()<.5?-1:1)*w*.24;
     B(col,u,(y+top)/2,.055,w,top-y,.12);
-    B('#293b45',u,(head+y)/2,.137,w-.36,head-y-.16,.065,'glass');
+    const lo=.6, hi=head-.1, shown=hi-lo>1.1;
+    if(!shown)B('#293b45',u,(head+y)/2,.137,w-.36,head-y-.16,.065,'glass');
     B(col,u,.39,.2,w-.2,.43,.22);
     B(col,u,head-.4,.19,w,.07,.12);
     B(col,u,top,.22,w+.04,.18,.48,'metal');
@@ -175,6 +238,17 @@
     for(let i=0;i<=n;i++){
       const v=start+.1+(w-.2)*i/n;
       B(col,v,(head+y)/2,.21,i===0||i===n?.2:.06,head-y,.17);
+    }
+    if(shown){
+      // what is in the window, in place of a blank pane: panels from the sheet, behind the mullions.
+      // Its own random draws, so everything else on the street stays where it was.
+      const q=seed(f.x+start*.71,f.z+index*3.3), panels=max(1,Math.round((w-.36)/3.1)), pw=(w-.36)/panels, shut=store&&q()<.1;
+      const pd=(v,y)=>{const [x,z]=xy(f,v,.15);return [x,y,z];};
+      for(let i=0;i<panels;i++){
+        const a=start+.18+i*pw, j=shut?6+floor(q()*2):store?floor(q()*5):5, u0=(j%2)*.5, v0=.5-((j>>1)+1)/8, flip=q()<.5;
+        const ua=flip?u0+.498:u0+.002, ub=flip?u0+.002:u0+.498;
+        labels.quad(pd(a,lo),pd(a+pw,lo),pd(a+pw,hi),pd(a,hi),[f.nx,0,f.nz],[[ua,v0+.001],[ub,v0+.001],[ub,v0+.124],[ua,v0+.124]]);
+      }
     }
     B(iron,door,1.34,.31,1.15,2.36,.15);
     B('#47606b',door,1.49,.398,.94,1.83,.04,'glass');
@@ -185,9 +259,9 @@
       return;
     }
     const pt=(v,y)=>{const [x,z]=xy(f,v,.25);return [x,y,z];};
-    const v=1-(index+1)/16;
+    const v=1-(index+1)/32;
     labels.quad(pt(start,head),pt(start+w,head),pt(start+w,top),pt(start,top),[f.nx,0,f.nz],
-      [[0,v+.002],[1,v+.002],[1,v+.061],[0,v+.061]]);
+      [[0,v+.001],[1,v+.001],[1,v+.0305],[0,v+.0305]]);
     if(head>2.9 && r()<.61) {
       const striped=r()<.42;
       B(col,u,head-.22,.69,w-.25,.075,1.04,'paint','box',.35);
@@ -316,7 +390,9 @@
     const levels=min(6,floor((high-.8)/fh)), run=2.16;
     for(let j=1;j<=levels;j++){
       const y=fh*j+.32;
-      B(col,mid,y,.69,3.68,.096,1.33,'metal');
+      // a grating of flat bars in a frame: the sky shows through it
+      for(let i=0;i<7;i++)B(col,mid,y,.09+i*.2,3.68,.07,.05,'metal');
+      for(let i=-2;i<=2;i++)B(col,mid+i*.9,y-.02,.69,.06,.08,1.33,'metal');
       B(col,mid,y+.98,1.33,3.69,.057,.054,'metal');
       B(col,mid,y+.3,1.33,3.69,.04,.043,'metal');
       for(let i=-8;i<=8;i++)B(col,mid+i*.224,y+.49,1.33,.024,.98,.029,'metal');

@@ -1219,26 +1219,46 @@ window.K = (() => {
   function streets(S, D, o) { const it = streetsParts(S, D, o); let r; while (!(r = it.next()).done); return r.value; }
   let tarMap, lawnMap;
   function roofSurface() {
-    if (!tarMap) tarMap=shared(tex(cv(512,512,g=>{
-      // Isotropic aggregate and overlapping patches of weathering. Roof
-      // colour varies per lot, independent of this neutral shared texture.
-      const r=rng(812);
-      g.fillStyle='#f1f0ed';g.fillRect(0,0,512,512);
+    if (!tarMap) tarMap=shared(tex(cv(1024,1024,g=>{
+      // One 20 m tile of a built-up roof, neutral so each lot's own colour shows through: laps of
+      // roll roofing, patches cut in over the years, ponding rings, stains, loose aggregate.
+      const r=rng(812), N=1024;
+      g.fillStyle='#f1f0ed';g.fillRect(0,0,N,N);
+      const wrap=(x,y,w,h,f)=>{for(const dx of [-N,0,N])for(const dy of [-N,0,N]){if(x+dx+w<0||x+dx>N||y+dy+h<0||y+dy>N)continue;g.save();g.translate(dx,dy);f();g.restore();}};
+      // the laps: a metre apart, a shadow line and the lighter edge of the sheet above it
+      for(let y=0;y<N;y+=N/20){
+        const wob=(r()-.5)*5;
+        g.fillStyle='rgba(30,26,22,.2)';g.fillRect(0,y+wob,N,1.6);g.fillStyle='rgba(255,255,255,.3)';g.fillRect(0,y+wob+1.6,N,1.2);
+        const band=g.createLinearGradient(0,y+wob,0,y+wob+N/20);band.addColorStop(0,`rgba(40,34,28,${.02+.07*r()})`);band.addColorStop(1,'rgba(40,34,28,0)');g.fillStyle=band;g.fillRect(0,y+wob+2,N,N/20);
+        for(let x=r()*400;x<N;x+=380+r()*500){g.fillStyle='rgba(30,26,22,.16)';g.fillRect(x,y+wob,1.4,N/20);}       // end laps
+      }
       for(let i=0;i<93;i++){
-        const x=r()*512,z=r()*512, radius=8+r()*50;
+        const x=r()*N,z=r()*N, radius=16+r()*100;
         const stain=g.createRadialGradient(x,z,0,x,z,radius);
-        stain.addColorStop(0,'rgba(46,42,38,.09)');
+        stain.addColorStop(0,'rgba(46,42,38,.1)');
         stain.addColorStop(1,'rgba(46,42,38,0)');
         g.fillStyle=stain;
-        for(const dx of [-512,0,512])for(const dz of [-512,0,512]){
-          if(x+dx+radius<0||x+dx-radius>512||z+dz+radius<0||z+dz-radius>512)continue;
-          g.save();g.translate(dx,dz);
-          g.fillRect(x-radius,z-radius,2*radius,2*radius);g.restore();
-        }
+        wrap(x-radius,z-radius,2*radius,2*radius,()=>g.fillRect(x-radius,z-radius,2*radius,2*radius));
       }
-      for(let i=0;i<38000;i++){
+      // patches: newer felt, tarred at the edges; a few silvered with aluminium coating
+      for(let i=0;i<22;i++){
+        const x=r()*N,y=r()*N,w=40+r()*170,h=30+r()*120,k=r();
+        wrap(x,y,w,h,()=>{
+          g.fillStyle=k<.4?'rgba(24,22,20,.16)':k<.75?'rgba(255,255,255,.2)':'rgba(70,60,48,.12)';g.fillRect(x,y,w,h);
+          g.strokeStyle='rgba(20,18,16,.3)';g.lineWidth=2.2;g.strokeRect(x,y,w,h);
+          if(k>=.4&&k<.75){g.fillStyle='rgba(120,125,130,.1)';for(let q=0;q<w;q+=7)g.fillRect(x+q,y,3,h);}
+        });
+      }
+      // ponding: the tide marks where water stands after rain
+      for(let i=0;i<9;i++){
+        const x=r()*N,y=r()*N,a=30+r()*70,b=20+r()*46;
+        wrap(x-a,y-b,2*a,2*b,()=>{g.strokeStyle='rgba(60,52,42,.2)';g.lineWidth=2.5;g.beginPath();g.ellipse(x,y,a,b,r()*3,0,6.283);g.stroke();g.fillStyle='rgba(50,44,36,.07)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1.2;g.beginPath();g.ellipse(x,y,a*.8,b*.8,0,0,6.283);g.stroke();});
+      }
+      // drips of tar round a flashing, tracks worn by feet
+      for(let i=0;i<60;i++){g.fillStyle='rgba(18,16,15,.3)';const x=r()*N,y=r()*N;g.beginPath();g.ellipse(x,y,2+r()*7,1.5+r()*4,r()*3,0,6.283);g.fill();}
+      for(let i=0;i<60000;i++){
         g.fillStyle=r()<.5?'#352f2939':'#ffffffcb';
-        g.fillRect(r()*512,r()*512,.7+r()*1.8,.7+r()*1.6);
+        g.fillRect(r()*N,r()*N,.8+r()*2,.8+r()*1.8);
       }
     })));
     return tarMap;

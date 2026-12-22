@@ -815,6 +815,11 @@
       // What a lot-line wall keeps: the render where a lower neighbour stood, an old painted sign,
       // a leader pipe, a vent or two, the anchor plates of the floor beams.
       float wh = ftop * vFP.w, gh = (.25 + .3 * vFR.x) * wh * step(.35, vFR.w);
+      // always: brick relaid in patches over the years, soot washed down from the coping
+      vec2 pt = vec2(fm.x / 4.3 + vFR.y * 9., fm.y / 2.9 + vFR.x * 5.); vec3 ph = fH(floor(pt) + fseed * .7); vec2 pq = fract(pt);
+      float patchM = step(ph.x, .45) * step(.1 + .3 * ph.y, pq.x) * step(pq.x, .6 + .35 * ph.z) * step(.12, pq.y) * step(pq.y, .5 + .45 * ph.y);
+      fcol *= 1. + patchM * (ph.z - .45) * .5; fcol = mix(fcol, fcol.gbr * 1.2 + fcol * .5, patchM * .12 * ph.y);
+      fcol *= 1. - (.3 + .5 * n1) * smoothstep(3.5 + 4. * n2, 0., wh - fm.y) * .6;
       parge = smoothstep(0., .35, gh + (n2 - .5) * 1.6 + (fine.a - .5) * .5 - fm.y);
       fcol = mix(fcol, vec3(.2, .195, .185) * (.7 + .6 * n1) * (.85 + .3 * fine.a), parge * .92);
       float tx = fm.x / 12. + vFR.z * 7.; vec3 sg = fH(vec2(floor(tx), fseed + 5.)); vec2 sp = vec2(fract(tx) * 12., fm.y - max(gh + 1., wh * (.38 + .3 * sg.y)));
@@ -902,7 +907,7 @@
       rc *= 1. - .25 * office * onBack * step(fract(bw.x * .31 + wr.x), .06);
       vec3 lp3 = vec3(mix(sideL, sideR, .2 + .6 * wr.x) * (1. - open_) + ro.x * open_, flo + 1.1 + 1.1 * wr.y, depth * (.3 + .4 * wr.z));
       float ld = distance(hp, lp3);
-      float homeIn = .16 + 1.5 / (1. + ld * ld * 1.1);
+      float homeIn = .22 + 1.9 / (1. + ld * ld * 1.1);
       float officeIn = onCeil * (.3 + 1.7 * troffer) + (1. - onCeil) * (.42 + .2 * wr.z) * (1. - .45 * onFloor);
       rIn = mix(homeIn, officeIn, office); rc += troffer * .9;
       float dayIn = 1. / (1. + .45 * hp.z + .12 * hp.z * hp.z);
@@ -1099,5 +1104,37 @@
     return g;
   }
 
-  K.facades = { types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
+  // ---------------------------------------------------------------- weather for plain materials
+  // Cornices, sills, shop frames, fire escapes and the like are flat-coloured parts. This gives any
+  // standard material the same fine grain as the walls, soot on what faces up or down, streaks down
+  // what stands, and rust on dark iron (o.rust). Fragment only and in world space, so merged and
+  // instanced parts keep working. Returns the material.
+  function weather(m, o = {}) {
+    if (!m || !m.isMeshStandardMaterial || m.userData.weathered) return m;
+    init(); m.userData.weathered = true;
+    const u = { nycFine: { value: A.detail }, nycWx: { value: new T.Vector4(o.grain ?? .3, o.dirt ?? 1, o.rust ?? 0, o.scale ?? 1) } }, prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+    const f = shader => {
+      Object.assign(shader.uniforms, u);
+      shader.fragmentShader = 'uniform sampler2D nycFine; uniform vec4 nycWx;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 wP = cameraPosition - vViewPosition * mat3(viewMatrix), wN = normalize(vNormal) * mat3(viewMatrix);
+          vec2 wU = (abs(wN.y) > .6 ? wP.xz : abs(wN.x) > abs(wN.z) ? wP.zy : wP.xy) * nycWx.w;
+          float wD = length(vViewPosition), wF = 1. - smoothstep(25., 70., wD);
+          float wG = texture2D(nycFine, wU * .55).a, wS = texture2D(nycFine, wU * vec2(.13, .019) + .37).a, wB = texture2D(nycFine, wU * .043 + .11).a;
+          float wTop = smoothstep(.5, .9, wN.y), wUnder = smoothstep(.5, .9, -wN.y);
+          float wDirt = clamp((wS - .44) * 2.4, 0., 1.) * (1. - wTop) * .3 + wTop * (.1 + .3 * wB) + wUnder * .28 + (wB - .5) * .3;
+          diffuseColor.rgb *= (1. + (wG - .5) * nycWx.x * wF) * (1. - clamp(wDirt * nycWx.y, -.12, .55));
+          float wDark = 1. - smoothstep(.02, .09, dot(diffuseColor.rgb, vec3(.3, .5, .2)));
+          float wRust = smoothstep(.5, .66, wB + (wG - .5) * .5 * wF) * nycWx.z * wDark;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .062, .024) * (.6 + .8 * wG), wRust * .8);
+        }`);
+    };
+    f.batchSafe = true; f.prev = prev;
+    m.onBeforeCompile = (shader, r) => { if (prev) prev(shader, r); f(shader); };
+    m.onBeforeCompile.batchSafe = true; m.onBeforeCompile.prev = prev;
+    m.customProgramCacheKey = () => (key ? key.call(m) : '') + 'wx' + (o.rust ? 'r' : '');
+    return m;
+  }
+
+  K.facades = { weather, types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
 })();
