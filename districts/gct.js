@@ -32,7 +32,7 @@
   // ------------------------------------------------------------------ instanced parts
   const GEO = {
     box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 10), cyl6: new T.CylinderGeometry(1, 1, 1, 6), col: new T.CylinderGeometry(.86, 1, 1, 12),
-    oct: new T.CylinderGeometry(1, 1, 1, 8), ball: new T.IcosahedronGeometry(1, 1), globe: new T.IcosahedronGeometry(1, 0), cone: new T.CylinderGeometry(0, 1, 1, 12),
+    oct: new T.CylinderGeometry(1, 1, 1, 8), ball: new T.IcosahedronGeometry(1, 1), globe: new T.IcosahedronGeometry(1, 0), cone: new T.CylinderGeometry(0, 1, 1, 12), get crown() { return K.leaves.clump(true); },
     half: new T.CircleGeometry(1, 20, 0, pi), disc: new T.CircleGeometry(1, 28),
     tri: (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, 0, 1, 0], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); return g; })(),
   };
@@ -432,7 +432,7 @@
           for (let k = -2; k <= 2; k++) Sk.box(M.paint, ['#c8102e', '#f2c400', '#1d4f9c', '#e8e2d2', '#0b6b3a'][k + 2], k * .6, 1.0, 1.02, .5, .34, .06);
         });
       }
-      for (const [x, z] of pts(DATA.trees)) if (open(x, z)) { Sk.cyl(M.stone, '#4a3a2c', x, 1.6, z, .12, 3.2, 'cyl6'); Sk.ball(M.stone, ctx.season === 'winter' ? '#6a5f52' : '#4f7a3a', x, 4.6, z, 1.7, 1.9, 1.7); }
+      for (const [x, z] of pts(DATA.trees)) if (open(x, z)) { Sk.cyl(M.stone, '#4a3a2c', x, 1.6, z, .12, 3.2, 'cyl6'); if (ctx.season === 'winter') for (let i = 0; i < 4; i++) { const a = i * 1.57 + x; Sk.rod(M.stone, '#4a3a2c', [x, 2.8, z], [x + Math.cos(a) * 1.3, 5.2 + (i & 1) * .7, z + Math.sin(a) * 1.3], .05); } else Sk.put('crown', K.leaves.mat, '#4f7a3a', x, 4.6, z, 1.7, 1.9, 1.7, 0, x); }
       // bus stops: a glass shelter
       for (const [x, z] of pts(DATA.bus)) if (open(x, z) && some()) Sk.at(x, 0, z, GRID, () => { Sk.box(M.metal, '#3a4046', 0, 2.5, 0, 1.5, .08, 4.2); for (const s of [-2, 2]) Sk.cyl(M.metal, '#3a4046', -.6, 1.25, s, .05, 2.5, 'cyl6'); Sk.box(M.glass, '#33434c', -.68, 1.3, 0, .04, 2.0, 4.0); });
       // lamp posts and signals: a scene's own streets already carry them (city-detail.js); the map's do not

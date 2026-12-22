@@ -157,7 +157,7 @@
     cone: () => new T.ConeGeometry(1, 1, 16).translate(0, .5, 0),
     ball: () => new T.SphereGeometry(1, 12, 9),
     disc: () => new T.CylinderGeometry(1, 1, 1, 20).rotateX(pi / 2),
-    leaf: () => { const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position, R = rng(7); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 5.1 + z * 3.3) * .1 + Math.sin(y * 6.7 + x * 2.9) * .08; p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; },
+    leaf: () => K.leaves.clump(false), crown: () => K.leaves.clump(true),
     rock: () => { const g = new T.DodecahedronGeometry(1, 0); g.scale(1, .62, .8); return g; },
     tuft: () => new T.ConeGeometry(1, 1, 5).translate(0, .5, 0),
   })[name]()));
@@ -511,19 +511,19 @@
       const rad = dbh * .0127 * 1.25, span = clamp(.88 + Math.pow(dbh, .75) * .36, 1.22, 6.45) * w * .66, trunk = clamp(1.82 + dbh * .092, 1.97, 5.35), height = clamp(1.04 + dbh * .262, 1.53, 10.46) * h * (.91 + .18 * r3);
       const tint = k => '#' + col.set(base).multiplyScalar(k).getHexString();
       farI.put('bole', M.bark, x, GY, z, rad, trunk + height * .4, rad, 0, bark);
-      farI.put('leaf', M.leaf, x, GY + trunk + height * .62, z, span * 1.12, height * .56, span * 1.06, r1 * 6, tint(.8 + r2 * .3));
+      farI.put('crown', K.leaves.mat, x, GY + trunk + height * .62, z, span * 1.12, height * .56, span * 1.06, r1 * 6, tint(.8 + r2 * .3));
       if (!near) continue;
       near.put('bole', M.bark, x, GY, z, rad, trunk + height * .45, rad, 0, bark);
       const tip = [x, GY + trunk + height * 1.02, z], rot = r1 * 6.28;
       near.rod('bole', M.bark, [x, GY + trunk, z], tip, rad * .6, bark);
-      if (R() < thin) near.put('leaf', M.leaf, tip[0], tip[1] - height * .12, tip[2], span * .58, height * .3, span * .55, R() * 6, tint(.76 + R() * .47));
+      if (R() < thin) near.put('leaf', K.leaves.mat, tip[0], tip[1] - height * .12, tip[2], span * .58, height * .3, span * .55, R() * 6, tint(.76 + R() * .47));
       for (let i = 0; i < n; i++) {
         const a = rot + i * tau / n + R() * .46, reach = (.48 + R() * .27) * span * 1.25, y0 = GY + trunk + height * .25 * i / n;
         const end = [x + Math.cos(a) * reach, GY + trunk + height * (.42 + R() * .4), z + Math.sin(a) * reach];
         near.rod('bole', M.bark, [x, y0, z], end, rad * .42, bark);
         const k = .76 + R() * .47, s = .5 + R() * .12;
-        if (R() < thin) near.put('leaf', M.leaf, end[0], end[1] + height * .06, end[2], span * s, height * (.24 + R() * .07), span * s * .92, R() * 6, tint(k));
-        if (R() < thin * .8) { const b = a + (R() - .5) * 1.6; near.put('leaf', M.leaf, end[0] + Math.cos(b) * span * .34, end[1] + height * (.12 + R() * .2), end[2] + Math.sin(b) * span * .34, span * .3, height * .16, span * .28, R() * 6, tint(.8 + R() * .4)); }
+        if (R() < thin) near.put('leaf', K.leaves.mat, end[0], end[1] + height * .06, end[2], span * s, height * (.24 + R() * .07), span * s * .92, R() * 6, tint(k));
+        if (R() < thin * .8) { const b = a + (R() - .5) * 1.6; near.put('leaf', K.leaves.mat, end[0] + Math.cos(b) * span * .34, end[1] + height * (.12 + R() * .2), end[2] + Math.sin(b) * span * .34, span * .3, height * .16, span * .28, R() * 6, tint(.8 + R() * .4)); }
       }
     }
   }
@@ -544,7 +544,7 @@
     // Shrubs in the planted beds.
     for (const f of D.garden) {
       const ring = ringOf(f), c = centre(ring), [x0, x1, z0, z1] = bounds(ring), n = Math.min(60, Math.abs(area2(ring)) / 2 / 9); if (!keep(c[0], c[1], 1)) continue;
-      for (let i = 0; i < n; i++) { const x = lerp(x0, x1, R()), z = lerp(z0, z1, R()); if (!pip(x, z, ring)) continue; const k = .5 + R() * .7; inst.put('leaf', M.leaf, x, GY + k * .45, z, k, k * .62, k, R() * 6, ['#3f5a2c', '#4d6a33', '#36502a', '#5a7438', '#6b7f3e'][(R() * 5) | 0]); }
+      for (let i = 0; i < n; i++) { const x = lerp(x0, x1, R()), z = lerp(z0, z1, R()); if (!pip(x, z, ring)) continue; const k = .5 + R() * .7; inst.put('leaf', K.leaves.mat, x, GY + k * .45, z, k, k * .62, k, R() * 6, ['#3f5a2c', '#4d6a33', '#36502a', '#5a7438', '#6b7f3e'][(R() * 5) | 0]); }
     }
     // Lamps: black posts with warm globes along the promenade and the mall.
     const lamp = (x, z) => { inst.put('post', M.iron, x, GY, z, .07, 3.7, .07); inst.put('post', M.iron, x, GY, z, .16, .5, .16); inst.put('ball', M.lamp, x, GY + 3.95, z, .26, .32, .26); inst.put('cone', M.iron, x, GY + 4.2, z, .2, .22, .2); lights.push([x, GY + 4, z]); };

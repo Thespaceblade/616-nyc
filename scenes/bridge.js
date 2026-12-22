@@ -595,12 +595,14 @@
       await SC._h.pause();
       // Highbridge Park and the Bronx slope in fall colour: oaks, maples, tulip trees; a few still green
       const tk = kit(), FALL = ['#9a5a32', '#a8783a', '#b8973f', '#7d6534', '#8e4a2e', '#5f6a3a', '#a88f45', '#7a4329', '#4f5a33', '#93774a', '#6b5a3a', '#86612f'];
-      const crown = new T.IcosahedronGeometry(1, 0), trunk = new T.CylinderGeometry(.5, .7, 1, 4, 1, true);
+      const crown = K.leaves.clump(true), crown2 = K.leaves.clump(false), trunk = new T.CylinderGeometry(.5, .7, 1, 4, 1, true);
       const tree = (x, y, z, s, far) => {
         const cc = FALL[R() * FALL.length | 0], h = (5 + R() * 9) * s;
         tk.part(trunk, Mt.matte, '#4a3b2e', tk.mat(x, y + h * .3, z, .35 * s, h * .6, .35 * s));
-        tk.part(crown, Mt.leaf, cc, tk.mat(x, y + h * .72, z, h * .27, h * .3, h * .27, R(), R() * 3, R()));
-        if (!far) tk.part(crown, Mt.leaf, FALL[R() * FALL.length | 0], tk.mat(x + (R() - .5) * h * .3, y + h * .55, z + (R() - .5) * h * .3, h * .24, h * .26, h * .24, R(), R() * 3, R()));
+        // a main mass and, near, three smaller ones round and above it, so no crown is a ball
+        const g = far ? crown2 : crown, sx = .85 + R() * .35, sy = .85 + R() * .4;
+        tk.part(g, K.leaves.mat, cc, tk.mat(x, y + h * .68, z, h * .27 * sx, h * .27 * sy, h * .27 / sx, R() * .4, R() * 6.28, R() * .4));
+        if (!far) for (let i = 0, a = R() * 6.28; i < 3; i++, a += 2.1) { const k = .13 + R() * .07; tk.part(crown2, K.leaves.mat, cc, tk.mat(x + Math.cos(a) * h * .19, y + h * (.55 + R() * .36), z + Math.sin(a) * h * .19, h * k, h * k * .9, h * k, R() * .5, R() * 6.28, R() * .5)); }
       };
       let nt = 0;
       for (let z = ZA + 40; z < ZB - 40; z += Math.abs(z) < 450 ? 5 : 8) for (let s of [-1, 1]) {
