@@ -126,6 +126,7 @@
         const mesh=new T.InstancedMesh(shape(kind),finishes[finish],list.length);
         list.forEach(([mat,col],i)=>{ mesh.setMatrixAt(i,mat);mesh.setColorAt(i,col); });
         mesh.name='NYC '+title+' '+kind;
+        if(finish==='foliage')mesh.renderOrder=1;   // after the solid walls, so leaves behind them are skipped
         mesh.castShadow=shadow && finish!=='lamp';
         mesh.receiveShadow=finish!=='lamp';
         parent.add(mesh);

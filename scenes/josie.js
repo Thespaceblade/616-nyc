@@ -313,7 +313,8 @@
     k.light('#9ab0ff', 2.2, 14, 21, H + 2.5, -6.5);
     k.light('#ffc89a', 1.4, 7, 20.5, 6.8, -4.6);   // street glow catching Bullseye as he falls
     // the street is wet: a glossy sheen over the paving, and the lights streak in it
-    k.wet([[-12, 60, -5, 5.2, .055], [-12, 8.7, -60, -5, .055], [-12, 8.7, 5.2, 40, .055], [8.7, 60, -10.2, -5.2, .175], [8.7, 12.8, -60, -10.2, .175], [8.7, 60, 5.2, 8.1, .175], [-17.5, -12, -60, 40, .175]]);
+    // the pavements only: the rain look already wets the roads (look.js)
+    k.wet([[8.7, 60, -10.2, -5.2, .175], [8.7, 12.8, -60, -10.2, .175], [8.7, 60, 5.2, 8.1, .175], [-17.5, -12, -60, 40, .175]]);
     const eye = w(-16, 17, 25).toArray();
     k.streak('#ff2a2a', X0 + 7, Z1 + 1.4, .19, 7, 2.6, eye, .8); k.streak('#ff2a2a', X0 - 1.4, Z1 - 9, .19, 6, 2.4, eye, .7);
     k.streak('#ff5a3a', X0 - .6, Z1 + .9, .19, 6, 1.2, eye, .6);
