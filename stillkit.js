@@ -50,7 +50,6 @@ window.STK = (() => {
     if (sf === 'wet') return new T.MeshStandardMaterial({ ...o, roughness: .04, metalness: .55, transparent: true, opacity: .72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     return new T.MeshStandardMaterial({ ...o, roughness: .95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });   // decal
   }
-  const smokeMat = {};
   const DRESS = new Map();
   function dress(root, map) {
     root.traverse(o => {
@@ -221,7 +220,14 @@ window.STK = (() => {
       // [x, y, z, size (m), shade 0 black .. 1 white, alpha]
       smoke(list) { for (const p of list) puffs.push(p); },
       // a column leaning downwind: from (x, y, z), h tall, widening
-      plume(x, y, z, h, o = {}) { const n = o.n || 14, w = o.wind || [.35, .1], s0 = o.size || 3, sh = o.shade ?? .12; for (let i = 0; i < n; i++) { const u = i / (n - 1), lean = u * u * h; puffs.push([x + w[0] * lean + rnd(-1, 1) * s0 * .3 * (1 + u * 2), y + u * h, z + w[1] * lean + rnd(-1, 1) * s0 * .3 * (1 + u * 2), s0 * (1 + u * (o.spread ?? 3.2)), sh + u * (o.fade ?? .25) + rnd(-.03, .03), (o.alpha ?? .5) * (1 - u * .75)]); } },
+      // solid: 1 draws it as faceted dark blobs (the look's veils cannot be darker than what is behind them)
+      plume(x, y, z, h, o = {}) {
+        if (o.solid) { const n = o.n || 18, w = o.wind || [.35, .1], s0 = o.size || 3, sh = o.shade ?? .12, was = cast; cast = false;
+          for (let i = 0; i < n; i++) { const u = i / (n - 1), lean = u * u * h, sz = s0 * (1 + u * (o.spread ?? 3.2)) * rnd(.75, 1.2), g = Math.min(.5, sh + u * (o.fade ?? .22) + rnd(-.02, .02)); col.setRGB(g, g * .98, g * .95);
+            for (let j = 0; j < (u < .5 ? 2 : 3); j++) add('matte', 'ball', '#' + col.getHexString(), x + w[0] * lean + rnd(-1, 1) * sz * .45, y + u * h + rnd(-.3, .3) * sz, z + w[1] * lean + rnd(-1, 1) * sz * .45, sz * rnd(.8, 1.3), sz * rnd(.7, 1.1), sz * rnd(.8, 1.3), rnd(1), rnd(6), rnd(1)); }
+          cast = was; return; }
+        const n = o.n || 14, w = o.wind || [.35, .1], s0 = o.size || 3, sh = o.shade ?? .12; for (let i = 0; i < n; i++) { const u = i / (n - 1), lean = u * u * h; puffs.push([x + w[0] * lean + rnd(-1, 1) * s0 * .3 * (1 + u * 2), y + u * h, z + w[1] * lean + rnd(-1, 1) * s0 * .3 * (1 + u * 2), s0 * (1 + u * (o.spread ?? 3.2)), sh + u * (o.fade ?? .25) + rnd(-.03, .03), (o.alpha ?? .5) * (1 - u * .75)]); }
+      },
       // low dust lying over an area
       dust(x, z, r, n, o = {}) { for (let i = 0; i < n; i++) { const a = rnd(6.3), d = Math.sqrt(R()) * r; puffs.push([x + Math.cos(a) * d, (o.y || .6) + rnd(o.h ?? 2.5), z + Math.sin(a) * d, rnd(o.size || 5, (o.size || 5) * 1.8), (o.shade ?? .72) + rnd(-.06, .06), (o.alpha ?? .16) * rnd(.6, 1)]); } },
 
@@ -234,12 +240,16 @@ window.STK = (() => {
         }
         layers.clear();
         if (puffs.length) {
-          // by size class: a Points material has one size
-          const cls = new Map(); for (const p of puffs) { const c = p[3] < 2.5 ? 1.6 : p[3] < 7 ? 4.5 : p[3] < 18 ? 11 : p[3] < 45 ? 28 : 70; if (!cls.has(c)) cls.set(c, []); cls.get(c).push(p); }
-          for (const [size, list] of cls) {
-            const geo = new T.BufferGeometry(), pos = [], cc = []; for (const p of list) { pos.push(p[0], p[1], p[2]); const s = p[4]; cc.push(s, s * .985, s * .96, Math.min(1, p[5] * p[3] / size)); }
-            geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(cc, 4));
-            const pm = smokeMat[size] || (smokeMat[size] = K.shared ? K.shared(new T.PointsMaterial({ map: K.smokeTex, size: size * 2.2, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true })) : null);
+          // by size, shade and density class: a Points material has one size, colour and opacity (and the look
+          // finishes such veils by their uniform opacity, so nothing is kept in the vertices)
+          const cls = new Map();
+          for (const p of puffs) {
+            const size = p[3] < 2.5 ? 1.6 : p[3] < 7 ? 4.5 : p[3] < 18 ? 11 : p[3] < 45 ? 28 : 70, sh = p[4] < .18 ? .09 : p[4] < .45 ? .3 : p[4] < .75 ? .62 : .88, al = Math.min(1, p[5] * p[3] / size), a = al < .2 ? .13 : al < .42 ? .3 : .58;
+            const key = size + '|' + sh + '|' + a; if (!cls.has(key)) cls.set(key, { size, sh, a, pos: [] }); cls.get(key).pos.push(p[0], p[1], p[2]);
+          }
+          for (const c of cls.values()) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(c.pos, 3));
+            const pm = new T.PointsMaterial({ map: K.smokeTex, size: c.size * 2.2, color: new T.Color(c.sh, c.sh * .985, c.sh * .96), opacity: c.a, transparent: true, depthWrite: false, sizeAttenuation: true });
             const pts = new T.Points(geo, pm); pts.name = name + ' smoke'; pts.renderOrder = 5; g.add(pts);
           }
           puffs = [];

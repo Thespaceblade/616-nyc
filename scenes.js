@@ -153,6 +153,9 @@ window.SC = (() => {
     // They stand where the bridge from Pershing Square lands on the roadway in front of the terminal (the district's anchor).
     const hp = mid.at('hero'), hero = [hp[0], hp[2]], deckY = mid.anchors.deckY;
     const lev = CHI.invasion(S, { met, gct, chr, pc, heist, ix: B.ix, gc: mid.anchors.terminal, hero: [hero[0], deckY, hero[1]], spots: spots(B.ix, heist ? 30 : 80, gct[0], gct[1], 300, rng(31), 2) }).lev;
+    // the still's frame: origin at the Avengers on the deck, x to the east side of Park Avenue, z south along it
+    const sx = Math.sin(GRID), sz = Math.cos(GRID), fr = (lx, ly, lz) => [hero[0] + lx * sz + lz * sx, deckY + ly, hero[1] - lx * sx + lz * sz];
+    S.frameAt = fr; S.maxPolar = Math.PI * .8;
     await pause();
     const R = rng(4);
     cars(S, spots(B.ix, 110, gct[0], gct[1], 450, R, 2.5).map(s => [s[0], s[1], s[2] + (R() < .5 ? Math.PI : 0) + (R() - .5) * .3, R() < .22 ? 1.4 : 0]));
@@ -184,7 +187,60 @@ window.SC = (() => {
     S.cam = cam([p[0], 170, p[1]], [t[0], 400, t[1]], 56); S.noLift = true;
     if (heist) { const q = mg(met, 210, -330); S.cam = cam([q[0], 70, q[1]], [t[0], 120, t[1]], 46); }
     else battleBeats(S, S.cam, [hero[0], deckY, hero[1]], [[...mg(gct, -60, -760), 175], [...mg(gct, 1, -430), 70], [...mg(gct, 1, -200), 24]]);   // swoop in over Murray Hill and down the Park Ave canyon
+    // The still: the circle on the viaduct seen from the terminal's side, looking south down the Pershing Square
+    // bridge as a Leviathan comes over Park Avenue low enough to fill the sky. (The swoop and the circle shot of
+    // the animated version are battleBeats above.)
+    if (K.still && !heist) {
+      S.still = 28; S.cam = cam(fr(-2.5, 2.4, -7.5), fr(2, 7, 30), 60); S.orbit = { az: [-.5, .5], dist: [.45, 1.05], polar: [1.05, Math.PI * .62] };
+      if (window.STK) { await pause(); battleStill(S, fr, deckY); STK.hold(S); }
+    }
     const h = mg(met, -700, -900); S.hero = cam([h[0], 260, h[1]], [t[0], 220, t[1]], 40);
+  }
+  // The bridge deck at the frozen moment: what the invasion has left on it, and who is still there.
+  // Frame: x across the deck (east +), y above the deck, z south along the bridge from the Avengers.
+  function battleStill(S, fr, deckY) {
+    const k = STK.kit(S, { seed: 2012 }), rnd = k.rnd, PI = Math.PI, o = fr(0, 0, 0), ry = Math.atan2(fr(1, 0, 0)[0] - o[0], fr(1, 0, 0)[2] - o[2]) - PI / 2;
+    k.push(o[0], o[1], o[2], ry);
+    // the deck itself: patched asphalt, expansion joints and tyre-dark lanes
+    for (let z = -6; z < 100; z += 11.5) k.slab('#26282c', 0, z, z > 9 ? 9.6 : 16, .16, 0, .024);
+    for (let i = 0; i < 26; i++) { const z = rnd(-8, 98); k.slab(k.pick(['#3c3f45', '#50535a', '#454850', '#34363b']), rnd(-3.6, 3.6), z, rnd(1.2, 3.4), rnd(1.5, 6), rnd(-.06, .06), .022); }
+    // blast scars, cracks and what fell from the towers either side
+    for (const [x, z, r] of [[3.2, 7.5, 2.2], [-2.7, 15, 3], [0.9, 24, 1.8], [3.2, 33, 2.6], [-1.4, 44, 2.2], [1.4, 60, 3], [-2.9, 73, 2.4], [6, -3.5, 1.6]]) {
+      for (let i = 0; i < 5; i++) k.disc(i ? '#19191b' : '#0e0e0f', x + (i ? rnd(-.6, .6) * r : 0), z + (i ? rnd(-.6, .6) * r : 0), r * (i ? rnd(.25, .5) : .5), .03 + i * .001);
+      for (let i = 0; i < 7; i++) k.crack(x, z, r * 1.2 + rnd(2.5), i * .9 + rnd(.4));
+      k.rubble(x, z, r * .8, 14, ['#3d3f42', '#4a4c4f', '#2c2d2f'], { heap: .15, dust: false });
+    }
+    k.rubble(7.4, 9, 2.6, 46, undefined, { bars: 5, big: 1.3 }); k.rubble(-4.2, 28, 3.2, 60, undefined, { bars: 7, big: 1.5 }); k.rubble(3.9, 49, 2.8, 44, undefined, { bars: 4 }); k.rubble(-3.8, 62, 2.4, 36);
+    k.rubble(5.2, -5.5, 2, 34, undefined, { bars: 3, big: 1.2 }); k.rubble(-7.5, -2, 1.6, 22);
+    for (let i = 0; i < 46; i++) { const z = rnd(-8, 95), x = rnd(-7.5, 7.5) * (z > 9 ? .58 : 1), sz = rnd(.2, .7); k.rock('matte', k.pick(['#8a8680', '#9b968c', '#6f6b66', '#a39a8a']), x, 0, z, sz * rnd(.8, 1.6), sz * .7, sz, rnd(6), rnd(-.3, .3)); }
+    k.shards(0, 20, 4.5, 420); k.shards(2.6, 14, 3, 160); k.shards(-2.9, 20, 3, 160); k.shards(2, -4, 5, 150); k.shards(0, 55, 4.5, 300);
+    k.papers(0, 18, 4.5, 30); k.papers(0, 50, 4.5, 26);
+    for (const [x, z, a, L] of [[2.2, 9, .35, 9], [1.7, 9.4, .33, 8], [-2, 30, -.2, 12], [-1.6, 30, -.22, 11]]) k.slab('#101011', x + Math.sin(a) * L / 2, z + Math.cos(a) * L / 2, .22, L, a, .028);
+    // traffic caught on the bridge: cabs and cars left where they stopped, some thrown, one burning; a bus across two lanes
+    k.car(3.1, 13.5, .5, { type: 'taxi', wreck: .5 }); k.car(-3.1, 19, 2.9, { type: 'sedan', col: '#2a2c30', wreck: 1 });
+    k.car(1.3, 33.5, 3.3, { type: 'taxi' }); k.car(-0.9, 39.5, .25, { type: 'bus', wreck: .25 }); k.car(3.2, 41, 3.0, { type: 'sedan', col: '#c9ccd1' }); k.car(2.8, 47.5, 2.6, { type: 'taxi', wreck: .4 });
+    k.car(-3.2, 52, .1, { type: 'suv', col: '#1d1f23' }); k.car(0.6, 57, 1.2, { type: 'van', col: '#e8e6e0', wreck: .6 }); k.car(3.2, 63, 3.2, { type: 'taxi' }); k.car(-1.3, 66, 3.1, { type: 'sedan', col: '#6b0f14' });
+    k.car(-3.1, 72, -.05, { type: 'taxi' }); k.car(1.4, 76, .2, { type: 'truck', col: '#3d5a7a' }); k.car(3.4, 84, 3.1, { type: 'sedan', col: '#22344f' }); k.car(-1.2, 88, 0, { type: 'taxi' }); k.car(-3.2, 93, 3.2, { type: 'suv', col: '#7a8087' });
+    k.car(6.1, -2.2, 1.9, { type: 'taxi', wreck: .8, roll: .5, y: .35 });
+    k.car(-1.9, 15.2, 1.2, { type: 'taxi', wreck: 1, roll: PI, y: 1.55 });   // on its roof
+    // NYPD: two cruisers angled across the deck, lights on, officers behind the doors; sawhorses knocked aside
+    k.car(2.4, 24.5, -2.2, { type: 'police', lit: 1 }); k.car(-2.1, 26.5, 2.4, { type: 'police', lit: 1 });
+    k.barrier(0.3, 21.6, .3); k.barrier(-3.5, 23.2, 1.3); k.barrier(3.7, 29, -.4); k.trafficCone(1, 22.6); k.trafficCone(-0.3, 23.4, 1); k.trafficCone(1.7, 28.6); k.trafficCone(-0.9, 29.4, 1);
+    // the fire brigade further down, an ambulance behind it
+    k.car(-2, 80.5, 3.05, { type: 'fire', lit: 1 }); k.car(2.1, 69.5, 3.3, { type: 'ambulance', lit: 1 });
+    k.pop();
+    const P = (x, z, r, opt) => { const q = fr(x, 0, z); return k.person(q[0], q[2], ry + r, { y: deckY, ...opt }); };
+    P(3.1, 25.6, 2.6, { role: 'cop', pose: 'crouch' }); P(1.8, 25.9, 3.4, { role: 'cop', pose: 'crouch' }); P(-2.8, 27.4, 3.0, { role: 'cop', pose: 'fight' }); P(-1.4, 28.2, 3.3, { role: 'cop', pose: 'crouch' }); P(0.2, 31, 3.1, { role: 'cop', pose: 'gesture', lod: 1 });
+    for (const [x, z] of [[0.9, 45], [-1.7, 49], [2, 53], [-0.6, 60], [2.6, 58], [-2.4, 64], [0.3, 70], [1.4, 74], [-1.4, 77], [2.9, 79]]) P(x, z, rnd(-.4, .4), { pose: 'run', lod: 1 });
+    P(-3, 82.5, 3.1, { role: 'fire', pose: 'gesture', lod: 1 }); P(-0.7, 82, 2.8, { role: 'fire', pose: 'stand', lod: 1 }); P(-1.2, 85, .2, { role: 'fire', pose: 'run', lod: 1 }); P(1.4, 71.5, 3.1, { role: 'fire', coat: '#22324a', pose: 'crouch', lod: 1 });
+    // fire and smoke: the burning car, the cab on its roof, and columns from the streets either side of the bridge
+    const w = fr(-3.1, 0, 19), w2 = fr(-1.9, 0, 15.2);
+    K.fire(S, w[0], deckY + .9, w[2], .32, { smoke: false, n: 160 });
+    k.plume(w[0], deckY + 1.5, w[2], 46, { size: 2.2, n: 18, wind: [-0.25, .3], shade: .07, alpha: .62 });
+    k.plume(w2[0], deckY + 1.5, w2[2], 22, { size: 1.4, n: 10, wind: [-0.25, .3], shade: .1, alpha: .4 });
+    for (const [x, z, h, sz] of [[-11, 34, 90, 7], [10.4, 58, 120, 9], [-12.2, 96, 150, 11], [11.6, 128, 110, 9], [-9.9, 170, 170, 13], [12.8, 210, 140, 12], [16, 6, 60, 5]]) { const q = fr(x, -deckY, z); k.plume(q[0], 2, q[2], h, { size: sz, n: 16, wind: [-0.3, .32], shade: .13, alpha: .5, spread: 2.6 }); }
+    { const q = fr(0, 0, 60); k.dust(q[0], q[2], 34, 26, { y: deckY + .5, h: 5, size: 7, alpha: .13 }); const q2 = fr(0, 0, 125); k.dust(q2[0], q2[2], 60, 30, { y: deckY, h: 14, size: 16, alpha: .12, shade: .66 }); }
+    k.finish('Park Avenue viaduct, still');
   }
   // Camera beats for the battle: the wide view of the portal over Stark Tower, a swoop down Park Avenue to the
   // Avengers on the viaduct, one slow circle round them at chest height (as in the film), and back up. Any drag,
