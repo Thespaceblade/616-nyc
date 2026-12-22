@@ -431,7 +431,7 @@
       g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
       const m = new T.Mesh(g, mat); m.userData.dynamic = true; m.visible = false; m.renderOrder = 3; q.add(m); return m; });
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(ends, 3)); gg.computeBoundingSphere();
-    const gm = new T.PointsMaterial({ map: K.dotTex, color: '#8ff2e6', size: 95, transparent: true, opacity: .1, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const gm = new T.PointsMaterial({ map: K.dotTex, color: '#8ff2e6', size: 95, transparent: true, opacity: .045, blending: T.AdditiveBlending, depthWrite: false, fog: false });
     const glow = new T.Points(gg, gm); glow.userData.dynamic = true; q.add(glow);
     const lamp = new T.PointLight('#a9fff0', 1, 70, 1.6); lamp.position.set(from[0][0], from[0][1], from[0][2]).addScaledVector(down, from[0][3] * .8); q.add(lamp);
     let last = -1;
@@ -511,8 +511,8 @@
     const haze = [], bank = [], Ro = q.userData.outer / q.scale.x;
     for (let i = 0; i < 20; i++) { const a = (-150 + R() * 125) * deg, r = Ro - 40 + R() * 95; haze.push(Math.cos(a) * r, Math.sin(a) * r, (R() - .5) * 70); }
     cloud(q, haze, { map: smoke, color: '#b9bfbc', size: 120, opacity: .045 });
-    for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 3 + R() * 10, F[1] - 90 + R() * 150));
-    cloud(S, bank, { map: smoke, color: '#bdbab0', size: 48, opacity: .08 });
+    for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 2 + R() * R() * 12, F[1] - 90 + R() * 150));   // low, and dark enough not to stack to white
+    cloud(S, bank, { map: smoke, color: '#857c6e', size: 44, opacity: .07 });
     S.up(t => { const s = (t * 1.6) % H; lifts[0].position.y = s; lifts[1].position.y = s - H; col.rotation.y = t * .22; litter.position.y = 1.2 * Math.sin(t * .4); });
   }
 
@@ -578,9 +578,9 @@
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     await SC._h.pause();
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
-    // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), half a block short of West 3rd
-    // Street at v = RV: the emitter at the bottom of the ring is over the centreline there.
-    const TU = 151.75, RV = 150, FRONT = 150;
+    // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), up the street
+    // at v = RV, far enough back that its whole front reads from the corner: the emitter at the bottom of the ring is over the centreline there.
+    const TU = 151.75, RV = 230, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
     // The city's own street trees within 210 m of the opening camera are left out (a cut the width of a tree pit
     // each) and planted again below from this scene's own.
@@ -596,16 +596,29 @@
     K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50], [low[0], low[2], 45]] });
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
+    // The city's block model leaves one bare party wall facing the opening view (a plain red plane above its lower
+    // neighbour, 30 m long and 16 m high): it gets brick courses, four rows of windows and a coping, a hand's width in front.
+    { const n = V(.84, 0, .54).normalize(), tt = V(-.54, 0, .84).normalize(), o = V(72.3, 0, 46.5).addScaledVector(n, .14), a0 = -21.3, a1 = 8.3, hh = 16.4;
+      const wt = K.tex(K.cv(1024, 512, g => { const Rb = rng(77); g.fillStyle = '#8c4034'; g.fillRect(0, 0, 1024, 512);
+        for (let y = 0; y < 512; y += 5) for (let x = (y / 5 % 2) * 8 - 8; x < 1024; x += 16) { const v = .86 + Rb() * .28; g.fillStyle = rgba(140 * v, 64 * v, 52 * v); g.fillRect(x + .5, y + .5, 15, 4); }
+        for (let i = 0; i < 40; i++) { const x = Rb() * 1024, w = 4 + Rb() * 14, gr = g.createLinearGradient(0, 0, 0, 200 + Rb() * 300); gr.addColorStop(0, 'rgba(30,22,20,.28)'); gr.addColorStop(1, 'rgba(30,22,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, w, 512); }
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { if ((r * 9 + c) % 7 === 3) continue; const x = 60 + c * 106, y = 52 + r * 112;
+          g.fillStyle = '#d9d0bd'; g.fillRect(x - 5, y - 9, 50, 8); g.fillRect(x - 6, y + 62, 52, 6); g.fillStyle = '#e4dccb'; g.fillRect(x - 2, y - 2, 44, 66);
+          g.fillStyle = Rb() < .2 ? '#6b6250' : '#1c2229'; g.fillRect(x + 1, y + 1, 38, 29); g.fillRect(x + 1, y + 33, 38, 28); g.fillStyle = 'rgba(160,180,200,.12)'; g.fillRect(x + 1, y + 1, 38, 10); }
+        g.fillStyle = '#cfc6b3'; g.fillRect(0, 0, 1024, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 12, 1024, 3); }));
+      const wf = new Faces(), P = (a, y) => [o.x + tt.x * a, y, o.z + tt.z * a];
+      wf.quad(P(a0, 0), P(a1, 0), P(a1, hh), P(a0, hh), [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], n.toArray());
+      const wm = wf.mesh(std('#ffffff', .9, 0, { map: wt, vertexColors: true })); wm.receiveShadow = true; wm.name = 'Party wall'; S.add(wm); }
 
     await SC._h.pause();
-    // --- the ship: upright over the middle of the roadway, its front face square down the street, straight at the
-    // corner where Strange and Tony come round and look up. The emitter at the bottom of the ring is over
+    // --- the ship: upright over the middle of the roadway, turned so the prow (its front) points down the street,
+    // straight at the corner where Strange and Tony come round and look up; the ring runs back along the street behind it. The emitter at the bottom of the ring is over
     // the centreline; CLEAR is the height of that lowest point.
     const CLEAR = 47, SCALE = .8;
     hullTex(); await SC._h.pause();
     const q = qship(S); q.scale.setScalar(SCALE); for (const k of ['bottom', 'outer', 'R', 'inner']) q.userData[k] *= SCALE;
     const qc = st(TU, CLEAR - q.userData.bottom, RV);
-    q.position.set(...qc); q.rotation.set(0, ry, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
+    q.position.set(...qc); q.rotation.set(0, ry - half, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
     S.up(t => { q.position.y = qc[1] + Math.sin(t * .21) * .5; });
     const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
     shipDust(S, q, st, [TU, RV], CLEAR);
@@ -613,7 +626,7 @@
       arcs(S, q, [[k[0], k[1], 1, 34], [k[0] - 5, k[1] - .5, -2, 28], [k[0] + 4, k[1] + 5, 0, 40], at(-54, Ro + 22, 4, 30), at(-58, Ro + 15, -4, 32), at(-66, Ro + 9, -5, 26), at(-70, Ro + 5, 6, 30), at(-76, Ro + 1, 6, 24), at(-84, Ro + 1, -9, 22), at(-96, Ro + 1, 10, 22),
         at(-100, Ro + 1, -10, 26), at(-112, Ro + 8, -6, 26), at(-116, Ro + 6, 7, 30), at(-124, Ro, 8, 48), at(-133, Ro, -6, 60), at(-140, Ro, 5, 70), at(-40, Ro + 44, 3, 50), at(-30, Ro + 50, -3, 66)]); }
     await SC._h.pause();
-    const b4 = st(TU, 0, RV - 52), inBeat4 = (x, z) => Math.hypot(x - b4[0], z - b4[2]) < 15; // keeps the view up through the ring open
+    const b4 = st(TU, 0, RV - 38), inBeat4 = (x, z) => Math.hypot(x - b4[0], z - b4[2]) < 32; // keeps beats 1 and 4, under the ship, open
     q.userData.trees = streetTrees(S, ownTrees.filter(([x, z]) => !B.ix.inside(x, z, .3) && !inBeat4(x, z)));
     for (const [x, z] of ownTrees) if (!B.ix.inside(x, z, .3) && !inBeat4(x, z)) A.cyl('#3b3228', x, .1, z, .85, .2, 'matte', 0, 0, 6);
 
@@ -651,20 +664,20 @@
     const pn = 240, paper = new T.InstancedMesh(new T.PlaneGeometry(.28, .21), new T.MeshStandardMaterial({ color: '#eae6da', roughness: .9, side: T.DoubleSide }), pn), pd = [];
     for (let i = 0; i < pn; i++) pd.push([TU + (R() - .5) * 14, R() * 150, R() * R() * 14, R(), .6 + R() * .8]);
     S.add(paper);
-    const gn = 2600, gp = new Float32Array(gn * 3), gd = [];
+    const gn = 4200, gp = new Float32Array(gn * 3), gd = [];
     for (let i = 0; i < gn; i++) gd.push([TU + (R() - .5) * 18, R() * 160, R() * R() * 22, R()]);
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(gp, 3));
-    S.add(new T.Points(gg, new T.PointsMaterial({ color: '#6d6a64', map: K.dotTex, size: .16, transparent: true, opacity: .75, depthWrite: false })));
-    const bn = 40, bk = new Float32Array(bn * 3), bd = [];
-    for (let i = 0; i < bn; i++) bd.push([TU + (R() - .5) * 12, R() * 170, 2 + R() * 14, R()]);
+    S.add(new T.Points(gg, new T.PointsMaterial({ color: '#6a6256', map: K.dotTex, size: .19, transparent: true, opacity: .8, depthWrite: false })));
+    const bn = 72, bk = new Float32Array(bn * 3), bd = [];
+    for (let i = 0; i < bn; i++) bd.push([TU + (R() - .5) * 13, R() * 170, 1.5 + R() * R() * 15, R()]);
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bk, 3));
-    S.add(new T.Points(bg, new T.PointsMaterial({ color: '#a9a49b', map: K.smokeTex || K.dotTex, size: 26, transparent: true, opacity: .2, depthWrite: false })));
+    S.add(new T.Points(bg, new T.PointsMaterial({ color: '#8d8373', map: K.smokeTex || K.dotTex, size: 22, transparent: true, opacity: .17, depthWrite: false })));
     // nothing blows across the lens of the opening camera: paper shrinks away and grit drops out within a few metres of it
     const near = (x, z) => T.MathUtils.smoothstep(Math.hypot(x - eye0[0], z - eye0[2]), 4, 10);
     { const pm = new T.Matrix4(), pq = new T.Quaternion(), pe = new T.Euler(), one = V(1, 1, 1);
       S.up(t => {
         for (let i = 0; i < pn; i++) { const [u, v0, y, p, s] = pd[i], v = 150 - ((150 - v0 + t * (5 + p * 7)) % 160), [x, , z] = st(u + Math.sin(t * .7 + p * 20) * 2, 0, v);
-          pe.set(t * (2 + p * 3) + p * 9, t * 1.3 + p * 4, t * (1.5 + p) + p); pq.setFromEuler(pe); const k = s * near(x, z); paper.setMatrixAt(i, pm.compose(V(x, .1 + y * (.6 + .4 * Math.sin(t * 1.1 + p * 7) ** 2), z), pq, one.set(k, k, k))); }
+          pe.set(t * (2 + p * 3) + p * 9, t * 1.3 + p * 4, t * (1.5 + p) + p); pq.setFromEuler(pe); const k = s * near(x, z) * T.MathUtils.smoothstep(v, 16, 28); paper.setMatrixAt(i, pm.compose(V(x, .1 + y * (.6 + .4 * Math.sin(t * 1.1 + p * 7) ** 2), z), pq, one.set(k, k, k))); }
         paper.instanceMatrix.needsUpdate = true;
         for (let i = 0; i < gn; i++) { const [u, v0, y, p] = gd[i], v = 160 - ((160 - v0 + t * (9 + p * 9)) % 170), [x, , z] = st(u + Math.sin(t + p * 30) * 1.5, 0, v); gp[i * 3] = x; gp[i * 3 + 1] = near(x, z) < .5 ? -4 : .2 + y + Math.sin(t * 1.7 + p * 11) * .8; gp[i * 3 + 2] = z; }
         gg.attributes.position.needsUpdate = true;
@@ -723,7 +736,7 @@
       order.cull = [fig(cull, 150.5, 18, 0, [FRONT, 0], { pose: 'run' }), [st(TU + 2, 0, RV), st(150.5, 0, 18)]];
       at('strange', FRONT, -1.6, 0, [TU, 34], 'cast');
       at('wong', FRONT - 1.4, 2.6, 0, [TU, 34], 'cast');
-      at('ironman-mk50', TU + 1.5, 5.5, .9, [150.5, 18], 'hover');
+      at('ironman-mk50', 151.75, -.9, .55, [TU, 34], 'hover'); // beside Strange, clear of his shield and the signal pole in the opening view
       fig(banner, FRONT - 4, -5, 0, [150.5, 18], { pose: 'crouch' });
       await SC._h.pause();
       // Spider-Man swinging in over the corner on a line from the cornice
@@ -764,7 +777,7 @@
     const eye = V(...st(148, 1.5, -10)), look = V(...st(TU, 30, 62)).sub(eye).normalize();
     S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 76); S.swing = .06;
     // Beats framed on the ship itself were composed with the ring turned .62 rad; turn them with it.
-    const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -.62).add(hub).toArray();
+    const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -half - .62).add(hub).toArray();
     SANCTUM.loop(S, [
       { p: st(TU + 2.4, 4, RV - 36), t: st(TU, 15, RV), fov: 52 },            // 1 Maw and Cull coming down the beam
       { p: rs(TU - 20, 100, RV - 92), t: rs(TU - 72, 152, RV + 30), fov: 46 }, // 2 the inner ring: light running round the teeth
