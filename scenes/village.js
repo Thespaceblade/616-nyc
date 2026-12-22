@@ -1,10 +1,11 @@
 // 616 NYC • Avengers: Infinity War (2018). Ebony Maw and Cull Obsidian come down onto Greenwich Village for the
-// Time Stone, here out of a ship of this site's own design, the Catafalque (catafalque below; not the film's
-// vessel). A grey late morning full of dust: the ship hangs over the roadway of Thompson Street, north of Bleecker,
-// a leaning mass of scorched plate that shuts out the sky between the housefronts, with a cold light turning deep
-// in its clefts and a thin beam set down on the asphalt; Maw holds cars in the air, Cull charges with his hammer,
-// Strange and Wong throw up shields, Tony's nanotech Mark 50 closes over him and Bruce Banner, who cannot bring out
-// the Hulk, stays back. Spider-Man swings in from the north.
+// Time Stone out of the Q-ship, a hand-built model after the owner's references (qship below): a great upright ring
+// over the roadway of Thompson Street, north of Bleecker, its front face down the street, with the armoured prow
+// and keel that make it a Q, cool white light running round its toothed inner channel, lightning from its keel and
+// lower rim to the roofs and a thin beam set down on the asphalt. Late light under broken cloud, dust in the air.
+// Maw holds cars in the air, Cull charges with his hammer, Strange and Wong throw up shields, Tony's nanotech
+// Mark 50 closes over him and Bruce Banner, who cannot bring out the Hulk, stays back. Spider-Man swings in from
+// the north.
 (() => {
   'use strict';
   const { T, std, rng, C } = K;
@@ -66,428 +67,381 @@
   // Bruce Banner in borrowed clothes: dark jacket and trousers, the shared civilian rig.
   function banner(S, x, z, o = {}) { return CH.figure(S, 'civilian', x, z, { ry: o.ry || 0, pose: o.pose || 'stand', outfit: 'tailored' }); }
 
-  // ---------------------------------------------------------------- the Catafalque
-  // An original vessel for this site: a dead weight of scorched plate, like a slab of a drowned cathedral hung upside
-  // down over the street. Five unequal masses stand round a shaft, each a stack of leaning courses that step out as
-  // they rise and back again at the crown, parted by deep clefts that run the whole height. The underside is broken
-  // overhanging tiers with hanging piers; a collar of blocks steps down from the shaft to the emitter. Blue-black
-  // plate gone to verdigris on the upper works, with pale mineral crust where water has run and soot below.
-  // Deep in the shaft a rotor of three unequal lamps turns, and a drum of slats round it turns the other way: their
-  // cold light crosses the shaft and cleft walls (drawn in the hull's own shader, in step with the two groups).
-  // Local frame: y up from the street, x across it, the shaft at the origin. The hull is two meshes (walls and
-  // flats), a screen mesh and the two turning groups; nothing in it is moved per vertex or per instance.
+  // ---------------------------------------------------------------- the Q-ship
+  // A hand-built model after the owner's references (a painting of the ring over the river, and views of a fan
+  // model for the layout). A huge upright ring, about 310 m across, the hole 60% of it. The outer shell is smooth
+  // and round like a tyre; each face steps in through concentric bands to a row of window-like housings and then a
+  // recessed channel lined all the way round with close-set radial teeth, where cool white light runs. One side
+  // thickens into the prow that makes it a Q: flat armoured plates from about 2 o'clock out to a sharp corner at
+  // 3 and down a straight edge to a pointed keel near 5, with machinery standing into the hole at 2 and 3 o'clock
+  // and struts from the keel to the ring's inner edge. Paired engines sit low on the ring beside the keel and a
+  // small paired pod at 9 o'clock. Worn pale steel and gunmetal, dull red panels and stripes, a little bronze.
+  // Local frame: ring in the XY plane, axis along Z (the front face looks down +Z); angles from +X toward +Y, so
+  // 3 o'clock is 0 and 6 o'clock is -90 degrees. A point of the ring is (Rc + rho) round the axis at angle a.
+  // The whole hull is one mesh; the running light is drawn in its shader.
   const lin = (hex, k = 1) => { const c = new T.Color(hex).multiplyScalar(k); return [c.r, c.g, c.b]; };
-  const mulc = (c, k) => c.length > 3 ? [c[0] * k, c[1] * k, c[2] * k, c[3]] : [c[0] * k, c[1] * k, c[2] * k];
+  const mulc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   const clamp = T.MathUtils.clamp, lerp = T.MathUtils.lerp, deg = PI / 180;
   const Z2 = [0, 0], Z4 = [Z2, Z2, Z2, Z2];
+  const rgba = (r, g, b, o = 1) => `rgba(${r | 0},${g | 0},${b | 0},${o})`;
+  const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const lerp3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
-  // Flat faces gathered into one geometry. A face is given the way it looks (hint), so winding is never the caller's job.
+  // Faces gathered into one geometry. A face is given the way it looks (hint), so winding is never the caller's job.
   class Faces {
-    constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.I = []; }
+    constructor() { this.P = []; this.N = []; this.U = []; this.C = []; }
     tri(a, b, c, ca, cb, cc, ua, ub, uc, hint, nrm) {
       const x1 = b[0] - a[0], y1 = b[1] - a[1], z1 = b[2] - a[2], x2 = c[0] - a[0], y2 = c[1] - a[1], z2 = c[2] - a[2];
       let nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2; const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return;
       nx /= l; ny /= l; nz /= l;
-      if (hint && nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) { let q = b; b = c; c = q; q = cb; cb = cc; cc = q; q = ub; ub = uc; uc = q; nx = -nx; ny = -ny; nz = -nz; }
+      if (hint && nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) { let q = b; b = c; c = q; q = cb; cb = cc; cc = q; q = ub; ub = uc; uc = q; nx = -nx; ny = -ny; nz = -nz; if (nrm && nrm.length === 3 && Array.isArray(nrm[0])) nrm = [nrm[0], nrm[2], nrm[1]]; }
       this.P.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      if (nrm) this.N.push(nrm[0], nrm[1], nrm[2], nrm[0], nrm[1], nrm[2], nrm[0], nrm[1], nrm[2]); else this.N.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-      this.C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]); this.I.push(ca[3] || 0, cb[3] || 0, cc[3] || 0); this.U.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+      if (nrm && Array.isArray(nrm[0])) this.N.push(...nrm[0], ...nrm[1], ...nrm[2]);
+      else if (nrm) this.N.push(nrm[0], nrm[1], nrm[2], nrm[0], nrm[1], nrm[2], nrm[0], nrm[1], nrm[2]); else this.N.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      this.C.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]); this.U.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
     }
-    // col: one colour or four (a colour's fourth number, if any, is how far inside the hull the point is); uv: four pairs
+    // col: one colour or four; uv: four pairs
     quad(a, b, c, d, col, uv = Z4, hint, nrm) { const k = Array.isArray(col[0]) ? col : [col, col, col, col]; this.tri(a, b, c, k[0], k[1], k[2], uv[0], uv[1], uv[2], hint, nrm); this.tri(a, c, d, k[0], k[2], k[3], uv[0], uv[2], uv[3], hint, nrm); }
+    // a quad with a normal at each corner, for curved skin
+    smooth(a, b, c, d, na, nb, nc, nd, col, uv = Z4) { this.tri(a, b, c, col, col, col, uv[0], uv[1], uv[2], na, [na, nb, nc]); this.tri(a, c, d, col, col, col, uv[0], uv[2], uv[3], na, [na, nc, nd]); }
     // a box from its centre and three half-axes; uv(w, h) gives a face its patch of the sheet; skip: faces left out, as 'x+' 'y-' ...
     box(o, ex, ey, ez, col, uv, skip = '') {
       const ax = [ex, ey, ez], len = ax.map(v => Math.hypot(v[0], v[1], v[2])), nm = 'xyz';
       for (let i = 0; i < 3; i++) for (const s of sides) {
         if (skip.includes(nm[i] + (s > 0 ? '+' : '-'))) continue;
         const n = ax[i], u = ax[(i + 1) % 3], v = ax[(i + 2) % 3], lu = len[(i + 1) % 3], lv = len[(i + 2) % 3];
-        // keep the sheet upright: the more vertical of the two edges runs up the sheet
-        const [p, q, lp, lq] = Math.abs(u[1]) > Math.abs(v[1]) ? [v, u, lv, lu] : [u, v, lu, lv];
-        const pt = (a, b) => [o[0] + s * n[0] + a * p[0] + b * q[0], o[1] + s * n[1] + a * p[1] + b * q[1], o[2] + s * n[2] + a * p[2] + b * q[2]];
-        this.quad(pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1), col, uv ? uv(lp * 2, lq * 2) : Z4, [s * n[0], s * n[1], s * n[2]]);
+        const pt = (a, b) => [o[0] + s * n[0] + a * u[0] + b * v[0], o[1] + s * n[1] + a * u[1] + b * v[1], o[2] + s * n[2] + a * u[2] + b * v[2]];
+        this.quad(pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1), col, uv ? uv(lu * 2, lv * 2) : Z4, [s * n[0], s * n[1], s * n[2]]);
       }
     }
-    // a prism between two points: k sides, radii r0 and r1; ends closed when cap is set
+    // a prism between two points: k sides, radii r0 and r1; ends closed when cap is set (a colour, or true)
     rod(a, b, r0, r1, k, col, cap, uv) {
       const A = V(...a), B = V(...b), d = B.clone().sub(A), L = d.length(); d.normalize();
       const e = Math.abs(d.y) > .9 ? V(1, 0, 0) : V(0, 1, 0), s = e.clone().cross(d).normalize(), w = d.clone().cross(s);
-      const at = (o, r, i) => { const q = i / k * 2 * PI; return o.clone().addScaledVector(s, Math.cos(q) * r).addScaledVector(w, Math.sin(q) * r).toArray(); };
+      const dir = (i) => { const q = i / k * 2 * PI; return s.clone().multiplyScalar(Math.cos(q)).addScaledVector(w, Math.sin(q)); };
+      const at = (o, r, i) => o.clone().addScaledVector(dir(i), r).toArray(), cc = cap === true ? col : cap;
       for (let i = 0; i < k; i++) {
-        const q = (i + .5) / k * 2 * PI, h = s.clone().multiplyScalar(Math.cos(q)).addScaledVector(w, Math.sin(q)).toArray();
-        this.quad(at(A, r0, i), at(A, r0, i + 1), at(B, r1, i + 1), at(B, r1, i), col, uv ? uv(2 * PI * Math.max(r0, r1) / k, L) : Z4, h);
-        if (cap) { this.tri(a, at(A, r0, i + 1), at(A, r0, i), col, col, col, Z2, Z2, Z2, d.clone().negate().toArray()); this.tri(b, at(B, r1, i), at(B, r1, i + 1), col, col, col, Z2, Z2, Z2, d.toArray()); }
+        const n0 = dir(i).toArray(), n1 = dir(i + 1).toArray(), q = uv ? uv(2 * PI * Math.max(r0, r1) / k, L) : Z4;
+        if (k > 8) this.smooth(at(A, r0, i), at(A, r0, i + 1), at(B, r1, i + 1), at(B, r1, i), n0, n1, n1, n0, col, q);
+        else this.quad(at(A, r0, i), at(A, r0, i + 1), at(B, r1, i + 1), at(B, r1, i), col, q, dir(i + .5).toArray());
+        if (cap) { this.tri(a, at(A, r0, i + 1), at(A, r0, i), cc, cc, cc, Z2, Z2, Z2, d.clone().negate().toArray()); this.tri(b, at(B, r1, i), at(B, r1, i + 1), cc, cc, cc, Z2, Z2, Z2, d.toArray()); }
       }
     }
     get tris() { return this.P.length / 9; }
     mesh(mat) {
       const g = new T.BufferGeometry();
       for (const [k, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
-      if (this.I.some(v => v)) g.setAttribute('cataIn', new T.Float32BufferAttribute(this.I, 1));   // how far inside the hull (the rotor's light reaches only there)
       return new T.Mesh(g, mat);
     }
   }
 
-  // ---- surfaces. Three sheets, drawn once.
-  // Plate: 20 m to the sheet. Its lower three quarters are courses of hull plate a man and a half high, with seams,
-  // rivets, hatches and vents at human size, pitting, soot, verdigris and pale mineral runs; the top quarter is a
-  // frieze of blind lancets, the size of doors, for the bands that mark the storeys. A second sheet carries height
-  // (red), roughness (green) and metalness (blue) for the same marks.
-  // Flat: 10 m to the sheet, coffers and crust, for soffits, ledges and tops. Screen: lattice, railing and truss, cut out.
-  let hullT = null;
-  const rgba = (r, g, b, o = 1) => `rgba(${r | 0},${g | 0},${b | 0},${o})`;
-  function hullTex() {
-    if (hullT) return hullT;
-    const pair = (N, paint) => { let A; const D = K.cv(N, N, d => { A = K.cv(N, N, a => paint(a, d)); }); return [K.tex(A), K.tex(D, false)]; };
-    // ---- plate
-    const [wall, wallD] = pair(1024, (a, d) => {
-      const N = 1024, R = rng(4107), CH = 76.8, TOP = 256;
-      const rect = (x, y, w, h, ca, cd) => { x = ((x % N) + N) % N; for (const dx of x + w > N ? [0, -N] : [0]) { if (ca) { a.fillStyle = ca; a.fillRect(x + dx, y, w, h); } if (cd) { d.fillStyle = cd; d.fillRect(x + dx, y, w, h); } } };
-      const run = (g, x, y, w, len, col) => { x = ((x % N) + N) % N; for (const dx of x + w > N ? [0, -N] : [0]) { const q = g.createLinearGradient(0, y, 0, y + len); q.addColorStop(0, col(1)); q.addColorStop(.35, col(.55)); q.addColorStop(1, col(0)); g.fillStyle = q; g.fillRect(x + dx, y, w, len); } };
-      const blot = (g, x, y, r, col) => { for (const dx of [0, -N, N]) { g.fillStyle = col; g.beginPath(); g.arc(x + dx, y, r, 0, 2 * PI); g.fill(); } };
-      a.fillStyle = '#1f242b'; a.fillRect(0, 0, N, N); d.fillStyle = rgba(128, 160, 100); d.fillRect(0, 0, N, N);
-      // courses of plate, joints staggered
-      const seams = [];
-      for (let c = 0; c < 10; c++) {
-        const y = TOP + c * CH, x0 = R() * 220; let x = x0;
-        while (x < x0 + N - 1) {
-          const w = Math.min(x0 + N - x, 96 + R() * 150), t = R(), v = .8 + R() * .45;
-          rect(x, y, w, CH, t < .08 ? rgba(38 * v, 52 * v, 48 * v) : t < .14 ? rgba(62 * v, 68 * v, 74 * v) : t < .21 ? rgba(46 * v, 39 * v, 35 * v) : rgba(31 * v, 36 * v, 43 * v), rgba(112 + R() * 34, 140 + R() * 60, 80 + R() * 45));
-          rect(x, y, 3, CH, rgba(9, 11, 13), rgba(40, 225, 60)); rect(x + 3, y + 3, 1.6, CH - 3, rgba(104, 114, 120, .45), rgba(170, 70, 215));
-          seams.push([x, y]); x += w;
-        }
-        rect(0, y, N, 3, rgba(9, 11, 13), rgba(40, 225, 60)); rect(0, y + 3, N, 1.6, rgba(104, 114, 120, .4), rgba(170, 70, 215));
-        for (let i = 0; i < 80; i++) rect(i * 12.8 + 4, y + 7, 2.4, 2.4, rgba(104, 114, 120, .8), rgba(215, 90, 210));
+  const QS = { Rc: 124, H: 31, D: 24, N: 240 };
+  // Half the section, (rho, z), from the rim round the front face to the wall of the hole; mirrored for the back.
+  // The shell is a rounded superellipse as far as the shoulder; then a step, a flat band, a raised rib, the band the
+  // housings stand on, the channel (wall, floor, wall), the inner lip, and the rounded edge of the hole.
+  const HALF = (() => {
+    const { H, D } = QS, n = 2.5, p = [];
+    for (let i = 0; i <= 10; i++) { const t = i / 10 * 1.152, c = Math.cos(t), s = Math.sin(t); p.push([H * c ** (2 / n), D * s ** (2 / n)]); }
+    p.push([14.2, 20.6], [6, 20.2], [5.5, 21.6], [3.4, 21.6], [2.9, 19.6], [-7, 19], [-7.5, 12.9], [-23, 12.6], [-23.6, 16.6], [-26.5, 16.3], [-29.4, 13.2], [-31, 7.5], [-31.4, 0]);
+    return p;
+  })();
+  const PROF = HALF.concat(HALF.slice(1, -1).reverse().map(([r, z]) => [r, -z]));
+  // the hull's colours (albedo; the sheet's panel lines and wear multiply them)
+  const HC = { steel: lin('#9da1a3'), pale: lin('#b7b9b6'), light: lin('#cacbc6'), gun: lin('#6a6f76'), dark: lin('#2f3238'), tread: lin('#7f8387'), red: lin('#844238'), redD: lin('#6f3a33'), bronze: lin('#96805e'), glass: lin('#3c4650'), tooth: lin('#454a52') };
+  const nearDeg = a => ((a % 360) + 540) % 360 - 180;
+  // where the worn red paint mostly is: the left and lower-left of the ring, as in the painting
+  const redZone = a => { const d = nearDeg(a); return d > 165 || d < -95; };
+  // under the prow (degrees): the ring's face is covered there
+  const PROW_A = [38, -80], underProw = a => { const d = nearDeg(a); return d < PROW_A[0] + 2 && d > PROW_A[1] - 2; };
+
+  // Sweep the closed section round the axis into F. Normals are smooth round the ring and along the section except
+  // at corners sharper than about 35 degrees. Metre UVs, 30 m to the sheet.
+  function ringSkin(F) {
+    const { Rc, N } = QS, prof = PROF, m = prof.length, L = HALF.length - 1, len = [0], en = [], vn = [];
+    for (let i = 1; i <= m; i++) { const a = prof[i - 1], b = prof[i % m]; len.push(len[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    let area = 0; for (let i = 0; i < m; i++) { const a = prof[i], b = prof[(i + 1) % m]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sg = area > 0 ? 1 : -1;
+    for (let i = 0; i < m; i++) { const p = prof[i], q = prof[(i + 1) % m], dr = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dr, dz) || 1; en.push([sg * dz / l, -sg * dr / l]); }
+    for (let i = 0; i < m; i++) {
+      const e = en[i], pv = en[(i - 1 + m) % m], nx = en[(i + 1) % m], soft = (a, b) => a[0] * b[0] + a[1] * b[1] > .82;
+      const avg = (a, b) => { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+      vn.push([soft(e, pv) ? avg(e, pv) : e, soft(e, nx) ? avg(e, nx) : e]);
+    }
+    // the colour of strip e (counted from the rim, the same on both faces) at segment j
+    const col = (e, j, face) => {
+      const a = (j + .5) / N * 360, red = redZone(a), tone = (g, s) => .88 + .2 * hash(Math.floor(j / g) + face * 91, s);
+      if (e < 10) {                                                     // the shell
+        if (e < 2) return mulc(HC.tread, tone(8, e));
+        if (e >= 5 && e <= 8 && hash(Math.floor(j / 7) + face * 53, 7 + (e > 6)) < (red ? .62 : .14)) return mulc(e === 5 ? HC.redD : HC.red, tone(7, 3));
+        if (e === 3 && hash(Math.floor(j / 22), 5) < (red ? .7 : .25)) return mulc(HC.redD, tone(22, 4));
+        if (e === 9) return mulc(HC.gun, tone(6, 9));
+        return mulc(hash(Math.floor(j / 6) + face * 17, e >> 1) < .2 ? HC.pale : HC.steel, tone(6, e >> 1));
       }
-      a.save(); d.save(); a.beginPath(); a.rect(0, TOP, N, N - TOP); a.clip(); d.beginPath(); d.rect(0, TOP, N, N - TOP); d.clip();
-      // hatches and vents, at the size of a person
-      for (let i = 0; i < 9; i++) { const [x, y] = seams[R() * seams.length | 0], h = 68; rect(x + 14, y + 6, 41, h, rgba(12, 15, 18), rgba(55, 215, 70)); rect(x + 17, y + 9, 35, h - 6, rgba(52, 60, 66), rgba(100, 150, 190)); rect(x + 46, y + 38, 4, 9, rgba(130, 138, 140), rgba(200, 80, 220)); }
-      for (let i = 0; i < 12; i++) { const [x, y] = seams[R() * seams.length | 0]; rect(x + 62, y + 22, 52, 32, rgba(10, 13, 15), rgba(50, 220, 70)); for (let k = 0; k < 5; k++) rect(x + 65, y + 25 + k * 5.6, 46, 2.6, rgba(64, 72, 76), rgba(150, 110, 200)); }
-      // pitting
-      for (let i = 0; i < 9000; i++) { const s = 1 + R() * 2.2, x = R() * N, y = TOP + R() * (N - TOP); a.fillStyle = rgba(6, 8, 10, .25 + R() * .4); a.fillRect(x, y, s, s); d.fillStyle = rgba(30, 215, 110, .7); d.fillRect(x, y, s, s); }
-      // soot, verdigris and mineral runs, each from a seam
-      for (let i = 0; i < 130; i++) { const x = R() * N, y = TOP + (R() * 10 | 0) * CH + 2, w = 5 + R() * 30, len = 60 + R() * 330, o = .25 + R() * .3; run(a, x, y, w, len, k => rgba(5, 6, 7, o * k)); run(d, x, y, w, len, k => rgba(124, 238, 50, .5 * k)); }
-      for (let i = 0; i < 120; i++) { const x = R() * N, y = TOP + (R() * 10 | 0) * CH + 2, w = 2 + R() * 9, len = 40 + R() * 250, o = .35 + R() * .3; run(a, x, y, w, len, k => rgba(84, 128, 110, o * k)); run(d, x, y, w, len, k => rgba(138, 228, 30, .6 * k)); }
-      for (let i = 0; i < 80; i++) { const x = R() * N, y = TOP + (R() * 10 | 0) * CH + 2, w = 1.5 + R() * 5, len = 30 + R() * 190, o = .32 + R() * .3; run(a, x, y, w, len, k => rgba(190, 198, 180, o * k)); run(d, x, y, w, len, k => rgba(160, 248, 8, .7 * k)); }
-      // crust gathered along the seams
-      for (let i = 0; i < 30; i++) { const [sx, sy] = seams[R() * seams.length | 0]; for (let k = 0, n = 30 + R() * 60; k < n; k++) { const x = sx + (R() - .3) * 70, y = sy + (R() - .5) * (R() < .7 ? 10 : 30), r = .8 + R() * 2.2; blot(a, x, y, r, rgba(150 + R() * 40, 160 + R() * 36, 146, .5)); blot(d, x, y, r, rgba(196, 250, 6, .7)); } }
-      a.restore(); d.restore();
-      // ---- the frieze: lintel, a row of lancets, sill
-      const pit = N / 12;
-      rect(0, 0, N, TOP, rgba(36, 43, 48), rgba(132, 160, 95));
-      for (let i = 0; i < 40; i++) { const x = R() * N, w = 30 + R() * 90, v = .8 + R() * .4; rect(x, R() < .5 ? 0 : 222, w, 34, rgba(34 * v, 41 * v, 47 * v), rgba(120 + R() * 30, 140 + R() * 50, 95)); }
-      rect(0, 32, N, 3, rgba(8, 10, 11), rgba(40, 225, 60)); rect(0, 221, N, 3, rgba(8, 10, 11), rgba(40, 225, 60)); rect(0, 224, N, 2, rgba(126, 138, 136, .6), rgba(180, 70, 215));
-      for (let i = 0; i < 80; i++) { rect(i * 12.8 + 4, 12, 2.4, 2.4, rgba(104, 114, 120, .8), rgba(215, 90, 210)); rect(i * 12.8 + 4, 240, 2.4, 2.4, rgba(104, 114, 120, .8), rgba(215, 90, 210)); }
-      for (let i = 0; i < 12; i++) {
-        const x = i * pit + pit / 2, blind = R() < .22;
-        for (const [g, col, edge] of [[a, blind ? rgba(40, 50, 52) : rgba(3, 4, 5), rgba(112, 124, 120)], [d, blind ? rgba(96, 200, 90) : rgba(6, 255, 0), rgba(182, 84, 205)]]) {
-          g.fillStyle = col; g.strokeStyle = edge; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 15, 216); g.lineTo(x - 15, 66); g.lineTo(x, 42); g.lineTo(x + 15, 66); g.lineTo(x + 15, 216); g.closePath(); g.fill(); g.stroke();
-        }
-        rect(x - 19, 214, 38, 5, rgba(96, 106, 104), rgba(190, 100, 200));
-        if (R() < .7) { const w = 3 + R() * 7; run(a, x - 12 + R() * 20, 224, w, 32, k => rgba(198, 206, 188, .7 * k + .1)); run(d, x - 12, 224, w, 32, k => rgba(165, 248, 8, .7 * k)); }
-        if (blind) for (let k = 0; k < 30; k++) { const bx = x + (R() - .5) * 24, by = 80 + R() * 130, r = .8 + R() * 2.4; blot(a, bx, by, r, rgba(184, 192, 174, .7)); blot(d, bx, by, r, rgba(190, 250, 6, .8)); }
+      if (e === 10) return HC.dark;
+      if (e === 11) { const h = hash(Math.floor(j / 4) + face * 29, 11); return mulc(h < .1 ? HC.bronze : h < (red ? .46 : .2) ? HC.red : HC.pale, tone(4, 11)); }
+      if (e <= 14) return mulc(HC.gun, tone(12, 13));
+      if (e === 15) return mulc(hash(Math.floor(j / 5) + face * 7, 15) < .25 ? HC.steel : HC.gun, tone(5, 15));
+      if (e <= 18) return HC.dark;
+      if (e === 19) return mulc(HC.steel, tone(3, 19));
+      if (e === 22) return mulc(HC.gun, tone(9, 22));
+      return mulc(hash(Math.floor(j / 9) + face * 3, 20) < (red ? .3 : .1) ? HC.redD : HC.steel, tone(9, 20));
+    };
+    for (let j = 0; j < N; j++) {
+      const aa = j / N * 2 * PI, ab = (j + 1) / N * 2 * PI, ca = Math.cos(aa), sa = Math.sin(aa), cb = Math.cos(ab), sb = Math.sin(ab);
+      for (let i = 0; i < m; i++) {
+        const p = prof[i], q = prof[(i + 1) % m], [n0, n1] = vn[i], e = i < L ? i : 2 * L - 1 - i;
+        const A0 = [(Rc + p[0]) * ca, (Rc + p[0]) * sa, p[1]], A1 = [(Rc + q[0]) * ca, (Rc + q[0]) * sa, q[1]];
+        const B0 = [(Rc + p[0]) * cb, (Rc + p[0]) * sb, p[1]], B1 = [(Rc + q[0]) * cb, (Rc + q[0]) * sb, q[1]];
+        const nA0 = [n0[0] * ca, n0[0] * sa, n0[1]], nB0 = [n0[0] * cb, n0[0] * sb, n0[1]], nA1 = [n1[0] * ca, n1[0] * sa, n1[1]], nB1 = [n1[0] * cb, n1[0] * sb, n1[1]];
+        const uA = aa * Rc / 30, uB = ab * Rc / 30, v0 = len[i] / 30, v1 = len[i + 1] / 30;
+        F.smooth(A0, B0, B1, A1, nA0, nB0, nB1, nA1, col(e, j, i < L ? 0 : 1), [[uA, v0], [uB, v0], [uB, v1], [uA, v1]]);
       }
-      for (let i = 0; i < 2600; i++) { const s = 1 + R() * 2, x = R() * N, y = R() * TOP; a.fillStyle = rgba(6, 8, 10, .3); a.fillRect(x, y, s, s); }
-    });
-    // ---- flats
-    const [flat, flatD] = pair(512, (a, d) => {
-      const N = 512, R = rng(883), blot = (g, x, y, r, col) => { for (const dx of [0, -N, N]) for (const dy of [0, -N, N]) { if (x + dx < -r || x + dx > N + r || y + dy < -r || y + dy > N + r) continue; g.fillStyle = col; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 2 * PI); g.fill(); } };
-      a.fillStyle = '#262b31'; a.fillRect(0, 0, N, N); d.fillStyle = rgba(150, 175, 95); d.fillRect(0, 0, N, N);
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
-        const x = i * 128, y = j * 128, v = .75 + R() * .45, deep = R() < .8;
-        a.fillStyle = rgba(26 * v, 30 * v, 35 * v); a.fillRect(x + 15, y + 15, 98, 98); d.fillStyle = deep ? rgba(60, 170 + R() * 50, 90) : rgba(140, 160, 100); d.fillRect(x + 15, y + 15, 98, 98);
-        a.fillStyle = rgba(10, 12, 14); d.fillStyle = rgba(30, 225, 60); for (const g of [a, d]) { g.fillRect(x + 13, y + 13, 102, 2.5); g.fillRect(x + 13, y + 13, 2.5, 102); g.fillRect(x + 13, y + 113, 102, 2.5); g.fillRect(x + 113, y + 13, 2.5, 102); }
-        a.fillStyle = rgba(112, 122, 126, .7); d.fillStyle = rgba(215, 90, 210); for (let k = 0; k < 8; k++) for (const g of [a, d]) { g.fillRect(x + 6 + k * 16, y + 5, 2.4, 2.4); g.fillRect(x + 5, y + 6 + k * 16, 2.4, 2.4); }
-        if (R() < .4) { a.fillStyle = rgba(9, 11, 13); a.fillRect(x + 40, y + 40, 48, 48); d.fillStyle = rgba(20, 240, 30); d.fillRect(x + 40, y + 40, 48, 48); for (let k = 0; k < 6; k++) { a.fillStyle = rgba(58, 66, 70); a.fillRect(x + 43, y + 43 + k * 7.6, 42, 3.4); d.fillStyle = rgba(120, 120, 200); d.fillRect(x + 43, y + 43 + k * 7.6, 42, 3.4); } }
-      }
-      for (let i = 0; i < 26; i++) { const x = R() * N, y = R() * N, r = 30 + R() * 70; for (const dx of [0, -N, N]) for (const dy of [0, -N, N]) { const q = a.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); q.addColorStop(0, rgba(4, 5, 6, .5)); q.addColorStop(1, rgba(4, 5, 6, 0)); a.fillStyle = q; a.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } }
-      for (let i = 0; i < 44; i++) { const cx = R() * N, cy = R() * N, pale = R() < .5; for (let k = 0, n = 20 + R() * 50; k < n; k++) { const x = cx + (R() - .5) * 60, y = cy + (R() - .5) * 60, r = .8 + R() * 3; blot(a, x, y, r, pale ? rgba(150 + R() * 22, 158 + R() * 18, 142, .42) : rgba(70, 104, 92, .5)); blot(d, x, y, r, rgba(pale ? 200 : 150, 250, 6, .85)); } }
-      for (let i = 0; i < 5000; i++) { const s = 1 + R() * 2.4, x = R() * N, y = R() * N; a.fillStyle = rgba(6, 8, 10, .25 + R() * .35); a.fillRect(x, y, s, s); d.fillStyle = rgba(30, 215, 110, .7); d.fillRect(x, y, s, s); }
-    });
-    // ---- screens: lattice (top half), railing, truss
-    const screen = K.tex(K.cv(512, 512, g => {
-      const R = rng(71); g.clearRect(0, 0, 512, 512);
-      g.fillStyle = '#2b3034'; g.strokeStyle = '#2b3034';
-      for (let i = 0; i < 16; i++) g.fillRect(i * 32, 0, 8, 256);
-      for (const y of [0, 82, 168, 246]) g.fillRect(0, y, 512, 10);
-      g.lineWidth = 5; for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) { const y0 = [8, 90, 176][j], y1 = [82, 168, 246][j], f = (i + j) % 2; g.beginPath(); g.moveTo(i * 32 + (f ? 4 : 36), y0); g.lineTo(i * 32 + (f ? 36 : 4), y1); g.stroke(); if (R() < .16) g.fillRect(i * 32, y0, 34, y1 - y0); }
-      for (let i = 0; i < 7; i++) g.clearRect(R() * 480, 12 + R() * 200, 30 + R() * 60, 20 + R() * 60);
-      g.fillStyle = '#3a4044'; g.fillRect(0, 262, 512, 8); g.fillRect(0, 318, 512, 5); g.fillRect(0, 372, 512, 12); for (let i = 0; i < 8; i++) g.fillRect(i * 64 + 2, 262, 6, 120);
-      g.fillStyle = '#2b3034'; g.fillRect(0, 388, 512, 12); g.fillRect(0, 500, 512, 12); g.lineWidth = 7; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(i * 64, 396); g.lineTo(i * 64 + 32, 504); g.lineTo(i * 64 + 64, 396); g.stroke(); }
-    }));
-    return hullT = { wall, wallD, flat, flatD, screen };
+    }
   }
 
-  // The hull's material: plate under wide stains that do not repeat (verdigris high and on what faces the sky, scorch
-  // below, crust where it would gather), a few of the frieze's lancets lit from inside, and the rotor's light.
-  // u: x the rotor's turn, y the drum's turn, z the light's strength.
-  function hullMat(map, data, u, wallSheet) {
-    const m = std('#ffffff', 1, 1, { map, bumpMap: data, bumpScale: wallSheet ? .22 : .3, roughnessMap: data, metalnessMap: data, vertexColors: true, envMapIntensity: .45 });
+  // The sheet: hull plate 30 m to the tile. Long panels in rows about 2 m high, each its own tone, hairline seams
+  // with a lit lower edge, louvres, hatches, rivet rows and small boxes, then rain streaks, chips and scratches.
+  // It is light grey: the hull's colours multiply it. It also serves as the bump map.
+  let plateT = null;
+  function hullTex() {
+    if (plateT) return plateT;
+    const R = rng(1801), N = 1024;
+    plateT = K.tex(K.cv(N, N, g => {
+      g.fillStyle = '#c6c6c6'; g.fillRect(0, 0, N, N);
+      for (let y = 0; y < N; y += 128) {
+        let x = -R() * 300;
+        while (x < N) {
+          const w = 120 + R() * R() * 520, v = 204 + R() * 18;
+          g.fillStyle = rgba(v, v, v + 2); g.fillRect(x, y, w, 128);
+          if (R() < .08) { g.fillStyle = 'rgba(70,56,46,.12)'; g.fillRect(x, y, w, 128); }
+          g.strokeStyle = 'rgba(18,20,24,.42)'; g.lineWidth = 1.1; g.strokeRect(x + .5, y + .5, w, 128);
+          g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x + 2, y + 2, w - 3, 1);
+          // lighter seams inside the plate, then what is fixed to it
+          g.fillStyle = 'rgba(18,20,24,.2)';
+          for (const sy of [32, 64, 96]) if (R() < .55) g.fillRect(x, y + sy, w, 1);
+          for (let sx = 40 + R() * 60; sx < w; sx += 50 + R() * 120) g.fillRect(x + sx, y + (R() < .5 ? 0 : 64), 1, 64);
+          for (let d = 0, nd = 1 + w / 110 | 0; d < nd; d++) {
+            const k = R(), dx = x + 8 + R() * Math.max(1, w - 60), dy = y + 8 + R() * 90;
+            if (k < .22) { const n = 4 + R() * 5 | 0; g.fillStyle = 'rgba(14,15,18,.7)'; for (let i = 0; i < n; i++) g.fillRect(dx, dy + i * 4, 22 + R() * 12, 1.6); }
+            else if (k < .42) { const hw = 14 + R() * 26, hh = 10 + R() * 22; g.fillStyle = 'rgba(20,22,26,.16)'; g.fillRect(dx, dy, hw, hh); g.strokeStyle = 'rgba(14,15,18,.5)'; g.lineWidth = 1; g.strokeRect(dx + .5, dy + .5, hw, hh); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(dx + 1, dy + hh, hw, 1); }
+            else if (k < .56) { g.fillStyle = 'rgba(16,18,20,.45)'; for (let i = 0; i < 40; i += 8) g.fillRect(dx + i, dy, 1.6, 1.6); }
+            else if (k < .66) { const bw = 8 + R() * 16; g.fillStyle = 'rgba(236,237,240,.45)'; g.fillRect(dx, dy, bw, 6 + R() * 8); g.fillStyle = 'rgba(10,10,12,.5)'; g.fillRect(dx, dy + 8 + R() * 6, bw, 2); }
+          }
+          x += w;
+        }
+      }
+      for (let i = 0; i < 12; i++) { const x = R() * N, y = R() * N, r = 120 + R() * 240, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, R() < .6 ? 'rgba(40,34,30,.16)' : 'rgba(255,255,255,.08)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      for (let i = 0; i < 36000; i++) { const v = 120 + R() * 135 | 0; g.fillStyle = rgba(v, v, v, .1); g.fillRect(R() * N, R() * N, 1 + R() * 2, 1); }
+      for (let i = 0; i < 70; i++) { const x = R() * N, y = Math.floor(R() * 8) * 128 + 2, h = 30 + R() * 150, gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(34,28,24,.22)'); gr.addColorStop(1, 'rgba(34,28,24,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + R() * 9, h); }
+      for (let i = 0; i < 500; i++) { g.fillStyle = R() < .5 ? 'rgba(240,240,240,.3)' : 'rgba(30,26,24,.3)'; g.fillRect(R() * N, R() * N, 1 + R() * 3, 1 + R() * 2); }
+      g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; for (let i = 0; i < 260; i++) { const x = R() * N, y = R() * N; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - .5) * 46, y + (R() - .5) * 7); g.stroke(); }
+    }));
+    plateT.wrapS = plateT.wrapT = T.RepeatWrapping; plateT.anisotropy = 8;
+    return plateT;
+  }
+  // The hull's material. Its shader adds wide slow stains over the plate, a blue-violet cast on faces turned to the
+  // ground, and the light in the channel: bright heads with long tails running one way round the ring and fainter
+  // ones the other way, on the channel's floor and up the teeth, with a spill on the lip and housings beside it.
+  // u.value.x is the time.
+  function hullMat(u) {
+    const { Rc } = QS, map = hullTex();
+    const m = std('#ffffff', .78, .3, { map, bumpMap: map, bumpScale: .06, vertexColors: true, envMapIntensity: .4 });
     m.onBeforeCompile = sh => {
-      sh.uniforms.uCata = u;
-      sh.vertexShader = 'attribute float cataIn; varying vec3 vCataP; varying vec3 vCataN; varying float vCataIn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCataP = position; vCataN = normal; vCataIn = cataIn;');
-      sh.fragmentShader = `varying vec3 vCataP; varying vec3 vCataN; varying float vCataIn; uniform vec4 uCata;
-        float cataH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-        float cataV( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
-          return mix( mix( cataH( i ), cataH( i + vec2( 1., 0. ) ), f.x ), mix( cataH( i + vec2( 0., 1. ) ), cataH( i + 1. ), f.x ), f.y ); }
+      sh.uniforms.uQ = u;
+      sh.vertexShader = 'varying vec3 vQp; varying vec3 vQn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vQp = position; vQn = normal;');
+      sh.fragmentShader = `varying vec3 vQp; varying vec3 vQn; uniform vec4 uQ;
+        float qH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+        float qV( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
+          return mix( mix( qH( i ), qH( i + vec2( 1., 0. ) ), f.x ), mix( qH( i + vec2( 0., 1. ) ), qH( i + 1. ), f.x ), f.y ); }
         ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        float cataA = cataV( vec2( vCataP.x + vCataP.z * .7, vCataP.y * 1.3 + vCataP.z * .4 ) * .045 );
-        float cataB = cataV( vec2( vCataP.x - vCataP.z, vCataP.y + ( vCataP.x + vCataP.z ) * .6 ) * .13 + 7. ) * .65 + cataV( vec2( vCataP.x + vCataP.z, vCataP.y + ( vCataP.x - vCataP.z ) * .6 ) * .51 ) * .35;
-        float cataUp = vCataN.y;
-        float cataVerd = smoothstep( .5, .8, cataA * .62 + cataB * .38 + ( vCataP.y - 100. ) * .004 + cataUp * .12 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( .86, 1.12, 1.03 ) + vec3( .002, .009, .007 ) * min( 1., vColor.g ), cataVerd * .55 );
-        float cataScorch = smoothstep( 82., 44., vCataP.y + cataB * 16. ) * ( .55 + .45 * cataA );
-        diffuseColor.rgb *= mix( 1., .34, cataScorch );
-        float cataCrust = smoothstep( .66, .86, cataB * .7 + cataA * .2 + max( cataUp, 0. ) * .06 - cataScorch * .22 + ( vCataP.y - 100. ) * .002 );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .33, .36, .31 ) * min( 1., vColor.g + .05 ), cataCrust * .75 );`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, .96, max( max( cataCrust, cataScorch * .6 ), smoothstep( .35, .8, cataUp ) ) );')
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1. - max( max( cataCrust, cataVerd * .6 ), smoothstep( .35, .8, cataUp ) * .9 );')
+        float qR = length( vQp.xy ), qA = atan( vQp.y, vQp.x ), qZ = abs( vQp.z );
+        float qS = qV( vec2( qA * 7., qR * .04 + vQp.z * .03 ) ) * .7 + qV( vec2( qA * 23. + 3., qR * .1 + vQp.z * .08 ) ) * .3;
+        diffuseColor.rgb *= mix( 1.05, .8, smoothstep( .3, .85, qS ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( .8, .84, 1.2 ) + vec3( .004, .003, .012 ), smoothstep( .1, .9, - vQn.y ) * .7 );`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          vec2 cq = vCataP.xz; float cr = length( cq ), cs = 0.;
-          for ( int k = 0; k < 3; k ++ ) {
-            float ca = uCata.x + ( k == 0 ? 0. : k == 1 ? 2.27 : 3.75 );
-            vec2 cl = vec2( cos( ca ), sin( ca ) ), cd = cq - cl * 6.2; float dl = length( cd ); cd /= max( dl, .01 );
-            float y0 = k == 0 ? 52. : k == 1 ? 60. : 56., y1 = k == 0 ? 108. : k == 1 ? 98. : 86.;
-            float span = smoothstep( y0 - 9., y0 + 3., vCataP.y ) * ( 1. - smoothstep( y1 - 3., y1 + 12., vCataP.y ) );
-            float aim = dot( cd, cl );
-            cs += max( dot( - cd, vCataN.xz ) + .3, 0. ) / 1.3 * span * ( smoothstep( -.35, .45, aim ) / ( 1. + dl * .09 + dl * dl * .003 ) + 4. * smoothstep( .9, .995, aim ) / ( 1. + dl * .01 ) );
-          }
-          // the drum's slats, turning the other way, throw bars of shade that run out along the walls
-          float bars = smoothstep( -.35, .35, sin( ( atan( cq.y, cq.x ) + uCata.y ) * 9. + cr * .3 ) );
-          cs *= mix( .22, 1., bars );
-          // what the shaft and clefts hold when no lamp faces this wall
-          cs += .45 * mix( .3, 1., bars ) * max( dot( - cq / max( cr, .01 ), vCataN.xz ) + .4, 0. ) / 1.4 * smoothstep( 44., 56., vCataP.y ) * ( 1. - smoothstep( 104., 118., vCataP.y ) ) / ( 1. + cr * .014 );
-          #ifdef USE_MAP
-            vec3 cataAlb = sampledDiffuseColor.rgb;
-          #else
-            vec3 cataAlb = vec3( .1 );
-          #endif
-          totalEmissiveRadiance += vec3( .46, 1., .74 ) * cs * vCataIn * ( cataAlb * 10. + .22 ) * uCata.z;
-          #ifdef CATA_WALL
-            // a few of the lancets are lit from behind
-            float fy = fract( vUv.y );
-            if ( fy > .76 ) {
-              float slot = 1. - smoothstep( .02, .1, texture2D( bumpMap, vUv ).r );
-              float pick = step( .93, cataH( vec2( floor( vUv.x * 12. ), floor( vCataP.y * .2 ) ) ) );
-              totalEmissiveRadiance += vec3( .5, 1., .78 ) * slot * pick * ( .55 + .45 * smoothstep( .8, .96, fy ) ) * .4;
-            }
-          #endif
+          float inCh = smoothstep( ${(Rc - 24.2).toFixed(1)}, ${(Rc - 23).toFixed(1)}, qR ) * ( 1. - smoothstep( ${(Rc - 7.6).toFixed(1)}, ${(Rc - 6.6).toFixed(1)}, qR ) ) * ( 1. - smoothstep( 18.6, 19.6, qZ ) ) * step( 11.5, qZ );
+          float turn = qA * .1591549;
+          float h1 = fract( turn * 5. - uQ.x * .36 ), h2 = fract( - turn * 8. - uQ.x * .2 + .37 );
+          float head = pow( h1, 9. ) * ( 1. - smoothstep( .9, 1., h1 ) ) * 2.2 + .3 * pow( h2, 12. ) * ( 1. - smoothstep( .92, 1., h2 ) ) * 2.;
+          float run = head * 3.4 + .06 + .03 * sin( qA * 40. + uQ.x * 2.3 );
+          float deep = 1. - smoothstep( 12.9, 17.8, qZ );
+          totalEmissiveRadiance += vec3( .74, .88, 1. ) * run * inCh * ( .25 + 1.6 * deep * deep );
+          float by = max( ${(Rc - 23.6).toFixed(1)} - qR, qR - ${(Rc - 7).toFixed(1)} );
+          float spill = exp( - max( by, 0. ) / 6. ) * ( 1. - inCh ) * smoothstep( 9., 13., qZ ) * ( 1. - smoothstep( 22.6, 25., qZ ) );
+          totalEmissiveRadiance += vec3( .7, .86, 1. ) * diffuseColor.rgb * run * spill * .55;
         }`);
     };
-    if (wallSheet) m.defines = { ...(m.defines || {}), CATA_WALL: 1 };
-    m.customProgramCacheKey = () => 'catafalque' + (wallSheet ? 'W' : 'F');
+    m.customProgramCacheKey = () => 'qship-hull';
     return m;
   }
 
-  // ---- the plan. Clefts leave the shaft at these bearings (degrees from +x toward +z), kink once and run out.
-  const RIN = 10.5, RK = 27;
-  const CLEFT = [[20, 9, -7], [100, -10, 8], [170, 8, -5], [245, -9, 6], [318, 7, -8]].map(a => a.map(v => v * deg));
-  // Each mass: its outer line as [bearing, radius] from its first cleft to its next, how it leans (metres per metre
-  // of height, taken from 70 m), and its courses as [from, to, reach] with reach 0 at the shaft and 1 at the outer line.
-  const MASS = [
-    { out: [[20, 44], [38, 56], [52, 40], [62, 60], [86, 70], [100, 62]], lean: [.03, .075], tiers: [[46, 52, .13], [52, 60, .4], [60, 71, .68], [71, 84, .88], [84, 112, 1], [112, 124, .86], [124, 130, .52]] },
-    { out: [[100, 60], [124, 58], [152, 48], [170, 43]], lean: [-.06, .035], tiers: [[46, 55, .15], [55, 66, .55], [66, 80, .85], [80, 104, 1], [104, 113, .7]] },
-    { out: [[170, 41], [190, 47], [206, 34], [220, 50], [245, 46]], lean: [-.035, -.02], tiers: [[46, 57, .12], [57, 66, .3], [66, 79, .74], [79, 118, 1], [118, 142, .8], [142, 156, .45]] },
-    { out: [[245, 50], [268, 54], [286, 38], [300, 48], [318, 44]], lean: [.02, -.05], tiers: [[46, 59, .12], [59, 68, .32], [68, 82, .8], [82, 108, 1], [108, 121, .62]] },
-    { out: [[318, 40], [350, 38], [380, 40]], lean: [.065, -.01], tiers: [[46, 53, .13], [53, 63, .5], [63, 74, .8], [74, 112, 1], [112, 119, .74]] },
-  ];
-  // The plan is drawn round the shaft and then drawn out along the street: half as long again to the south, where it
-  // reaches out over the roadway toward Bleecker Street.
-  const warp = p => [p[0], p[1] * (p[1] > 0 ? 1.55 : 1.1)];
-  // the point on one wall of a cleft at radius r (side +1: the wall of the mass that starts there)
-  const cleftAt = (c, r, side) => { const [a, k, k2] = CLEFT[c], q = a + k * clamp((r - RIN) / (RK - RIN), 0, 1) + k2 * clamp((r - RK) / 33, 0, 1), w = side * (3.2 + (r - RIN) * .05); return warp([r * Math.cos(q) - w * Math.sin(q), r * Math.sin(q) + w * Math.cos(q)]); };
-  const leanOf = (i, j) => { const a = MASS[i].lean, b = MASS[j].lean; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
-  // a mass's outline at height y for a course of reach s: points [x, z], counter-clockwise, with a tag each
-  // ('i' on the shaft, 'c' in a cleft, 'o' outside) and how far the reach has carried it (for shading)
-  function outline(i, s, y, jit) {
-    const M = MASS[i], n = M.out.length, j = (i + 1) % 5, h = y - 70, pts = [], tag = [];
-    const put = (p, t, ln, w) => { pts.push([p[0] + ln[0] * h * w, p[1] + ln[1] * h * w]); tag.push(t); };
-    const end = k => RIN + (M.out[k][1] - RIN) * s, la = leanOf(i, (i + 4) % 5), lb = leanOf(i, j);
-    const ra = end(0), rb = end(n - 1);
-    put(cleftAt(i, RIN, 1), 'i', la, 0);
-    if (ra > RK + 3) put(cleftAt(i, RK, 1), 'c', la, .4 * s);
-    put(cleftAt(i, ra, 1), 'o', la, s);
-    for (let k = 1; k < n - 1; k++) { const q = (M.out[k][0] + jit[k * 2]) * deg, r = RIN + (M.out[k][1] * (1 + jit[k * 2 + 1]) - RIN) * s; put(warp([r * Math.cos(q), r * Math.sin(q)]), 'o', M.lean, s); }
-    put(cleftAt(j, rb, -1), 'o', lb, s);
-    if (rb > RK + 3) put(cleftAt(j, RK, -1), 'c', lb, .4 * s);
-    put(cleftAt(j, RIN, -1), 'i', lb, 0);
-    const a0 = CLEFT[i][0], a1 = CLEFT[j][0] + (j < i ? 2 * PI : 0);
-    for (const f of [.75, .5, .25]) { const q = lerp(a0, a1, f); put(warp([RIN * Math.cos(q), RIN * Math.sin(q)]), 'i', la, 0); }
-    return { pts, tag };
-  }
-  // a polygon moved in by c (mitred, the mitre kept short)
-  function inset(p, c) {
-    const n = p.length, e = p.map((a, k) => { const b = p[(k + 1) % n], x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [z / l, -x / l]; });
-    return p.map((a, k) => { const u = e[(k + n - 1) % n], v = e[k], x = u[0] + v[0], z = u[1] + v[1], m = 2 * c / Math.max(1.2, x * x + z * z); return [a[0] - x * m, a[1] - z * m]; });
-  }
-  const area2 = p => { let s = 0; for (let k = 0; k < p.length; k++) { const a = p[k], b = p[(k + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
-
-  // One course: a prism between two outlines (bot at y0, top at y1) with its edges cut back, so every arris shows
-  // a pale worn strip. W takes the walls (plate sheet), F the flats (cuts, soffit, top). sh: light reaching each
-  // point (0..1); o.under: the top of the wall sits under an overhang; o.frieze: a band of lancets at that fraction
-  // of the height; o.top / o.bot false leaves that face out.
-  function course(W, F, bot, top, y0, y1, sh, tint, R, o = {}) {
-    const inn = o.inner || bot.map(() => 0), n = bot.length, h = y1 - y0, c = Math.min(o.cut ?? .7, h * .2), f0 = c / h, f1 = 1 - f0;
-    const at = (k, f) => { const a = bot[k % n], b = top[k % n]; return [lerp(a[0], b[0], f), y0 + h * f, lerp(a[1], b[1], f)]; };
-    const ib = inset(bot, c), it = inset(top, c), u0 = R() * 3;
-    // the wall in strips: plate below and above, the frieze between
-    const strips = []; { const cutAt = [f0]; for (const y of o.frieze || []) { const a = (y - y0) / h; if (a > cutAt[cutAt.length - 1] + .5 / h && a + 5 / h < f1 - .5 / h) cutAt.push(a, a + 5 / h); } cutAt.push(f1);
-      for (let k = 0; k < cutAt.length - 1; k++) { const band = k % 2 === 1, a = cutAt[k], b = cutAt[k + 1], parts = band ? 1 : Math.ceil((b - a) * h / 14.5); for (let q = 0; q < parts; q++) strips.push([lerp(a, b, q / parts), lerp(a, b, (q + 1) / parts), band]); } }
-    let run = 0;
-    for (let k = 0; k < n; k++) {
-      const a = bot[k], b = bot[(k + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L, hint = [nx, 0, nz];
-      const ua = u0 + run / 20, ub = u0 + (run + L) / 20, sa = sh[k], sb = sh[(k + 1) % n];
-      const shade = (q, f) => [...mulc(tint, sh[q % n] * (1 - (o.under || 0) * .6 * f * f) * (.82 + .18 * f)), inn[q % n]];
-      for (const [fa, fb, band] of strips) {
-        const hh = (fb - fa) * h, v0 = band ? .757 : .004 + Math.floor(R() * (.742 - hh / 20) / .0375) * .0375, v1 = band ? .996 : v0 + hh / 20;
-        W.quad(at(k, fa), at(k + 1, fa), at(k + 1, fb), at(k, fb), [shade(k, fa), shade(k + 1, fa), shade(k + 1, fb), shade(k, fb)], [[ua, v0], [ub, v0], [ub, v1], [ua, v1]], hint);
-      }
-      // the cut edges, top and bottom: worn pale
-      const wa = [...mulc(tint, sa * 1.9 + .06), inn[k]], wb = [...mulc(tint, sb * 1.9 + .06), inn[(k + 1) % n]], uv = [[run / 10, 0], [(run + L) / 10, 0], [(run + L) / 10, .1], [run / 10, .1]];
-      if (o.top !== false) F.quad(at(k, f1), at(k + 1, f1), [it[(k + 1) % n][0], y1, it[(k + 1) % n][1]], [it[k][0], y1, it[k][1]], [wa, wb, wb, wa], uv, [nx, 1, nz]);
-      if (o.bot !== false) F.quad(at(k, f0), at(k + 1, f0), [ib[(k + 1) % n][0], y0, ib[(k + 1) % n][1]], [ib[k][0], y0, ib[k][1]], [mulc(wa, .6), mulc(wb, .6), mulc(wb, .6), mulc(wa, .6)], uv, [nx, -1, nz]);
-      run += L;
+  // where a ray from the centre at angle a (degrees) crosses a polyline given in polar order
+  const polar = (a, r) => [Math.cos(a * deg) * r, Math.sin(a * deg) * r];
+  function rayHit(a, poly) {
+    const c = Math.cos(a * deg), s = Math.sin(a * deg);
+    for (let i = 1; i < poly.length; i++) {
+      const p = poly[i - 1], q = poly[i], dx = q[0] - p[0], dy = q[1] - p[1], den = c * dy - s * dx; if (Math.abs(den) < 1e-9) continue;
+      const t = (p[0] * dy - p[1] * dx) / den, k = Math.abs(dx) > Math.abs(dy) ? (c * t - p[0]) / dx : (s * t - p[1]) / dy;
+      if (t > 0 && k >= -1e-6 && k <= 1 + 1e-6) return t;
     }
-    for (const [on, p, y, up, k] of [[o.top !== false, it, y1, 1, 1], [o.bot !== false, ib, y0, -1, .5]]) {
-      if (!on) continue;
-      const idx = T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []), uo = R() * 5;
-      for (const [a, b, d] of idx) { const P3 = q => [p[q][0], y, p[q][1]], cl = q => [...mulc(tint, (up > 0 ? .55 + .45 * sh[q] : sh[q]) * k), inn[q]], uv = q => [p[q][0] / 10 + uo, p[q][1] / 10 + uo]; F.tri(P3(a), P3(b), P3(d), cl(a), cl(b), cl(d), uv(a), uv(b), uv(d), [0, up, 0]); }
-    }
+    return Math.hypot(...poly[poly.length - 1]);
   }
+  // The prow in plan: its outer edge (out to the sharp corner, straight down to the keel's point, back along the
+  // bottom to the ring), the ridge its plates rise to, and its inner edge inside the hole.
+  const PROW = (() => {
+    const { Rc, H } = QS, Ro = Rc + H, Ri = Rc - H;
+    const out = [polar(38, Ro - 4), polar(27, Ro + 17), polar(14, Ro + 46), [228, -16], [138, -151], polar(-60, Ro + 16), polar(-72, Ro + 4), polar(-80, Ro - 3)];
+    const rid = [polar(38, Rc + 8), polar(27, Rc + 21), polar(14, Rc + 40), [192, -18], [128, -129], polar(-62, Rc + 17), polar(-72, Rc + 8), polar(-80, Rc + 1)];
+    const inn = [polar(38, Ri + 6), polar(27, Ri - 5), polar(14, Ri - 13), polar(-4, Ri - 21), polar(-26, Ri - 29), polar(-48, Ri - 27), polar(-62, Ri - 18), polar(-72, Ri - 8), polar(-80, Ri)];
+    return [38, 32, 27, 20, 14, 5, -4, -15, -26, -37, -48, -56, -64, -72, -80].map(a => {
+      const bump = Math.sin(PI * (38 - a) / 118) ** .6, tip = Math.exp(-(((a + 48) / 9) ** 2));
+      return { a, o: rayHit(a, out), r: rayHit(a, rid), i: rayHit(a, inn), zo: 9 - 6.5 * tip, zr: 24.5 + 13 * bump - 16 * tip, zi: 22.6 + 3.4 * bump };
+    });
+  })();
 
-  function catafalque(S) {
-    const g = new T.Group(); g.name = 'Catafalque'; g.userData.dynamic = true; g.userData.noContact = true;
-    const tex = hullTex(), R = rng(1804), U = rng(77);
-    const turn = { value: new T.Vector4(0, 0, 1, 0) };
-    const wallM = hullMat(tex.wall, tex.wallD, turn, true), flatM = hullMat(tex.flat, tex.flatD, turn, false);
-    const W = new Faces(), F = new Faces(), SCR = new Faces();
-    // a patch of plate for a face w by h metres; a patch of flat
-    const wuv = (w, h) => { h = Math.min(h, 14.5); const u = U() * 3, v = .004 + U() * (.742 - h / 20); return [[u, v], [u + w / 20, v], [u + w / 20, v + h / 20], [u, v + h / 20]]; };
-    const fuv = (w, h) => { const u = U() * 3, v = U() * 3; return [[u, v], [u + w / 10, v], [u + w / 10, v + h / 10], [u, v + h / 10]]; };
-    const steel = [1, 1, 1], verd = [.8, 1.08, .97], dark = [.6, .6, .6], tints = [steel, mulc(steel, .84), verd, mulc(steel, 1.1), mulc(verd, .9)];
-    const edges = [];          // outside walls, for what is hung on them
-    const reachAt = MASS.map(M => (y, k) => { const t = M.tiers.find(t => y >= t[0] && y < t[1]); return t ? RIN + (M.out[k][1] - RIN) * t[2] : 0; });
+  function qship(S) {
+    const { Rc, H, N } = QS, Ro = Rc + H, Ri = Rc - H, g = new T.Group(); g.name = 'Q-ship';
+    const F = new Faces(), LT = new Faces(), R = rng(1877), turn = { value: new T.Vector4() };
+    const uvR = (w, h) => { const u = R() * 8, v = R() * 8; return [[u, v], [u + w / 30, v], [u + w / 30, v + h / 30], [u, v + h / 30]]; };
+    const uvP = p => [p[0] / 52, p[1] / 52];
+    // a frame at angle a (degrees): out along the radius, round the ring, along the axis
+    const fr = a => { const c = Math.cos(a * deg), s = Math.sin(a * deg); return { er: [c, s, 0], et: [-s, c, 0], at: (r, t = 0, z = 0) => [c * r - s * t, s * r + c * t, z] }; };
+    const sc = (v, k) => [v[0] * k, v[1] * k, v[2] * k], EZ = [0, 0, 1];
+    const tone = (c, k = .14) => mulc(c, 1 - k + 2 * k * R());
 
-    // ---- the five masses
-    MASS.forEach((M, i) => {
-      const jit = M.out.map(() => 0).flatMap(() => [0, 0]);
-      M.tiers.forEach(([y0, y1, s], t) => {
-        for (let k = 2; k < jit.length - 2; k++) jit[k] = k % 2 ? (R() - .5) * .05 : (R() - .5) * 3;
-        const below = t ? M.tiers[t - 1][2] : 0, above = t < M.tiers.length - 1 ? M.tiers[t + 1][2] : 0;
-        const b = outline(i, s, y0, jit), tp = outline(i, s, y1, jit);
-        const sh = b.tag.map(q => q === 'i' ? .13 : q === 'c' ? .27 : 1);
-        course(W, F, b.pts, tp.pts, y0, y1, sh, tints[(i + t) % 5], R, { under: clamp((above - s) * 3.5, 0, 1), frieze: s > .45 ? Array.from({ length: Math.floor((y1 - y0) / 13) }, (_, k) => y0 + 4 + k * 13 + R() * 4) : [], top: above < s + .1, bot: below < s + .1, cut: s < .2 ? .4 : .8, inner: b.tag.map(q => q === 'o' ? 0 : 1) });
-        const n = b.pts.length;
-        for (let k = 0; k < n; k++) if (b.tag[k] === 'o' && b.tag[(k + 1) % n] === 'o') {
-          const a = b.pts[k], c = b.pts[(k + 1) % n], a1 = tp.pts[k], c1 = tp.pts[(k + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-          if (L > 3) edges.push({ a, c, a1, c1, y0, y1, L, nx: (c[1] - a[1]) / L, nz: -(c[0] - a[0]) / L, over: s - below, tint: tints[(i + t) % 5], s, mass: i, crown: above < s - .05 });
+    ringSkin(F);
+
+    // ---- on both faces: the housings on their band, and the teeth in the channel
+    for (const s of sides) {
+      for (let k = 0; k < 48; k++) { const a = (k + .5) / 48 * 360; if (underProw(a)) continue; const f = fr(a), wide = k % 6 === 5;
+        F.box(f.at(Rc - 2, 0, s * 20.5), sc(f.er, 4.6), sc(f.et, wide ? 6.6 : 5.3), sc(EZ, 1.8), tone(k % 7 === 3 ? HC.bronze : HC.steel), uvR, s > 0 ? 'z-' : 'z+');
+        F.box(f.at(Rc - 2, 0, s * 20.6), sc(f.er, 3), sc(f.et, wide ? 5.2 : 3.9), sc(EZ, 1.82), tone(HC.glass, .1), uvR, s > 0 ? 'z-' : 'z+');
+        if (k % 4 === 1) F.box(f.at(Rc + 10.2, 0, s * 20.9), sc(f.er, 2.6), sc(f.et, 7), sc(EZ, .9), tone(HC.gun), uvR, s > 0 ? 'z-' : 'z+'); }
+      const NT = 270;
+      for (let k = 0; k < NT; k++) { const a = (k + .5) / NT * 360; if (underProw(a)) continue; const f = fr(a), tall = k % 9 === 0 ? 1 : 0;
+        F.box(f.at(Rc - 15.3, 0, s * (15.1 + tall * .5)), sc(f.er, 7.4), sc(f.et, .62), sc(EZ, 2.4 + tall * .5), tall ? HC.gun : HC.tooth, null, 'x+x-' + (s > 0 ? 'z-' : 'z+')); }
+    }
+
+    // ---- the prow: plates between stations, flat-shaded so each catches the light on its own
+    const P3 = (st, r, z) => [Math.cos(st.a * deg) * r, Math.sin(st.a * deg) * r, z];
+    const bandsOR = [[0, .1, 'gun'], [.1, .25, 'pale'], [.25, .31, 'red'], [.31, .6, 'light'], [.6, .66, 'redD'], [.66, 1, 'pale']];
+    const bandsRI = [[0, .42, 'pale'], [.42, .52, 'red'], [.52, 1, 'steel']];
+    for (let k = 0; k + 1 < PROW.length; k++) {
+      const A = PROW[k], B = PROW[k + 1], am = (A.a + B.a) / 2, fm = fr(am);
+      for (const s of sides) {
+        const O0 = P3(A, A.o, s * A.zo), O1 = P3(B, B.o, s * B.zo), R0 = P3(A, A.r, s * A.zr), R1 = P3(B, B.r, s * B.zr), I0 = P3(A, A.i, s * A.zi), I1 = P3(B, B.i, s * B.zi);
+        const strip = (p0, p1, q0, q1, f0, f1, c) => { const a = lerp3(p0, q0, f0), b = lerp3(p1, q1, f0), cc = lerp3(p1, q1, f1), d = lerp3(p0, q0, f1); F.quad(a, b, cc, d, c, [uvP(a), uvP(b), uvP(cc), uvP(d)], [0, 0, s]); };
+        const low = clamp((-am - 12) / 40, 0, 1), cast = c => [c[0] * (1 - .22 * low), c[1] * (1 - .2 * low), c[2] * (1 + .04 * low)];
+        for (const [f0, f1, c] of bandsOR) strip(O0, O1, R0, R1, f0, f1, cast(mulc(HC[c], .9 + .16 * hash(k + (s > 0 ? 0 : 40), f0 * 10))));
+        for (const [f0, f1, c] of bandsRI) strip(R0, R1, I0, I1, f0, f1, cast(mulc(HC[c], .9 + .16 * hash(k + (s > 0 ? 9 : 50), f0 * 10 + 3))));
+        // a raised slab of armour between the two red lines, and smaller plates and boxes on the inner slope
+        if (k >= 1 && k <= 10) {
+          const c4 = [lerp3(lerp3(O0, R0, .34), lerp3(O1, R1, .34), .07), lerp3(lerp3(O0, R0, .34), lerp3(O1, R1, .34), .93), lerp3(lerp3(O0, R0, .57), lerp3(O1, R1, .57), .93), lerp3(lerp3(O0, R0, .57), lerp3(O1, R1, .57), .07)];
+          const n = V(c4[1][0] - c4[0][0], c4[1][1] - c4[0][1], c4[1][2] - c4[0][2]).cross(V(c4[3][0] - c4[0][0], c4[3][1] - c4[0][1], c4[3][2] - c4[0][2])).normalize(); if (n.z * s < 0) n.negate();
+          const up = c4.map(p => [p[0] + n.x * 1.5, p[1] + n.y * 1.5, p[2] + n.z * 1.5]), col = tone(k % 4 === 2 ? HC.bronze : HC.light, .08);
+          F.quad(up[0], up[1], up[2], up[3], col, up.map(uvP), n.toArray());
+          for (let e = 0; e < 4; e++) { const a = c4[e], b = c4[(e + 1) % 4], a2 = up[e], b2 = up[(e + 1) % 4], mid = [(a[0] + b[0]) / 2 - (c4[0][0] + c4[2][0]) / 2, (a[1] + b[1]) / 2 - (c4[0][1] + c4[2][1]) / 2, (a[2] + b[2]) / 2 - (c4[0][2] + c4[2][2]) / 2]; F.quad(a, b, b2, a2, mulc(col, .6), Z4, mid); }
         }
-      });
-    });
-
-    // ---- what is hung on the walls: ribs, housings, pipes, galleries; piers under the overhangs; footings on top
-    const on = (e, f, y, out = 0) => { const fy = (y - e.y0) / (e.y1 - e.y0), x0 = lerp(e.a[0], e.a1[0], fy), z0 = lerp(e.a[1], e.a1[1], fy), x1 = lerp(e.c[0], e.c1[0], fy), z1 = lerp(e.c[1], e.c1[1], fy); return [lerp(x0, x1, f) + e.nx * out, y, lerp(z0, z1, f) + e.nz * out]; };
-    for (const e of edges) {
-      const h = e.y1 - e.y0, tx = (e.c[0] - e.a[0]) / e.L, tz = (e.c[1] - e.a[1]) / e.L, col = mulc(e.tint, .9), lo = mulc(e.tint, .6);
-      // buttresses on the tall walls, standing well out; lighter ribs on some of the others
-      if (h > 20 || (h > 6 && R() < .35)) { const tall = h > 20, sp = tall ? 9 + R() * 5 : 4.5 + R() * 4, w = tall ? .55 + R() * .4 : .3 + R() * .2, dp = tall ? 1.3 + R() * 1.4 : .5 + R() * .6, hh = h - 1.6;
-        for (let d = sp * (.3 + R() * .5); d < e.L - 1.5; d += sp) { const o = on(e, d / e.L, e.y0 + h / 2, dp); W.box(o, [tx * w, 0, tz * w], [0, hh / 2, 0], [e.nx * dp, 0, e.nz * dp], col, wuv, 'z-');
-          if (tall) for (let y = e.y0 + 6 + R() * 5; y < e.y1 - 4; y += 9 + R() * 6) W.box(on(e, d / e.L, y, dp + .35), [tx * (w + .3), 0, tz * (w + .3)], [0, .45, 0], [e.nx * (dp + .35), 0, e.nz * (dp + .35)], lo, wuv, 'z-'); } }
-      // housings: boxes one to three metres across
-      for (let k = 0, m = Math.round(e.L / 13 * R() * 2); k < m; k++) { const w = .7 + R() * 1.6, hh = .5 + R() * 1.4, dp = .3 + R() * .8, o = on(e, .08 + R() * .84, e.y0 + 1 + hh + R() * Math.max(.1, h - 2.5 - 2 * hh), dp);
-        W.box(o, [tx * w, 0, tz * w], [0, hh, 0], [e.nx * dp, 0, e.nz * dp], R() < .3 ? lo : col, wuv, 'z-'); }
-      // pipe runs
-      if (R() < .4 && h > 6) { const f = .1 + R() * .8, m = 2 + (R() * 3 | 0), r = .14 + R() * .16; for (let k = 0; k < m; k++) { const ff = f + k * (r * 3.2) / e.L; if (ff > .97) break; W.rod(on(e, ff, e.y0 + .8, r * 1.4), on(e, ff, e.y1 - .8 - R() * h * .3, r * 1.4), r, r, 4, lo, false, wuv); } }
-      // a gallery with a rail, where a crew would walk
-      if (h > 9 && e.L > 12 && R() < .3) { const y = e.y0 + 1.2 + R() * (h - 6), f0 = .05 + R() * .15, f1 = .95 - R() * .15, m = on(e, (f0 + f1) / 2, y, .7), half2 = (f1 - f0) * e.L / 2;
-        W.box(m, [tx * half2, 0, tz * half2], [0, .09, 0], [e.nx * .7, 0, e.nz * .7], lo, wuv, 'z-');
-        const p0 = on(e, f0, y + .09, 1.35), p1 = on(e, f1, y + .09, 1.35), ul = half2 * 2 * .078; SCR.quad(p0, p1, [p1[0], p1[1] + 1.15, p1[2]], [p0[0], p0[1] + 1.15, p0[2]], lo, [[0, .25], [ul, .25], [ul, .49], [0, .49]], [e.nx, 0, e.nz]);
-        for (let d = 0; d <= 1; d += 1 / Math.max(1, Math.round(half2 / 2.2))) { const q = on(e, lerp(f0, f1, d), y - .09, .5); W.rod(q, [q[0] - e.nx * .5, y - 1.3, q[2] - e.nz * .5], .07, .07, 3, lo); } }
-      // under an overhang: piers and spikes hanging from the soffit, some broken short
-      if (e.over > .08) { const m = Math.round(e.L / (3.2 + R() * 3)); for (let k = 0; k < m; k++) { const big = R() < .22, len = big ? 4 + R() * 7 : 1.2 + R() * 3.2, r = big ? .7 + R() * .7 : .22 + R() * .3, p = on(e, (k + .2 + R() * .6) / m, e.y0, -(r + .4 + R() * Math.min(5, e.over * 30)));
-        const tipY = Math.max(e.y0 - len, p[2] < -20 ? 59 : 44.5); if (e.y0 - tipY < .8) continue;
-        W.rod(p, [p[0], tipY, p[2]], r, big ? r * (R() < .5 ? .75 : .18) : r * .15, big ? 5 : 4, mulc(e.tint, .5), big, wuv); if (big) F.box([p[0], e.y0 - .25, p[2]], [r * 1.5, 0, 0], [0, .25, 0], [0, 0, r * 1.5], mulc(e.tint, .6), fuv, 'y+'); } }
-      // on a crown: footings and stubs
-      if (e.crown) for (let k = 0, m = Math.round(e.L / 8); k < m; k++) { const w = .8 + R() * 2.2, hh = .5 + R() * 2.2, o = on(e, .1 + R() * .8, e.y1 + hh, -(2 + w + R() * 6)); W.box(o, [tx * w, 0, tz * w], [0, hh, 0], [e.nx * w * (.5 + R()), 0, e.nz * w * (.5 + R())], mulc(e.tint, .95), wuv, 'y-'); }
-    }
-
-    // ---- in the clefts: beams from wall to wall, braces, and lattice screens one behind another
-    for (let c = 0; c < 5; c++) {
-      const a = (c + 4) % 5, b = c, ka = MASS[a].out.length - 1;
-      const has = (r, y) => reachAt[a](y, ka) > r + 1.5 && reachAt[b](y, 0) > r + 1.5;
-      const P = (r, y, side, la) => { const p = cleftAt(c, r, side), ln = leanOf(a, b), w = clamp((r - RIN) / 30, 0, 1); return [p[0] + ln[0] * (y - 70) * w, y, p[1] + ln[1] * (y - 70) * w]; };
-      // the cleft is roofed where the lower of its two masses ends, and floored twice part of the way, so it is a
-      // deep slot open at its mouth and from below, and dark but for the rotor
-      const topOf = M => { let y = 0; for (const t of M.tiers) if (t[2] >= .8) y = t[1]; return y; };
-      const yTop = Math.min(topOf(MASS[a]), topOf(MASS[b])), rEnd = Math.min(MASS[a].out[ka][1], MASS[b].out[0][1]) - 1.5;
-      const deck = (r0, r1, y0, y1, k) => { const rs = [r0, ...(r0 < RK - 2 && r1 > RK + 2 ? [RK] : []), r1], ring = y => [...rs.map(r => P(r, y, -1)), ...rs.slice().reverse().map(r => P(r, y, 1))].map(p => [p[0], p[2]]);
-        const bt = ring(y0), tp = ring(y1); if (area2(bt) < 0) { bt.reverse(); tp.reverse(); }
-        course(W, F, bt, tp, y0, y1, bt.map(() => k), steel, R, { cut: .4, inner: bt.map(() => 1) }); };
-      deck(RIN - .5, rEnd, yTop - 4, yTop, .5);
-      { const y = yTop - 24 - R() * 8; deck(RK - 3, rEnd - 5 - R() * 5, y, y + 1.6, .35); }
-      { const y = 68 + R() * 9; deck(RIN - .5, RK + 2 + R() * 6, y, y + 1.6, .3); }
-      for (let r = RIN + 3; r < 62; r += 4.5 + R() * 5) for (let y = 49 + R() * 6; y < yTop - 6; y += 6 + R() * 9) {
-        if (!has(r, y)) continue;
-        const p = P(r, y, 1), q = P(r, y, -1), th = .28 + R() * .3, sh = [...mulc(dark, clamp(.25 + (r - RIN) / 60, .25, .9)), .8];
-        W.box([(p[0] + q[0]) / 2, y, (p[2] + q[2]) / 2], [(p[0] - q[0]) / 2 * 1.1, 0, (p[2] - q[2]) / 2 * 1.1], [0, th, 0], [(p[2] - q[2]) / 4 * th * 1.2, 0, -(p[0] - q[0]) / 4 * th * 1.2], sh, wuv, 'x+x-');
-        if (R() < .4 && has(r, y + 6)) W.rod(p, P(r, y + 5 + R() * 3, -1), th * .5, th * .5, 4, sh);
-        if (R() < .25 && has(r + 5, y)) W.rod(q, P(r + 5, y, 1), th * .6, th * .6, 4, sh);
+        for (let e = 0; e < 1; e++) { const u = .2 + R() * .6, v = .15 + R() * .7, p = lerp3(lerp3(R0, I0, v), lerp3(R1, I1, v), u), w = 2 + R() * 4.5, l = 3 + R() * 7;
+          F.box([p[0], p[1], p[2] + s * .3], sc(fm.er, l), sc(fm.et, w), sc(EZ, .7 + R() * .9), tone(R() < .5 ? HC.light : R() < .3 ? HC.redD : HC.steel), uvR, s > 0 ? 'z-' : 'z+'); }
       }
-      for (const r of [RIN + 9 + R() * 4, RK + 6 + R() * 6, RK + 20 + R() * 5]) for (let y = 50 + R() * 12; y < yTop - 12; y += 13 + R() * 16) {
-        const hh = 6 + R() * 3.6; if (!has(r, y) || !has(r, y + hh)) continue;
-        const p = P(r, y, 1), q = P(r, y, -1), p1 = P(r, y + hh, 1), q1 = P(r, y + hh, -1), w = Math.hypot(p[0] - q[0], p[2] - q[2]), uo = R(), sh = mulc(dark, clamp(.3 + (r - RIN) / 50, .3, 1));
-        SCR.quad(q, p, p1, q1, sh, [[uo, .51], [uo + w / 20, .51], [uo + w / 20, .51 + Math.min(.48, hh / 20)], [uo, .51 + Math.min(.48, hh / 20)]]);
-      }
+      // the outer edge (a wall as thick as the plate is there) and the wall facing the hole
+      { const a = P3(A, A.o, A.zo), b = P3(B, B.o, B.zo), c = P3(B, B.o, -B.zo), d = P3(A, A.o, -A.zo); F.quad(a, b, c, d, mulc(HC.gun, .8 + .3 * hash(k, 77)), [uvP(a), uvP(b), [uvP(c)[0], uvP(c)[1] + .6], [uvP(d)[0], uvP(d)[1] + .6]], fm.er);
+        const e = P3(A, A.o, 2.2), f = P3(B, B.o, 2.2), h = P3(B, B.o, -2.2), i = P3(A, A.o, -2.2), o = sc(fm.er, .35); F.quad(e.map((v, q) => v + o[q]), f.map((v, q) => v + o[q]), h.map((v, q) => v + o[q]), i.map((v, q) => v + o[q]), HC.redD, Z4, fm.er); }
+      { const a = P3(A, A.i, A.zi), b = P3(B, B.i, B.zi), c = P3(B, B.i, -B.zi), d = P3(A, A.i, -A.zi); F.quad(a, b, c, d, mulc(HC.gun, .7 + .3 * hash(k, 78)), [[k * .4, 0], [k * .4 + .4, 0], [k * .4 + .4, 1.6], [k * .4, 1.6]], sc(fm.er, -1)); }
+    }
+    for (const st of [PROW[0], PROW[PROW.length - 1]]) { const f = fr(st.a), h = sc(f.et, st === PROW[0] ? 1 : -1), pts = [P3(st, st.o, st.zo), P3(st, st.r, st.zr), P3(st, st.i, st.zi), P3(st, st.i, -st.zi), P3(st, st.r, -st.zr), P3(st, st.o, -st.zo)];
+      for (let i = 1; i + 1 < pts.length; i++) F.tri(pts[0], pts[i], pts[i + 1], HC.gun, HC.gun, HC.gun, Z2, Z2, Z2, h); }
+
+    // ---- machinery standing into the hole at 2 and 3 o'clock: stepped decks, each a block and a wider thin shelf
+    const works = (a, r0, steps, dr, ht, hz, barrels) => {
+      const f = fr(a);
+      for (let k = 0; k < steps; k++) { const rc = r0 - (k + .5) * dr, t = ht * (1 - .14 * k), z = hz * (1 - .15 * k);
+        F.box(f.at(rc, 0, 0), sc(f.er, dr / 2 + .4), sc(f.et, t), sc(EZ, z), tone(k % 2 ? HC.gun : HC.steel), uvR, 'x+');
+        F.box(f.at(rc - dr / 2 + .5, 0, 0), sc(f.er, .5), sc(f.et, t + 2.6), sc(EZ, z + 2.4), tone(HC.light, .06), uvR);
+        for (let e = 0; e < 7; e++) { const sd = R() < .5 ? -1 : 1, w = 1 + R() * 3; F.box(f.at(rc + (R() - .5) * dr * .6, (R() - .5) * 1.6 * t, sd * (z + .5)), sc(f.er, 1 + R() * 2), sc(f.et, w), sc(EZ, .6 + R() * 1.6), tone(R() < .25 ? HC.red : R() < .5 ? HC.pale : HC.gun), uvR, sd > 0 ? 'z-' : 'z+'); }
+        for (const sd of sides) F.box(f.at(rc, sd * (t + .4), 0), sc(f.er, dr * .3), sc(f.et, .6), sc(EZ, z * .7), tone(HC.dark, .1), null, sd > 0 ? 'y-' : 'y+'); }
+      const rin = r0 - steps * dr;
+      for (let e = 0; e < barrels; e++) { const t = (e - (barrels - 1) / 2) * 12.5; F.rod(f.at(rin + 3, t, 0), f.at(rin - 17, t, 0), 5.4, 4.8, 14, tone(HC.steel), HC.dark, uvR); F.rod(f.at(rin - 17, t, 0), f.at(rin - 20, t, 0), 3.4, 3.4, 10, HC.dark, HC.dark); }
+      for (let e = 0; e < 4; e++) { const t = (R() - .5) * ht * 1.4, z = (R() - .5) * hz; F.rod(f.at(rin + 2, t, z), f.at(rin - 5 - R() * 9, t, z), .35, .2, 5, HC.gun); }
+    };
+    works(31, Ri + 8, 5, 7, 15, 23, 0);
+    works(3, Ri - 10, 5, 7, 19, 25, 2);
+    works(-17, Ri - 22, 2, 6, 9, 20, 0);
+
+    // ---- struts from the keel up to the ring's inner edge, across the lower corner of the hole
+    for (const s of sides) for (let k = 0; k < 4; k++) {
+      const a = [Math.cos((-55 - k * 3) * deg) * (Ri - 14), Math.sin((-55 - k * 3) * deg) * (Ri - 14), s * (15 - k * 2)], b = [Math.cos((-106 - k * 12) * deg) * (Ri + 1.5), Math.sin((-106 - k * 12) * deg) * (Ri + 1.5), s * (13 - k)];
+      F.rod(a, b, 1.25, .9, 6, tone(k % 2 ? HC.steel : HC.gun), false, uvR);
+      if (k) { const m0 = lerp3(a, b, .45), pa = [Math.cos((-55 - (k - 1) * 3) * deg) * (Ri - 14), Math.sin((-55 - (k - 1) * 3) * deg) * (Ri - 14), s * (15 - (k - 1) * 2)], pb = [Math.cos((-106 - (k - 1) * 12) * deg) * (Ri + 1.5), Math.sin((-106 - (k - 1) * 12) * deg) * (Ri + 1.5), s * (13 - k + 1)]; F.rod(m0, lerp3(pa, pb, .62), .6, .6, 5, HC.gun); }
     }
 
-    // ---- the collar under the shaft: three broken rings of blocks stepping down to the emitter, piers hanging from them
-    const sector = (a0, a1, r0, r1, y0, y1, tint, o) => { const p = [], m = Math.max(1, Math.round((a1 - a0) / .5)); for (let k = 0; k <= m; k++) { const q = lerp(a0, a1, k / m); p.push([r1 * Math.cos(q), r1 * Math.sin(q)]); } for (let k = m; k >= 0; k--) { const q = lerp(a0, a1, k / m); p.push([r0 * Math.cos(q), r0 * Math.sin(q)]); }
-      course(W, F, p, p, y0, y1, p.map((_, k) => k <= m ? .8 : .3), tint, R, o); return p; };
-    for (const [r0, r1, y0, y1, n, miss] of [[5.6, 13.4, 42, 46.6, 7, 3], [3.7, 8.2, 38.6, 42.2, 6, 1], [2.6, 4.9, 36.6, 38.8, 8, -1]]) for (let k = 0; k < n; k++) {
-      if (k === miss) continue;
-      const a0 = (k + .04) / n * 2 * PI + r1, a1 = (k + .96) / n * 2 * PI + r1, drop = n === 8 ? 0 : (R() < .35 ? 1 + R() * 2.2 : 0), rr = r1 * (.9 + R() * .2);
-      sector(a0, a1, r0, rr, y0 - drop, y1, tints[k % 5], { cut: .35 });
-      if (n < 8) for (let q = 0, m = 1 + (R() * 3 | 0); q < m; q++) { const b = lerp(a0, a1, .15 + R() * .7), r = lerp(r0, rr, .35 + R() * .5), rad = .25 + R() * .45, tip = Math.max(34.4, y0 - drop - 1.5 - R() * 5); W.rod([r * Math.cos(b), y0 - drop, r * Math.sin(b)], [r * Math.cos(b), tip, r * Math.sin(b)], rad, rad * .2, 4, mulc(steel, .5), false, wuv); }
-    }
-    // the lid over the shaft
-    { const p = []; for (let k = 0; k < 9; k++) { const q = k / 9 * 2 * PI + .3, r = 15 + R() * 5; p.push([r * Math.cos(q), r * Math.sin(q)]); } course(W, F, p, p, 109, 116, p.map(() => .9), steel, R, { cut: .8, bot: false });
-      const pi = inset(p, 1); for (const [a, c, d] of T.ShapeUtils.triangulateShape(pi.map(q => new T.Vector2(q[0], q[1])), [])) { F.tri([pi[a][0], 109, pi[a][1]], [pi[c][0], 109, pi[c][1]], [pi[d][0], 109, pi[d][1]], mulc(steel, .1), mulc(steel, .1), mulc(steel, .1), Z2, Z2, Z2, [0, -1, 0]); } }
+    // ---- engines low on the ring beside the keel: a block round the tube, a pair of drums out of each face and
+    // a pair slung under it; and the small pod at 9 o'clock with its own pair
+    const glow = lin('#7f9fd8', .32);
+    { const f = fr(-106);
+      F.box(f.at(Rc + 2, 0, 0), sc(f.er, 34.5), sc(f.et, 12), sc(EZ, 26.5), tone(HC.gun, .05), uvR);
+      F.box(f.at(Rc + 2, 0, 0), sc(f.er, 36.5), sc(f.et, 6), sc(EZ, 28.5), tone(HC.steel, .05), uvR);
+      F.box(f.at(Rc + 2, 0, 0), sc(f.er, 28), sc(f.et, 15), sc(EZ, 22), tone(HC.redD, .05), uvR);
+      for (const s of sides) for (const dr of [-11, 11]) { F.rod(f.at(Rc + 2 + dr, 0, s * 26), f.at(Rc + 2 + dr, 0, s * 41), 7.4, 6.6, 18, tone(HC.steel, .05), false, uvR); F.rod(f.at(Rc + 2 + dr, 0, s * 38), f.at(Rc + 2 + dr, 0, s * 41.2), 5.4, 5.4, 16, HC.dark, HC.dark); F.rod(f.at(Rc + 2 + dr, 0, s * 31), f.at(Rc + 2 + dr, 0, s * 33.4), 8.1, 8.1, 18, HC.gun);
+        LT.rod(f.at(Rc + 2 + dr, 0, s * 40.2), f.at(Rc + 2 + dr, 0, s * 40.6), 3.6, 3.6, 14, glow, glow); }
+      for (const s of sides) { F.rod(f.at(Ro + 4, 6, s * 9.5), f.at(Ro + 4, -30, s * 9.5), 6.4, 5.6, 16, tone(HC.steel, .05), false, uvR); F.rod(f.at(Ro + 4, -27, s * 9.5), f.at(Ro + 4, -30.2, s * 9.5), 4.5, 4.5, 14, HC.dark, HC.dark); F.rod(f.at(Ro + 4, -14, s * 9.5), f.at(Ro + 4, -16.4, s * 9.5), 7, 7, 16, HC.gun);
+        LT.rod(f.at(Ro + 4, -29.2, s * 9.5), f.at(Ro + 4, -29.6, s * 9.5), 3, 3, 12, glow, glow); }
+      F.box(f.at(Ro + 4, -2, 0), sc(f.er, 7), sc(f.et, 9), sc(EZ, 17.5), tone(HC.gun, .05), uvR); }
+    { const f = fr(180);
+      F.box(f.at(Rc + 8, 0, 0), sc(f.er, 25), sc(f.et, 6.5), sc(EZ, 25.6), tone(HC.gun, .05), uvR);
+      F.box(f.at(Ro + 1.5, 0, 0), sc(f.er, 2.6), sc(f.et, 9.5), sc(EZ, 12), tone(HC.steel, .05), uvR);
+      for (const s of sides) { F.rod(f.at(Ro + 3, 0, s * 5.4), f.at(Ro + 10, 0, s * 5.4), 3.4, 3, 14, tone(HC.pale, .05), HC.dark, uvR); F.rod(f.at(Rc + 10, 0, s * 25), f.at(Rc + 10, 0, s * 31), 3.8, 3.4, 14, tone(HC.pale, .05), HC.dark, uvR); } }
 
-    const wallMesh = W.mesh(wallM), flatMesh = F.mesh(flatM);
-    wallMesh.receiveShadow = flatMesh.receiveShadow = true;
-    const scrM = std('#ffffff', .7, .5, { map: tex.screen, alphaTest: .3, side: T.DoubleSide, vertexColors: true, alphaToCoverage: true }), screens = SCR.mesh(scrM);
-    g.add(wallMesh, flatMesh, screens);
+    // ---- the emitter in the rim at the bottom: a collar and the lens
+    { const f = fr(-90); F.rod(f.at(Ro - 2, 0, 0), f.at(Ro + 2.2, 0, 0), 10.5, 9.6, 24, HC.gun, HC.dark); F.rod(f.at(Ro + 2.2, 0, 0), f.at(Ro + 2.9, 0, 0), 7.2, 7.2, 20, HC.dark);
+      LT.rod(f.at(Ro + 2.3, 0, 0), f.at(Ro + 2.45, 0, 0), 6.2, 6.2, 20, lin('#c9fff0', 1.3), lin('#c9fff0', 1.3)); }
+    // a few lit windows among the housings
+    for (const s of sides) for (let k = 0; k < 48; k++) { const a = (k + .5) / 48 * 360; if (underProw(a) || hash(k, s) > .3) continue; const f = fr(a); LT.box(f.at(Rc - 2, (hash(k, 3) - .5) * 5, s * 22.46), sc(f.er, .5), sc(f.et, 1.1), sc(EZ, .02), lin('#dfeaff', .9), null, s > 0 ? 'z-' : 'z+'); }
 
-    // ---- the rotor: a spindle, three lamps of unequal length on arms, each with a hood behind it; and spokes of light at its foot
-    const iron = std('#15191b', .6, .6, { vertexColors: true }), lampM = new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, fog: false });
-    const rotor = new T.Group(), rd = new Faces(), rl = new Faces(), one = [1, 1, 1], glowC = lin('#b9ffdf', 5.5), dim = lin('#9dffd2', 1.6);
-    rd.rod([0, 47.5, 0], [0, 108, 0], 1.25, 1.25, 8, one, true);
-    for (let y = 52; y < 108; y += 9.5) rd.rod([0, y - .5, 0], [0, y + .5, 0], 2, 2, 8, one, true);
-    [[0, 52, 108], [2.27, 60, 98], [3.75, 56, 86]].forEach(([a, y0, y1]) => {
-      const cx = Math.cos(a), cz = Math.sin(a), tx = -cz, tz = cx, at = (r, y, t = 0) => [cx * r + tx * t, y, cz * r + tz * t];
-      for (let y = y0; y < y1 - 1; y += 8) { const yb = Math.min(y1, y + 7.4); rl.box(at(6.2, (y + yb) / 2), [cx * .28, 0, cz * .28], [0, (yb - y) / 2, 0], [tx * .28, 0, tz * .28], glowC); }
-      for (const s of sides) rd.box(at(5.45, (y0 + y1) / 2, s * .75), [cx * .12 + s * tx * .0, 0, cz * .12], [0, (y1 - y0) / 2 + .6, 0], [tx * .8 - s * cx * .35, 0, tz * .8 - s * cz * .35], one);
-      for (let y = y0 + 2; y < y1; y += 7.5) rd.rod([0, y, 0], at(5.4, y), .22, .22, 4, one);
-    });
-    for (let k = 0; k < 3; k++) { const a = k * 2.094 + .5; rl.box([Math.cos(a) * 2.6, 47.2, Math.sin(a) * 2.6], [Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9], [0, .14, 0], [-Math.sin(a) * .22, 0, Math.cos(a) * .22], glowC); }
-    // what the lamps light in the air of the shaft and clefts: soft glows that ride with them, hidden wherever the hull stands in front
-    const gl = []; for (const [a, y0, y1] of [[0, 52, 108], [2.27, 60, 98], [3.75, 56, 86]]) for (let y = y0 + 4; y < y1; y += 9) for (const r of [8, 12.5, 18, 24.5, 32]) gl.push(Math.cos(a) * r, y, Math.sin(a) * r);
-    const glG = new T.BufferGeometry(); glG.setAttribute('position', new T.Float32BufferAttribute(gl, 3)); glG.boundingSphere = new T.Sphere(V(0, 80, 0), 60);
-    const fans = new T.Points(glG, new T.PointsMaterial({ map: K.smokeTex || K.dotTex, color: '#7dffc4', size: 13, transparent: true, opacity: .11, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-    rotor.add(rd.mesh(iron), rl.mesh(lampM), fans);
-    // ---- the drum round it, turning the other way: nine slats (two gone), three hoops, two dim marker strips
-    const drum = new T.Group(), dd = new Faces(), dl = new Faces();
-    for (let k = 0; k < 9; k++) { if (k === 3 || k === 7) continue; const a = (k + .5) / 9 * 2 * PI, cx = Math.cos(a), cz = Math.sin(a), tx = -cz, tz = cx, tw = .45;
-      for (const [y0, y1] of [[50, 68], [69, 88], [89, 107]]) dd.box([cx * 8.7, (y0 + y1) / 2, cz * 8.7], [(tx * Math.cos(tw) + cx * Math.sin(tw)) * 1.05, 0, (tz * Math.cos(tw) + cz * Math.sin(tw)) * 1.05], [0, (y1 - y0) / 2, 0], [(cx * Math.cos(tw) - tx * Math.sin(tw)) * .14, 0, (cz * Math.cos(tw) - tz * Math.sin(tw)) * .14], one);
-      if (k === 0 || k === 5) dl.box([cx * 9.05, k ? 74 : 92, cz * 9.05], [tx * .16, 0, tz * .16], [0, 5, 0], [cx * .1, 0, cz * .1], dim); }
-    for (const y of [50, 68.5, 88.5, 107]) for (let k = 0; k < 18; k++) { const a0 = k / 18 * 2 * PI, a1 = (k + 1) / 18 * 2 * PI; dd.rod([Math.cos(a0) * 8.7, y, Math.sin(a0) * 8.7], [Math.cos(a1) * 8.7, y, Math.sin(a1) * 8.7], .3, .3, 4, one); }
-    // the emitter's rim, which rides with the drum
-    const rim = dl; for (let k = 0; k < 16; k++) { const a0 = k / 16 * 2 * PI, a1 = (k + .8) / 16 * 2 * PI, p = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; rim.quad(p(a0, 2.2, 36.56), p(a1, 2.2, 36.56), p(a1, 2.75, 36.56), p(a0, 2.75, 36.56), lin('#c4ffe4', 1.1), Z4, [0, -1, 0]); }
-    drum.add(dd.mesh(iron), dl.mesh(lampM));
-    g.add(rotor, drum);
-    S.up(t => { rotor.rotation.y = t * .62; drum.rotation.y = -t * .27; turn.value.x = -rotor.rotation.y; turn.value.y = drum.rotation.y; turn.value.z = .9 + .1 * Math.sin(t * 7.3) * Math.sin(t * 2.9); });
-    g.userData.bottom = 36.6; g.userData.outer = 156; g.userData.tris = { wall: W.tris, flat: F.tris, screen: SCR.tris, rotor: rd.tris + rl.tris + dd.tris + dl.tris };
+    const hull = F.mesh(hullMat(turn)); hull.castShadow = hull.receiveShadow = true; hull.name = 'Q-ship hull';
+    const lamps = LT.mesh(new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, fog: false }));
+    g.add(hull, lamps);
+    S.up(t => { turn.value.x = t; });
+    g.userData = { bottom: -(Ro + 2.9), outer: Ro, R: Rc, inner: Ri, keel: [138, -151, 0], tris: F.tris + LT.tris };
     return g;
+  }
+
+  // ---------------------------------------------------------------- lightning under the ship
+  // Pale arcs crackle from the keel and the lower rim toward the roofs. Each is a jagged path with a few forks, drawn
+  // once as crossed ribbons; they are sorted into six sets and each tick of a twelfth of a second shows at most
+  // three of them, so nothing is rebuilt. A turquoise-white glow hangs where they strike. from: [x, y, z, length] in
+  // the ship's own frame.
+  function arcs(S, q, from) {
+    const R = rng(1881), inv = q.quaternion.clone().invert(), down = V(0, -1, 0).applyQuaternion(inv), px = V(1, 0, 0).applyQuaternion(inv), pz = V(0, 0, 1).applyQuaternion(inv);
+    const NS = 6, sets = Array.from({ length: NS }, () => []), ends = [];
+    const seg = (P, a, b, w, k) => { const d = b.clone().sub(a), s = V().crossVectors(d, px).normalize().multiplyScalar(w), u = V().crossVectors(d, s).normalize().multiplyScalar(w);
+      for (const e of [s, u]) { const p = [a.clone().sub(e), a.clone().add(e), b.clone().add(e), b.clone().sub(e)]; for (const i of [0, 1, 2, 0, 2, 3]) P.push(p[i].x, p[i].y, p[i].z, k); } };
+    const bolt = (P, a, b, n, amp, w, k, fork) => {
+      let pts = [a, b];
+      for (let l = 0; l < n; l++) { const o = [pts[0]]; for (let i = 1; i < pts.length; i++) { const L = pts[i - 1].distanceTo(pts[i]), m = pts[i - 1].clone().lerp(pts[i], .35 + R() * .3); m.addScaledVector(px, (R() - .5) * L * amp).addScaledVector(pz, (R() - .5) * L * amp).addScaledVector(down, (R() - .5) * L * amp * .4); o.push(m, pts[i]); } pts = o; }
+      for (let i = 1; i < pts.length; i++) { seg(P, pts[i - 1], pts[i], w * (1 - .55 * i / pts.length), k);
+        if (fork && R() < .24) bolt(P, pts[i], pts[i].clone().addScaledVector(down, 5 + R() * 13).addScaledVector(px, (R() - .5) * 24).addScaledVector(pz, (R() - .5) * 24), 2, .5, w * .5, k * .55, false); }
+    };
+    from.forEach((f, i) => { const a = V(f[0], f[1], f[2]), b = a.clone().addScaledVector(down, f[3]).addScaledVector(px, (R() - .5) * f[3] * .8).addScaledVector(pz, (R() - .5) * f[3] * .6); ends.push(b.x, b.y, b.z); bolt(sets[i % NS], a, b, 4, .4, .36, 1, true); });
+    const mat = new T.MeshBasicMaterial({ color: '#c4ecf8', vertexColors: true, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+    const meshes = sets.map(P => { const g = new T.BufferGeometry(), n = P.length / 4, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { pos.set(P.slice(i * 4, i * 4 + 3), i * 3); col.fill(P[i * 4 + 3], i * 3, i * 3 + 3); }
+      g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+      const m = new T.Mesh(g, mat); m.userData.dynamic = true; m.visible = false; m.renderOrder = 3; q.add(m); return m; });
+    const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(ends, 3)); gg.computeBoundingSphere();
+    const gm = new T.PointsMaterial({ map: K.dotTex, color: '#8ff2e6', size: 95, transparent: true, opacity: .1, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    const glow = new T.Points(gg, gm); glow.userData.dynamic = true; q.add(glow);
+    const lamp = new T.PointLight('#a9fff0', 1, 70, 1.6); lamp.position.set(from[0][0], from[0][1], from[0][2]).addScaledVector(down, from[0][3] * .8); q.add(lamp);
+    let last = -1;
+    S.up(t => {
+      const k = Math.floor(t * 12); if (k === last) return; last = k;
+      let lit = 0;
+      meshes.forEach((m, i) => { m.visible = hash(k, i * 3.1) > .58 && lit < 3; if (m.visible) lit++; });
+      gm.opacity = .05 + .05 * lit * (.6 + .4 * hash(k, 9)); lamp.intensity = .4 + .9 * lit;
+    });
+    return meshes;
   }
 
   // a blue street banner (blank event-style lettering, no real artwork), and a ONE WAY sign
@@ -539,43 +493,27 @@
     return grp;
   }
 
-  // ---------------------------------------------------------------- dust and gloom round the ship
+  // ---------------------------------------------------------------- dust round the ship
   // The ship draws the street's dust and litter up to it: a twisting updraft that climbs between the housefronts to the
-  // emitter, a slow drum of grit turning round the hull, low dust banks along the street under it, and haze hanging
-  // against its flanks so its far side and crown sit back in the air. Under it the block is in its shade: a wide soft
-  // shadow on the ground (what an overcast sky cannot reach) and a darker air between the housefronts.
-  // Every cloud is still points in a turning or sliding group.
-  function shipDust(S, q, at, F) {
+  // emitter (H up), low dust banks along the street under it, and haze hanging against its lower rim and keel so they
+  // sit back in the air. Every cloud is still points in a turning or sliding group.
+  function shipDust(S, q, at, F, H) {
     const R = rng(1804), dust = new T.Color('#cdbfa6'), smoke = K.smokeTex || K.dotTex;
     const cloud = (parent, list, o) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(list, 3)); g.computeBoundingSphere(); const m = new T.Points(g, new T.PointsMaterial({ transparent: true, depthWrite: false, ...o })); parent.add(m); return m; };
     const foot = at(F[0], 0, F[1]), col = new T.Group(); col.position.set(foot[0], 0, foot[2]); col.userData.dynamic = true; S.add(col);
     // the updraft: a helix of dust, inside the roadway, drawn twice end to end and slid up; litter rides in it
-    const H = 37, up = [], bits = new Faces(), tones = ['#3e3d3c', '#5b5852', '#8a5644', '#a39d90', '#e8e2d2'].map(c => lin(c));
+    const up = [], bits = new Faces(), tones = ['#3e3d3c', '#5b5852', '#8a5644', '#a39d90', '#e8e2d2'].map(c => lin(c));
     for (let i = 0; i < 520; i++) { const u = R(), a = u * 9 + R() * 6.283, r = .4 + R() * (1.2 + 2.4 * u); up.push(Math.cos(a) * r, u * H, Math.sin(a) * r); }
     const upM = { map: K.dotTex, color: dust, size: .8, opacity: .5 }, lifts = [cloud(col, up, upM), cloud(col, up, upM)];
     for (let i = 0; i < 44; i++) { const u = R(), a = u * 7 + R() * 6.283, r = .8 + R() * 2.6, k = .12 + R() * .4, flat = i % 5 === 4, o = [Math.cos(a) * r, 2 + u * (H - 4), Math.sin(a) * r], e = new T.Euler(R() * 6, R() * 6, R() * 6), ax = [[k, 0, 0], [0, k * (flat ? .06 : .45), 0], [0, 0, k * .8]].map(v => V(...v).applyEuler(e).toArray()); bits.box(o, ax[0], ax[1], ax[2], tones[i % 5]); }
     const litter = bits.mesh(std('#ffffff', .9, 0, { vertexColors: true })); col.add(litter);
-    // grit round the hull, haze against it, dust banks in the street below
-    const grit = [], haze = [], bank = [], murk = [];
-    for (let i = 0; i < 900; i++) { const a = R() * 6.283, r = 30 + R() * 50; grit.push(Math.cos(a) * r, 40 + R() * 115, Math.sin(a) * r); }
-    for (let i = 0; i < 22; i++) { const a = R() * 6.283, r = 38 + R() * 38; haze.push(Math.cos(a) * r, 58 + R() * 96, Math.sin(a) * r); }
-    const drum = cloud(q, grit, { map: K.dotTex, color: '#c9d0cc', size: 1.1, opacity: .34 }), mist = cloud(q, haze, { map: smoke, color: '#b9bfbc', size: 95, opacity: .05 });
+    // haze against the lower rim and the keel (in the ship's own frame), dust banks in the street below
+    const haze = [], bank = [], Ro = q.userData.outer / q.scale.x;
+    for (let i = 0; i < 20; i++) { const a = (-150 + R() * 125) * deg, r = Ro - 40 + R() * 95; haze.push(Math.cos(a) * r, Math.sin(a) * r, (R() - .5) * 70); }
+    cloud(q, haze, { map: smoke, color: '#b9bfbc', size: 120, opacity: .045 });
     for (let i = 0; i < 26; i++) bank.push(...at(F[0] + (R() - .5) * 12, 3 + R() * 10, F[1] - 90 + R() * 150));
     cloud(S, bank, { map: smoke, color: '#bdbab0', size: 48, opacity: .08 });
-    // the shade: dark air in the street under the hull, and the shadow on the ground
-    for (let i = 0; i < 16; i++) murk.push(...at(F[0] + (R() - .5) * 9, 10 + R() * 26, F[1] - 62 + R() * 96));
-    cloud(S, murk, { map: smoke, color: '#07090a', size: 60, opacity: .1 });
-    const shadeT = K.tex(K.cv(128, 128, g => { const r = g.createRadialGradient(64, 64, 6, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.45, 'rgba(255,255,255,.8)'); r.addColorStop(.78, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
-    shadeT.wrapS = shadeT.wrapT = T.ClampToEdgeWrapping;
-    // one sheet on the street, one just over the roofs of the block (seen from above only), so the shade lies on both
-    for (const [y, op] of [[.21, .5], [36.3, .42]]) {
-      const shade = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#04070a', transparent: true, opacity: op, depthWrite: false, fog: false, map: shadeT }));
-      shade.rotation.x = -half; shade.rotation.z = q.rotation.y; shade.scale.set(150, 250, 1); const c = at(F[0] + 2, 0, F[1] - 28); shade.position.set(c[0], y, c[2]); shade.renderOrder = 2; shade.name = 'Catafalque (shade)'; shade.userData.dynamic = true; S.add(shade);
-    }
-    S.up(t => {
-      const s = (t * 1.6) % H; lifts[0].position.y = s; lifts[1].position.y = s - H; col.rotation.y = t * .22; litter.position.y = 1.2 * Math.sin(t * .4);
-      drum.rotation.y = t * .04; mist.rotation.y = -t * .015;
-    });
+    S.up(t => { const s = (t * 1.6) % H; lifts[0].position.y = s; lifts[1].position.y = s - H; col.rotation.y = t * .22; litter.position.y = 1.2 * Math.sin(t * .4); });
   }
 
   // ---------------------------------------------------------------- street trees
@@ -641,7 +579,7 @@
     await SC._h.pause();
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
     // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), half a block short of West 3rd
-    // Street at v = RV. The roofs along that block are 27 m or lower; below 45 m only the narrow point is there.
+    // Street at v = RV: the emitter at the bottom of the ring is over the centreline there.
     const TU = 151.75, RV = 150, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
     // The city's own street trees within 210 m of the opening camera are left out (a cut the width of a tree pit
@@ -660,13 +598,22 @@
     const A = SANCTUM.kit(S), R = rng(2018);
 
     await SC._h.pause();
-    // --- the ship, its shaft over the middle of the roadway and its emitter 36 m up; every roof under it is 10 m or
-    // more below its tiers. It hangs a little off plumb and barely moves: a slow heave of half a metre.
-    const q = catafalque(S), qc = st(TU, 3, RV);   // 3 m up: its lowest point then clears the tallest roof under it by 4 m
-    q.position.set(...qc); q.rotation.set(.012, ry, .02, 'YXZ'); S.add(q);
+    // --- the ship: upright over the middle of the roadway, its front face down the street toward the corner and turned
+    // a little so its left edge comes forward (as the painting sees it). The emitter at the bottom of the ring is over
+    // the centreline; CLEAR is the height of that lowest point.
+    const CLEAR = 47, YAW = .62, SCALE = .8;
+    hullTex(); await SC._h.pause();
+    const q = qship(S); q.scale.setScalar(SCALE); for (const k of ['bottom', 'outer', 'R', 'inner']) q.userData[k] *= SCALE;
+    const qc = st(TU, CLEAR - q.userData.bottom, RV);
+    q.position.set(...qc); q.rotation.set(0, ry + YAW, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
+    // the hour and the weather for this scene, through look.js's own clock: late light under broken cloud
+    { let set = false; S.up(() => { if (!set && S._w && window.LOOK && LOOK.setTime) { set = true; LOOK.setTime(18.7, { overcast: .5 }, 0, S); } }); }
     S.up(t => { q.position.y = qc[1] + Math.sin(t * .21) * .5; });
     const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
-    shipDust(S, q, st, [TU, RV]);
+    shipDust(S, q, st, [TU, RV], CLEAR);
+    { const Ro = q.userData.outer / SCALE, at = (a, r, z, l) => [Math.cos(a * deg) * r, Math.sin(a * deg) * r, z, l], k = q.userData.keel;
+      arcs(S, q, [[k[0], k[1], 1, 34], [k[0] - 5, k[1] - .5, -2, 28], [k[0] + 4, k[1] + 5, 0, 40], at(-54, Ro + 22, 4, 30), at(-58, Ro + 15, -4, 32), at(-66, Ro + 9, -5, 26), at(-70, Ro + 5, 6, 30), at(-76, Ro + 1, 6, 24), at(-84, Ro + 1, -9, 22), at(-96, Ro + 1, 10, 22),
+        at(-100, Ro + 1, -10, 26), at(-112, Ro + 8, -6, 26), at(-116, Ro + 6, 7, 30), at(-124, Ro, 8, 48), at(-133, Ro, -6, 60), at(-140, Ro, 5, 70), at(-40, Ro + 44, 3, 50), at(-30, Ro + 50, -3, 66)]); }
     await SC._h.pause();
     q.userData.trees = streetTrees(S, ownTrees.filter(([x, z]) => !B.ix.inside(x, z, .3)));
     for (const [x, z] of ownTrees) if (!B.ix.inside(x, z, .3)) A.cyl('#3b3228', x, .1, z, .85, .2, 'matte', 0, 0, 6);
@@ -808,23 +755,23 @@
     K.haze(S, [st(TU, 6, 46), st(TU, 5, 30), st(TU, 8, 75), st(TU + 2, 7, 110), st(TU - 2, 10, 150), st(TU, 9, 200), st(140, 3, 1)], '#b8b3a9', 52, .2);
 
     S.label('177A Bleecker Street', ...Sx.at(0, 22, 0));
-    S.label('Catafalque', ...st(TU, qc[1] + q.userData.outer + 10, RV));
+    S.label('Q-ship', ...st(TU, qc[1] + q.userData.outer + 14, RV));
     S.label('Thompson Street', ...st(151, 14, -12));
 
     await SC._h.pause();
     // --- camera. The opening stands low in the roadway of Thompson Street just north of the crossing, past the signal's
     // mast arm, and looks up the street at the ship over it. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays
     // in the street.
-    const eye = V(...st(TU, 1.8, 13)), look = V(...st(TU, 88, RV)).sub(eye).normalize();
+    const eye = V(...st(TU, 1.8, 13)), look = V(...st(TU, 100, RV)).sub(eye).normalize();
     S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 66); S.swing = .06;
     SANCTUM.loop(S, [
       { p: st(TU + 2.4, 4, RV - 36), t: st(TU, 15, RV), fov: 52 },            // 1 Maw and Cull coming down the beam
-      { p: st(TU + 78, 95, RV - 30), t: st(TU, 85, RV), fov: 50 },            // 2 a cleft: the rotor's light on its walls
+      { p: st(TU - 20, 100, RV - 92), t: st(TU - 72, 152, RV + 30), fov: 46 }, // 2 the inner ring: light running round the teeth
       { p: st(147.5, 1.9, -12), t: st(TU, 9, 30), fov: 50 },                  // 3 behind the heroes, Maw and Cull in the street
-      { p: st(TU - .75, 1.8, RV - 46), t: st(TU - .75, 80, RV - 6), fov: 70 },   // 4 from the roadway, up the south cleft to the rotor
+      { p: st(TU - .75, 1.8, RV - 62), t: st(TU - 8, 170, RV), fov: 82 },    // 4 from the roadway under it, up through the ring
       { p: st(TU + 2.5, 2.1, 40), t: st(150.5, 5.2, 18), fov: 54 },           // 5 Maw holding the cars
-      { p: st(TU, 470, RV - 60), t: st(TU, 0, RV - 12), fov: 46 },            // 6 from above, north up: centred over the roadway
-      { p: st(TU + 215, 150, RV - 235), t: st(TU, 104, RV), fov: 48 },        // 7 the wide, three-quarter over the Village
+      { p: st(TU + 190, 120, RV - 170), t: st(TU + 78, 132, RV + 30), fov: 44 }, // 6 the prow: plates, the corner and the keel
+      { p: st(TU - 40, 72, RV - 620), t: st(TU + 145, 170, RV), fov: 27 },    // 7 the wide, composed as the painting is
     ]);
     S.near = .3;
     await SC._h.pause();
@@ -833,5 +780,5 @@
     const adopted = new WeakSet();
     S.up(() => { for (const v of (window.NYC && NYC.views) || []) if (v.S === S && v.controls && !adopted.has(v)) { adopted.add(v); v.controls.maxPolarAngle = PI * .8; v.controls.minDistance = Math.min(v.controls.minDistance, 10); if (v.home) v.cam.position.copy(v.home.p); } });
   };
-  window.BLACKORDER = { maw, cull, catafalque, lanternGate: catafalque, beam, banner };
+  window.BLACKORDER = { maw, cull, qship, beam, banner };
 })();
