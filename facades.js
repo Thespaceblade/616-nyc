@@ -677,7 +677,7 @@
       t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = srgb ? 8 : 2;
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
     };
-    return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail: fine(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
+    return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail: fine(), noise: noise(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
   }
 
   // ---------------------------------------------------------------- the fine layer
@@ -747,11 +747,11 @@
   `;
   const FRAG_HEAD = `
     varying vec4 vFP; varying vec3 vFTint;
-    uniform vec2 fScale; uniform vec4 fGrid, fKind, fAlt, fGl, fTime, fShop, fDet; uniform sampler2D fFine;
+    uniform vec2 fScale; uniform vec4 fGrid, fKind, fAlt, fGl, fTime, fShop, fDet; uniform sampler2D fFine, fNoise;
     uniform vec4 fPane[4]; uniform vec4 fPair[4];
     vec3 fH(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yxx) * q.zyx); }
-    float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-      return mix(mix(fH(i).x, fH(i + vec2(1., 0.)).x, f.x), mix(fH(i + vec2(0., 1.)).x, fH(i + vec2(1., 1.)).x, f.x), f.y); }
+    // value noise from a 64 x 64 table: one lookup where four hashes were
+    float fN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return texture2DLodEXT(fNoise, (i + f + .5) * .015625, 0.).r; }
     vec3 fAccent(float h) { h *= 9.;
       return h < 1. ? vec3(.04, .2, .1) : h < 2. ? vec3(.4, .035, .05) : h < 3. ? vec3(.03, .06, .2) : h < 4. ? vec3(.025, .025, .028) :
         h < 5. ? vec3(.58, .07, .04) : h < 6. ? vec3(.72, .47, .05) : h < 7. ? vec3(.04, .23, .28) : h < 8. ? vec3(.5, .47, .4) : vec3(.3, .12, .03); }
@@ -807,10 +807,10 @@
     // It fades out as a pixel grows past a few centimetres of wall, so nothing shimmers far off.
     vec2 fmS = vec2(fDet.z, vFP.w), fm = fc * fmS;
     float mpp = max(length(fdx * fmS), length(fdy * fmS));
-    float fnear = 1. - smoothstep(.008, .04, mpp);
+    float fnear = 1. - smoothstep(.008, .026, mpp);
     float bsc = fDet.w * (.94 + .12 * vFR.y) * ${(1 / FINE_M).toFixed(4)};
     vec4 fine = vec4(.5, .5, .5, .5);                          // far walls skip the lookup altogether
-    if (fnear > .002) fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
+    if (fnear > .002 && glass < .99) fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
     float isBrick = masonry * (1. - smoothstep(.02, .09, fdat.a)), parge = 0.;
     if (blank) {
       // What a lot-line wall keeps: the render where a lower neighbour stood, an old painted sign,
@@ -841,7 +841,7 @@
     }
     float isStone = masonry - isBrick;
     float bt = .5, mort = 0.;
-    if (fnear > .002) {
+    if (fnear > .002 && glass < .99) {
       bt = fine.r * 1.3333; mort = smoothstep(1.06, 1.22, bt) * (1. - .7 * fShop.w); bt = min(bt, 1.);
       vec3 bcol = fcol * (.72 + .56 * bt) * mix(vec3(.9, .97, 1.1), vec3(1.08, 1., .9), bt);
       vec3 mcol = mix(vec3(.3, .27, .22), fcol, .38) * mix(1., 1.7, smoothstep(.66, .72, n2) * step(.5, vFR.x));    // patches repointed
@@ -851,29 +851,35 @@
     // salts bloom where water gets into brickwork
     fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * (1. - smoothstep(.25, .55, n2)));
 
+    // Everything from here to the weather concerns glass alone, so masonry skips it.
+    float typical = step(kind, .5), office = fKind.x, blind = 0., curt = 0., cover = 0., rIn = .6;
+    vec4 pn = vec4(0., 0., 1., 1.); vec2 pp = ff; vec3 wr = vec3(.5), coverCol = vec3(.5), rc = vec3(.4);
+    // (walls stand upright and are flat, so the frame needs no normalising; the derivatives that tell
+    // which way the bays run are taken out here, so the branch below is a real one)
+    vec3 fNv = vNormal, fUpv = viewMatrix[1].xyz, fTv = cross(fUpv, fNv);
+    float fsx = -sign(dot(dFdx(vViewPosition), fTv) * fdx.x + dot(dFdy(vViewPosition), fTv) * fdy.x);
+    if (glass > .001) {
     // the window this fragment belongs to (typical floors only): blinds, curtains, what is inside
-    vec4 pn = style < .5 ? fPane[0] : style < 1.5 ? fPane[1] : style < 2.5 ? fPane[2] : fPane[3];
+    pn = style < .5 ? fPane[0] : style < 1.5 ? fPane[1] : style < 2.5 ? fPane[2] : fPane[3];
     vec4 pr = style < .5 ? fPair[0] : style < 1.5 ? fPair[1] : style < 2.5 ? fPair[2] : fPair[3];
     float pxo = ff.x - pn.x, widx = 0.;
     if (pr.x > 0.) { widx = clamp(floor(pxo / pr.x), 0., pr.y - 1.); pxo -= widx * pr.x; }
-    vec2 pp = kind < .5 ? vec2(pxo / pn.z, (ff.y - pn.y) / pn.w) : ff;
-    vec3 wr = fH(vec2(fbay * 3. + widx, flev) + fseed * vec2(.91, .53));
-    float typical = step(kind, .5);
-    float office = fKind.x;
+    pp = kind < .5 ? vec2(pxo / pn.z, (ff.y - pn.y) / pn.w) : ff;
+    wr = fH(vec2(fbay * 3. + widx, flev) + fseed * vec2(.91, .53));
     float hasBlind = step(wr.x, fAlt.z);
     float bdrop = hasBlind * mix(mix(.12, .95, wr.y * wr.y * wr.y), .1 + .35 * wr.y, office);
     // offices set their blinds floor by floor
     bdrop = mix(bdrop, hasBlind * (.08 + .3 * flr.y), office * .6);
-    float blind = step(1. - bdrop, pp.y);
+    blind = step(1. - bdrop, pp.y);
     vec3 blindCol = mix(vec3(.7, .67, .6), vec3(.5, .52, .53), step(.72, wr.z));
     blindCol *= .84 + .16 * mix(.5, .5 + .5 * sin(pp.y * pn.w * 250.), (1. - smoothstep(.003, .009, fg)) * step(wr.z, .5));
     float hasCurt = step(wr.z, fAlt.w) * (1. - office);
     float cw = .1 + .22 * room.y;
-    float curt = hasCurt * step(.5 - cw, abs(pp.x - .5)) * (1. - blind);
+    curt = hasCurt * step(.5 - cw, abs(pp.x - .5)) * (1. - blind);
     vec3 curtCol = wr.y < .45 ? vec3(.8, .78, .72) : wr.y < .7 ? vec3(.62, .55, .42) : wr.y < .85 ? vec3(.36, .2, .17) : vec3(.3, .36, .42);
     curtCol *= .8 + .2 * step(.5, fract(pp.x * 14.));
-    float cover = max(blind, curt) * glass * typical * det * (.95 - .8 * fGl.x);
-    vec3 coverCol = mix(curtCol, blindCol, blind);
+    cover = max(blind, curt) * glass * typical * det * (.95 - .8 * fGl.x);
+    coverCol = mix(curtCol, blindCol, blind);
     fcol = mix(fcol, coverCol * .5 * mix(vec3(1.), vFTint * 1.4 + .2, .5 * fGl.x * wTint), cover * .9);
     fcol *= 1. + glass * (1. - cover) * det * (wr.x - .5) * (.5 - .25 * fGl.x);
 
@@ -881,10 +887,9 @@
     // the eye (ceilings from the street, floors from above). By day it is a faint depth; at night it
     // is what the lamp lights.
     // Only where a pixel is under about six centimetres of wall: further off a room is a tone.
-    vec3 rc = vec3(.4); float rIn = .6, troffer = 0., rnear = det * (1. - smoothstep(.03, .07, mpp));
-    if (glass * rnear > .004 && kind < 3.5) {
-      vec3 fNv = normalize(vNormal), fUpv = normalize(viewMatrix[1].xyz), fTv = normalize(cross(fUpv, fNv)), fI = normalize(-vViewPosition);
-      float fsx = dot(fwidth(vViewPosition), vec3(1.)) > 0. ? -sign(dot(dFdx(vViewPosition), fTv) * fdx.x + dot(dFdy(vViewPosition), fTv) * fdy.x) : 1.;
+    float troffer = 0., rnear = det * (1. - smoothstep(.02, .04, mpp));
+    if (glass * rnear > .02 && kind < 3.5) {
+      vec3 fI = normalize(-vViewPosition);
       vec3 rd = vec3(dot(fI, fTv) * fsx, dot(fI, fUpv), max(-dot(fI, fNv), .06));
       vec2 wsz = mix(fmS, vec2(pn.z, pn.w) * fmS, typical);                       // the opening, metres
       float open_ = max(office, 1. - typical);                                    // offices and shops run on past the frame
@@ -910,12 +915,13 @@
       troffer = onCeil * step(.5, fract(hp.z * .6 + .25)) * step(fract(hp.x * .42 + wr.y), .72) * office;
       rc *= 1. - .25 * office * onBack * step(fract(bw.x * .31 + wr.x), .06);
       vec3 lp3 = vec3(mix(sideL, sideR, .2 + .6 * wr.x) * (1. - open_) + ro.x * open_, flo + 1.1 + 1.1 * wr.y, depth * (.3 + .4 * wr.z));
-      float ld = distance(hp, lp3);
-      float homeIn = .22 + 1.9 / (1. + ld * ld * 1.1);
+      vec3 ldv = hp - lp3;
+      float homeIn = .22 + 1.9 / (1. + dot(ldv, ldv) * 1.1);
       float officeIn = onCeil * (.3 + 1.7 * troffer) + (1. - onCeil) * (.42 + .2 * wr.z) * (1. - .45 * onFloor);
       rIn = mix(.6, mix(homeIn, officeIn, office), rnear); rc = mix(vec3(.4), rc + troffer * .9, rnear);
       float dayIn = 1. / (1. + .45 * hp.z + .12 * hp.z * hp.z);
       fcol = mix(fcol, rc * dayIn * (.3 + .8 * falb.rgb / max(falb.r, max(falb.g, max(falb.b, .05)))), glass * rnear * (1. - cover) * (.62 - .22 * fGl.x) * mix(1., .55, kind > .5 && kind < 1.5 ? 1. : 0.));
+    }
     }
 
     // weather: soot rising from the street, rain streaks, blotches; lighter with height
@@ -927,6 +933,8 @@
     diffuseColor.rgb *= fcol * mix(1., .85, masonry);
 
     // ---- who has the lights on
+    vec3 fglow = vec3(0.);
+    if (glass > .001) {
     float pOn = fKind.y * (.3 + .7 * clamp(fTime.x / 1.4, 0., 1.));
     float tf = 1. + floor(vFR.z * 4.);
     vec3 ten = fH(vec2(floor((flev + floor(vFR.w * 5.)) / tf), fseed + 3.));
@@ -949,7 +957,7 @@
     float inside = mix(rIn, mix(.55, .5, office), 1. - det);
     float covered = max(blind, curt) * typical;
     float through = mix(1., mix(.34, .62, blind), covered);
-    vec3 fglow = lamp * lon * inside * through * mix(mix(vec3(1.), rc * 1.7, .6 * det), coverCol * 1.5, covered * .7);
+    fglow = lamp * lon * inside * through * mix(mix(vec3(1.), rc * 1.7, .6 * det), coverCol * 1.5, covered * .7);
     fglow = mix(lamp * lavg * mix(.3, .2, office), fglow * mix(.56, .25, office), det);
     if (kind > .5 && kind < 1.5) {                              // the street: shops, lobbies and their signs
       float open = step(shop.z, .8);
@@ -958,6 +966,7 @@
       if (!res) fglow = sl * (falb.rgb * 1.5 + .05) * (cell > 10.5 ? .2 : cell > 9.5 ? .6 : .3 + .7 * open);
     }
     fglow *= glass;
+    }
     if (kind > .5 && kind < 1.5) fglow += wAcc * accent * falb.rgb * .7 * step(shop.z, .8);
   `;
   const FRAG_ROUGH = `float roughnessFactor = clamp(mix(fdat.b, .7, cover * .5) + .25 * grime * masonry + (.1 * mort - .12 * (bt - .5)) * isBrick * fnear + (fine.a - .5) * .2 * fnear * (1. - glass), .03, 1.);`;
@@ -1018,7 +1027,7 @@
       fTime: { value: time },
       fShop: { value: new T.Vector4(sp.mix[0], sp.mix[1], name === 'brownstone' ? 1 : 0, sp.tight || 0) },
       fDet: { value: new T.Vector4(sp.fine[0], sp.fine[1], bay, sp.fine[2]) },
-      fFine: { value: A.detail },
+      fFine: { value: A.detail }, fNoise: { value: A.noise },
       fPane: { value: PANE[name].map(p => new T.Vector4(...p)) },
       fPair: { value: PAIR[name].map(p => new T.Vector4(p[0], p[1], 0, 0)) },
     };
@@ -1108,6 +1117,14 @@
     return g;
   }
 
+  // A 64 x 64 table of random bytes, read between its texels: the shaders' smooth noise in one lookup.
+  function noise() {
+    const n = 64, d = new Uint8Array(n * n * 4), R = rng(977);
+    for (let i = 0; i < d.length; i++) d[i] = Math.floor(R() * 256);
+    const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  }
+
   // ---------------------------------------------------------------- weather for plain materials
   // Cornices, sills, shop frames, fire escapes and the like are flat-coloured parts. This gives any
   // standard material the same fine grain as the walls, soot on what faces up or down, streaks down
@@ -1116,18 +1133,20 @@
   function weather(m, o = {}) {
     if (!m || !m.isMeshStandardMaterial || m.userData.weathered) return m;
     init(); m.userData.weathered = true;
-    const u = { nycFine: { value: A.detail }, nycWx: { value: new T.Vector4(o.grain ?? .3, o.dirt ?? 1, o.rust ?? 0, o.scale ?? 1) } }, prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+    const u = { nycFine: { value: A.detail }, nycNoise: { value: A.noise }, nycWx: { value: new T.Vector4(o.grain ?? .3, o.dirt ?? 1, o.rust ?? 0, o.scale ?? 1) } }, prev = m.onBeforeCompile, key = m.customProgramCacheKey;
     const f = shader => {
       Object.assign(shader.uniforms, u);
-      shader.fragmentShader = 'uniform sampler2D nycFine; uniform vec4 nycWx;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      shader.fragmentShader = 'uniform sampler2D nycFine, nycNoise; uniform vec4 nycWx;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 wP = cameraPosition - vViewPosition * mat3(viewMatrix), wN = normalize(vNormal) * mat3(viewMatrix);
           vec2 wU = (abs(wN.y) > .6 ? wP.xz : abs(wN.x) > abs(wN.z) ? wP.zy : wP.xy) * nycWx.w;
           float wD = length(vViewPosition), wF = 1. - smoothstep(25., 70., wD);
           // one lookup for the grain; streaks and blotches are a few sines
           float wG = .5; if (wF > .002) wG = texture2DGradEXT(nycFine, wU * .55, dFdx(wU) * .55, dFdy(wU) * .55).a;
-          float wS = .5 + .2 * (sin(wU.x * 7.3 + 2.1 * sin(wU.x * 2.9) + .25 * wU.y) + sin(wU.x * 17.1 + .4 * wU.y + 1.3) * .6) + (wG - .5) * .25;
-          float wB = .5 + .22 * (sin(wU.x * .83 + 1.7 * sin(wU.y * .47)) + sin(wU.y * .71 + 1.9 * sin(wU.x * .39 + 2.)));
+          // streaks and blotches from the noise table (no mips: they flatten out with distance instead)
+          vec4 wA = texture2DLodEXT(nycNoise, wU * vec2(.047, .0021) + .31, 0.), wC = texture2DLodEXT(nycNoise, wU * vec2(.0059, .0047) + .77, 0.);
+          float wFar = 1. - smoothstep(90., 220., wD);
+          float wS = .5 + ((wA.r + wA.g * .5 - .75) * .62 + (wG - .5) * .25) * wFar, wB = .5 + (wC.b - .5) * .9 * wFar;
           float wTop = smoothstep(.5, .9, wN.y), wUnder = smoothstep(.5, .9, -wN.y);
           float wDirt = clamp((wS - .44) * 2.4, 0., 1.) * (1. - wTop) * .3 + wTop * (.1 + .3 * wB) + wUnder * .28 + (wB - .5) * .3;
           diffuseColor.rgb *= (1. + (wG - .5) * nycWx.x * wF) * (1. - clamp(wDirt * nycWx.y, -.12, .55));

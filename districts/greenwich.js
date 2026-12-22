@@ -428,7 +428,7 @@
 
     // ---- meshes
     const MP = std('#fff', .88, 0, { vertexColors: true, side: T.DoubleSide }), MW = FAC ? FAC.material('brownstone', 0, { batched: true, uvScale: [1, 1], bay: BAY, lit: night ? Math.max(1.2, ctx.lit) : Math.min(.8, ctx.lit) }) : std('#fff', .85, 0, { map: wallAtlas(false), emissiveMap: wallAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? .9 : 0 });
-    if (FAC) { MW.side = T.DoubleSide; FAC.weather(M.stone, { grain: .4 }); FAC.weather(M.paint, { grain: .25 }); FAC.weather(M.metal, { grain: .2, dirt: .8, rust: 1 }); FAC.weather(MP, { grain: .35 }); }
+    if (FAC) { FAC.weather(M.stone, { grain: .4 }); FAC.weather(M.paint, { grain: .25 }); FAC.weather(M.metal, { grain: .2, dirt: .8, rust: 1 }); FAC.weather(MP, { grain: .35 }); }
     const MS = std('#fff', .6, 0, { map: shopAtlas(false), emissiveMap: shopAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? 1.15 : .1 });
     if (FAC) FAC.weather(MS, { grain: .2, dirt: .5 });
     const meshes = (into, P, W, SH, shadow) => {
