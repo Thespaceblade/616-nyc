@@ -844,8 +844,8 @@ window.K = (() => {
   function trees(S, pts, o = {}) {
     const R = rng(o.seed || 11), n = pts.length;
     const tr = new T.CylinderGeometry(.25, .4, 4, 6); tr.translate(0, 2, 0);
-    const cn = new T.IcosahedronGeometry(3.2, 1); cn.translate(0, 6, 0);
-    const mt = new T.InstancedMesh(tr, std('#3b2d22', .9), n), mc = new T.InstancedMesh(cn, std('#fff', .85), n);
+    const cn = window.K.leaves.clump(true).clone(); cn.scale(3.2, 3.2, 3.2); cn.translate(0, 6, 0);
+    const mt = new T.InstancedMesh(tr, std('#3b2d22', .9), n), mc = new T.InstancedMesh(cn, window.K.leaves.mat, n);
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Sc = new T.Vector3();
     const cols = o.cols || ['#3f5b2c', '#4d6a33', '#36502a', '#5a7438'];
     pts.forEach(([x, z, s = 1], i) => {

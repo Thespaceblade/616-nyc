@@ -27,6 +27,7 @@
   const GEO = {
     box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 10), cyl6: new T.CylinderGeometry(1, 1, 1, 6), disc: new T.CylinderGeometry(1, 1, 1, 20),
     blob: new T.IcosahedronGeometry(1, 0), ball: new T.IcosahedronGeometry(1, 1), cone: new T.CylinderGeometry(0, 1, 1, 10),
+    get leaf() { return K.leaves.clump(false); }, get crown() { return K.leaves.clump(true); },
   };
   function kit() {
     const groups = new Map(); let parent = new T.Matrix4();
@@ -313,8 +314,8 @@
         const q = rng(i * 7 + 3), hgt = (7 + q() * 6) * scale, rr = (2.6 + q() * 1.8) * scale;
         A.cyl(M.stone, '#4a3a2c', x, hgt * .3, z, .2 * scale, hgt * .6, 'cyl6');
         if (!LEAF) { for (let k = 0; k < 3; k++) Af.rod(M.stone, '#4a3a2c', [x, hgt * .55, z], [x + (q() - .5) * rr * 1.6, hgt * (.85 + q() * .2), z + (q() - .5) * rr * 1.6], .1); return; }
-        A.ball(M.stone, LEAF[i % 3], x, hgt * .75, z, rr, rr * .8, rr, 'blob');
-        if (near) A.ball(M.stone, LEAF[(i + 1) % 3], x + (q() - .5) * rr, hgt * .95, z + (q() - .5) * rr, rr * .7, rr * .6, rr * .7, 'blob');
+        A.put('crown', K.leaves.mat, LEAF[i % 3], x, hgt * .75, z, rr, rr * .8, rr, 0, q() * 6.28);
+        if (near) A.put('leaf', K.leaves.mat, LEAF[(i + 1) % 3], x + (q() - .5) * rr, hgt * .95, z + (q() - .5) * rr, rr * .7, rr * .6, rr * .7, 0, q() * 6.28);
       });
     }
     function benches(f) {
