@@ -674,7 +674,7 @@
     const tex = (d, srgb, W = COLS * N, H = ROWS * N) => {
       const t = new T.DataTexture(d, W, H, T.RGBAFormat, T.UnsignedByteType);
       if (srgb) t.encoding = T.sRGBEncoding;
-      t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8;
+      t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = srgb ? 8 : 2;
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
     };
     return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail: fine(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
@@ -714,7 +714,7 @@
       d[i * 4 + 1] = 127.5 - dx * l * 127.5; d[i * 4 + 2] = 127.5 - dy * l * 127.5;
     }
     const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.UnsignedByteType);
-    t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8;
+    t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 2;
     t.wrapS = t.wrapT = T.RepeatWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
   }
 
@@ -809,7 +809,8 @@
     float mpp = max(length(fdx * fmS), length(fdy * fmS));
     float fnear = 1. - smoothstep(.008, .04, mpp);
     float bsc = fDet.w * (.94 + .12 * vFR.y) * ${(1 / FINE_M).toFixed(4)};
-    vec4 fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
+    vec4 fine = vec4(.5, .5, .5, .5);                          // far walls skip the lookup altogether
+    if (fnear > .002) fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
     float isBrick = masonry * (1. - smoothstep(.02, .09, fdat.a)), parge = 0.;
     if (blank) {
       // What a lot-line wall keeps: the render where a lower neighbour stood, an old painted sign,
@@ -839,11 +840,14 @@
       isBrick *= (1. - parge) * (1. - inSign * wear * .35);
     }
     float isStone = masonry - isBrick;
-    float bt = fine.r * 1.3333, mort = smoothstep(1.06, 1.22, bt) * (1. - .7 * fShop.w); bt = min(bt, 1.);
-    vec3 bcol = fcol * (.72 + .56 * bt) * mix(vec3(.9, .97, 1.1), vec3(1.08, 1., .9), bt);
-    vec3 mcol = mix(vec3(.3, .27, .22), fcol, .38) * mix(1., 1.7, smoothstep(.66, .72, n2) * step(.5, vFR.x));    // patches repointed
-    fcol = mix(fcol, mix(bcol, mcol, mort), isBrick * fnear * fDet.x);
-    fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y + fmetal * .18);
+    float bt = .5, mort = 0.;
+    if (fnear > .002) {
+      bt = fine.r * 1.3333; mort = smoothstep(1.06, 1.22, bt) * (1. - .7 * fShop.w); bt = min(bt, 1.);
+      vec3 bcol = fcol * (.72 + .56 * bt) * mix(vec3(.9, .97, 1.1), vec3(1.08, 1., .9), bt);
+      vec3 mcol = mix(vec3(.3, .27, .22), fcol, .38) * mix(1., 1.7, smoothstep(.66, .72, n2) * step(.5, vFR.x));    // patches repointed
+      fcol = mix(fcol, mix(bcol, mcol, mort), isBrick * fnear * fDet.x);
+      fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y + fmetal * .18);
+    }
     // salts bloom where water gets into brickwork
     fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * smoothstep(.55, .25, n2));
 
@@ -876,8 +880,9 @@
     // ---- the room behind the glass: a box the view ray is followed into, so what shows moves with
     // the eye (ceilings from the street, floors from above). By day it is a faint depth; at night it
     // is what the lamp lights.
-    vec3 rc = vec3(.4); float rIn = .6, troffer = 0.;
-    if (glass * det > .004 && kind < 3.5) {
+    // Only where a pixel is under about six centimetres of wall: further off a room is a tone.
+    vec3 rc = vec3(.4); float rIn = .6, troffer = 0., rnear = det * (1. - smoothstep(.03, .07, mpp));
+    if (glass * rnear > .004 && kind < 3.5) {
       vec3 fNv = normalize(vNormal), fUpv = normalize(viewMatrix[1].xyz), fTv = normalize(cross(fUpv, fNv)), fI = normalize(-vViewPosition);
       float fsx = dot(fwidth(vViewPosition), vec3(1.)) > 0. ? -sign(dot(dFdx(vViewPosition), fTv) * fdx.x + dot(dFdy(vViewPosition), fTv) * fdy.x) : 1.;
       vec3 rd = vec3(dot(fI, fTv) * fsx, dot(fI, fUpv), max(-dot(fI, fNv), .06));
@@ -898,10 +903,9 @@
       rc = mix(rc, vec3(.78, .76, .72), onCeil); rc = mix(rc, mix(vec3(.2, .13, .08), vec3(.16, .17, .19), office), onFloor);
       vec2 bw = hp.xy - vec2(mix(sideL, 0., open_), flo);
       float doorM = onBack * step(abs(bw.x - .7 - 2. * wr.y), .43) * step(bw.y, 2.05) * step(.35, wr.x);
-      float shelf = onBack * step(abs(bw.x - 2.6 - 1.5 * wr.x), .7) * step(bw.y, 1.9) * step(wr.x, .5);
-      rc = mix(rc, wallc * .3, doorM); rc = mix(rc, mix(vec3(.2, .12, .07), fAccent(fract(floor(bw.y * 3.3) * .37 + floor(bw.x * 9.) * .11 + wr.y)) * 2. + .1, step(.25, fract(bw.y * 3.3)) * .8), shelf);
-      float pic = onBack * step(abs(bw.x - 1.9 - wr.x * 1.4), .28 + .2 * wr.y) * step(abs(bw.y - 1.65), .2 + .12 * wr.x) * (1. - doorM) * (1. - shelf);
-      rc = mix(rc, fAccent(wr.y) * 1.6 + .08, pic * .85);
+      rc = mix(rc, wallc * .3, doorM);
+      float pic = onBack * step(abs(bw.x - 1.9 - wr.x * 1.4), .28 + .2 * wr.y) * step(abs(bw.y - 1.65), .2 + .12 * wr.x) * (1. - doorM);
+      rc = mix(rc, wr.zxy * .5 + .06, pic * .85);
       // an office ceiling: rows of troffers; partitions every few metres on the back wall
       troffer = onCeil * step(.5, fract(hp.z * .6 + .25)) * step(fract(hp.x * .42 + wr.y), .72) * office;
       rc *= 1. - .25 * office * onBack * step(fract(bw.x * .31 + wr.x), .06);
@@ -909,9 +913,9 @@
       float ld = distance(hp, lp3);
       float homeIn = .22 + 1.9 / (1. + ld * ld * 1.1);
       float officeIn = onCeil * (.3 + 1.7 * troffer) + (1. - onCeil) * (.42 + .2 * wr.z) * (1. - .45 * onFloor);
-      rIn = mix(homeIn, officeIn, office); rc += troffer * .9;
+      rIn = mix(.6, mix(homeIn, officeIn, office), rnear); rc = mix(vec3(.4), rc + troffer * .9, rnear);
       float dayIn = 1. / (1. + .45 * hp.z + .12 * hp.z * hp.z);
-      fcol = mix(fcol, rc * dayIn * (.5 + .5 * falb.rgb / max(falb.r, max(falb.g, max(falb.b, .05)))), glass * det * (1. - cover) * (.62 - .22 * fGl.x) * mix(1., .55, kind > .5 && kind < 1.5 ? 1. : 0.));
+      fcol = mix(fcol, rc * dayIn * (.3 + .8 * falb.rgb / max(falb.r, max(falb.g, max(falb.b, .05)))), glass * rnear * (1. - cover) * (.62 - .22 * fGl.x) * mix(1., .55, kind > .5 && kind < 1.5 ? 1. : 0.));
     }
 
     // weather: soot rising from the street, rain streaks, blotches; lighter with height
@@ -966,7 +970,7 @@
     normal = perturbNormal2Arb(-vViewPosition, normal, normalize(mapN), faceDirection);
   `;
   // Window glass mirrors the sky more than its dark body colour alone would let it.
-  const FRAG_SPEC = `material.specularColor = mix(material.specularColor, max(material.specularColor, vec3(.16 + .1 * wr.x)), glass * (1. - cover) * (1. - .5 * step(.5, kind) * step(kind, 1.5)));`;
+  const FRAG_SPEC = `material.specularColor = mix(material.specularColor, max(material.specularColor, vec3(.09 + .07 * wr.x)), glass * (1. - cover) * (1. - .5 * step(.5, kind) * step(kind, 1.5)));`;
   const FRAG_EMISSIVE = `totalEmissiveRadiance *= fglow * fTime.x;`;
 
   function compile(shader, u) {
@@ -1120,7 +1124,10 @@
           vec3 wP = cameraPosition - vViewPosition * mat3(viewMatrix), wN = normalize(vNormal) * mat3(viewMatrix);
           vec2 wU = (abs(wN.y) > .6 ? wP.xz : abs(wN.x) > abs(wN.z) ? wP.zy : wP.xy) * nycWx.w;
           float wD = length(vViewPosition), wF = 1. - smoothstep(25., 70., wD);
-          float wG = texture2D(nycFine, wU * .55).a, wS = texture2D(nycFine, wU * vec2(.13, .019) + .37).a, wB = texture2D(nycFine, wU * .043 + .11).a;
+          // one lookup for the grain; streaks and blotches are a few sines
+          float wG = .5; if (wF > .002) wG = texture2DGradEXT(nycFine, wU * .55, dFdx(wU) * .55, dFdy(wU) * .55).a;
+          float wS = .5 + .2 * (sin(wU.x * 7.3 + 2.1 * sin(wU.x * 2.9) + .25 * wU.y) + sin(wU.x * 17.1 + .4 * wU.y + 1.3) * .6) + (wG - .5) * .25;
+          float wB = .5 + .22 * (sin(wU.x * .83 + 1.7 * sin(wU.y * .47)) + sin(wU.y * .71 + 1.9 * sin(wU.x * .39 + 2.)));
           float wTop = smoothstep(.5, .9, wN.y), wUnder = smoothstep(.5, .9, -wN.y);
           float wDirt = clamp((wS - .44) * 2.4, 0., 1.) * (1. - wTop) * .3 + wTop * (.1 + .3 * wB) + wUnder * .28 + (wB - .5) * .3;
           diffuseColor.rgb *= (1. + (wG - .5) * nycWx.x * wF) * (1. - clamp(wDirt * nycWx.y, -.12, .55));
@@ -1132,7 +1139,8 @@
     f.batchSafe = true; f.prev = prev;
     m.onBeforeCompile = (shader, r) => { if (prev) prev(shader, r); f(shader); };
     m.onBeforeCompile.batchSafe = true; m.onBeforeCompile.prev = prev;
-    m.customProgramCacheKey = () => (key ? key.call(m) : '') + 'wx' + (o.rust ? 'r' : '');
+    m.extensions = { ...(m.extensions || {}), derivatives: true, shaderTextureLOD: true };
+    m.customProgramCacheKey = () => (key ? key.call(m) : '') + 'wx';
     return m;
   }
 

@@ -391,8 +391,8 @@
     for(let j=1;j<=levels;j++){
       const y=fh*j+.32;
       // a grating of flat bars in a frame: the sky shows through it
-      for(let i=0;i<7;i++)B(col,mid,y,.09+i*.2,3.68,.07,.05,'metal');
-      for(let i=-2;i<=2;i++)B(col,mid+i*.9,y-.02,.69,.06,.08,1.33,'metal');
+      for(let i=0;i<5;i++)B(col,mid,y,.1+i*.29,3.68,.07,.06,'metal');
+      for(let i=-1;i<=1;i++)B(col,mid+i*1.8,y-.02,.69,.06,.08,1.33,'metal');
       B(col,mid,y+.98,1.33,3.69,.057,.054,'metal');
       B(col,mid,y+.3,1.33,3.69,.04,.043,'metal');
       for(let i=-8;i<=8;i++)B(col,mid+i*.224,y+.49,1.33,.024,.98,.029,'metal');
