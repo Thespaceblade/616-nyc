@@ -140,23 +140,26 @@ window.LOOK = (() => {
   const NUM = { hemi: [.3, .6, .8, .95], exp: [1.1, 1, 1, 1], key: [0, 1.7, 2.4, 2.9] };
   const GREY = { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', sky: '#c2cfde', ground: '#57534c', sun: '#f3f0e8' };
   // Colours are made on first use: lib.js switches three's colour management on after this file has loaded.
+  const BROOD = { top: '#283140', mid: '#5c646d', bot: '#262b33', fog: '#70757a', sky: '#8796ad', ground: '#3a3531', sun: '#ffc581' };
   const tc = {}; let SMOKE, SNOWSKY, SNOWFOG, RAINFOG, BLACK;
   function colours() {
     for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
-    SMOKE = new T.Color('#bfb19b'); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
+    SMOKE = new T.Color('#bfb19b'); for (const k in BROOD) BROOD[k] = new T.Color(BROOD[k]); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
   }
   function keyAt(e, K = KEYS) { let i = 0; while (i < K.length - 2 && e > K[i + 1]) i++; return [i, ss(K[i], K[i + 1], e)]; }
   const SUNLIT = { sun: 1, disc: 1 };
-  const WEATHER = { clear: {}, overcast: { overcast: 1 }, broken: { overcast: .5 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
+  const WEATHER = { clear: {}, overcast: { overcast: 1 }, broken: { overcast: .5 },
+    brooding: { overcast: .3, brood: 1 },   // a broken storm sky: slate to near black away from the sun, gold low toward it (the village's ship)
+    rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
   function world(t, wx, out) {
     if (!BLACK) colours();
     const w = out || { sunDir: new T.Vector3(), keyDir: new T.Vector3(), sun: new T.Color(), sky: new T.Color(), ground: new T.Color(),
       top: new T.Color(), mid: new T.Color(), bot: new T.Color(), fog: new T.Color(), disc: new T.Color() };
-    const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0;
+    const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0, brood = x.brood || 0;
     sunDir(t, w.sunDir);
     const e = Math.asin(w.sunDir.y) * 180 / Math.PI, [si, sk] = keyAt(e), [i, k] = keyAt(e, AIR), day = ss(-6, 6, e);
     for (const n in tc) { if (SUNLIT[n]) w[n].copy(tc[n][si]).lerp(tc[n][si + 1], sk); else w[n].copy(tc[n][i]).lerp(tc[n][i + 1], k); }
-    w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; w.elevation = e; w.day = day;
+    w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; if (brood) w.weather.brood = brood; w.elevation = e; w.day = day;
     w.hemi = NUM.hemi[i] + (NUM.hemi[i + 1] - NUM.hemi[i]) * k; w.exposure = NUM.exp[i] + (NUM.exp[i + 1] - NUM.exp[i]) * k;
     const sunI = (NUM.key[si] + (NUM.key[si + 1] - NUM.key[si]) * sk) * ss(-1.5, 3, e), moonI = .95 * ss(-2, -8, e);
     w.moon = moonI >= sunI; w.keyDir.copy(w.moon ? MOON : w.sunDir); w.key = Math.max(sunI, moonI);
@@ -165,6 +168,7 @@ window.LOOK = (() => {
     // Weather lies over the same sky.
     if (oc) { const g = oc * day; for (const n of ['top', 'mid', 'bot', 'fog', 'sky', 'ground', 'sun']) w[n].lerp(GREY[n], g * (n === 'sun' ? .8 : 1));
       w.key *= 1 - .42 * oc * day; w.hemi *= 1 + .3 * oc * day; w.disc.lerp(BLACK, oc); }
+    if (brood) { const g = brood * day; for (const n in BROOD) w[n].lerp(BROOD[n], g * (n === 'sun' ? .7 : .85)); w.key *= 1 + .18 * g; w.hemi *= 1 - .2 * g; }
     if (smoke) { w.fog.lerp(SMOKE, .8 * smoke * day); w.mid.lerp(SMOKE, .6 * smoke * day); w.key *= 1 - .15 * smoke; }
     if (rain) { w.fog.lerp(RAINFOG, rain * (1 - day)); w.exposure *= 1 + .04 * rain; }
     if (snow) { w.sky.lerp(SNOWSKY, snow * (1 - day)); w.fog.lerp(SNOWFOG, snow * (1 - day)); w.hemi *= 1 + .75 * snow * (1 - day); }
@@ -184,7 +188,7 @@ window.LOOK = (() => {
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
     battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
-    village: [18.7, 'broken'],                                         // owner's ring-ship painting: late light under broken cloud
+    village: [18.7, 'brooding'],                                         // owner's ring-ship painting: late light under broken cloud
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
     ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
@@ -284,7 +288,7 @@ window.LOOK = (() => {
     const r = S._w, a = r && r.anim; if (!a) return;
     const k = a.dur ? Math.min(1, (performance.now() - a.start) / a.dur) : 1, e = k * k * (3 - 2 * k);
     r.t = a.t0 + (a.t1 - a.t0) * e;
-    for (const n of ['overcast', 'rain', 'snow', 'smoke']) r.wx[n] = (a.w0[n] || 0) + ((a.w1[n] || 0) - (a.w0[n] || 0)) * e;
+    for (const n of ['overcast', 'rain', 'snow', 'smoke', 'brood']) if (n !== 'brood' || a.w0[n] || a.w1[n]) r.wx[n] = (a.w0[n] || 0) + ((a.w1[n] || 0) - (a.w0[n] || 0)) * e;
     if (k >= 1) r.anim = null;
     applyWorld(S, k >= 1);
   }
