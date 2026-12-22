@@ -147,7 +147,7 @@ window.LOOK = (() => {
   }
   function keyAt(e, K = KEYS) { let i = 0; while (i < K.length - 2 && e > K[i + 1]) i++; return [i, ss(K[i], K[i + 1], e)]; }
   const SUNLIT = { sun: 1, disc: 1 };
-  const WEATHER = { clear: {}, overcast: { overcast: 1 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
+  const WEATHER = { clear: {}, overcast: { overcast: 1 }, broken: { overcast: .5 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
   function world(t, wx, out) {
     if (!BLACK) colours();
     const w = out || { sunDir: new T.Vector3(), keyDir: new T.Vector3(), sun: new T.Color(), sky: new T.Color(), ground: new T.Color(),
@@ -184,7 +184,7 @@ window.LOOK = (() => {
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
     battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
-    village: [11, 'overcast'],                                         // owner's film frame (Infinity War arrival): grey overcast, dust
+    village: [18.7, 'broken'],                                         // owner's ring-ship painting: late light under broken cloud
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
     ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
