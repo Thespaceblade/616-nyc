@@ -326,19 +326,65 @@
     S.up(t => wings.forEach(o => {
       const sw = g.userData.swipe, ov = g.userData.over;
       if (o.w) { o.w.rotation.set(-.08 + .06 * Math.sin(t * 2.2 + 1) + sw * .25, -o.s * sw * .9 * (.55 + .45 * Math.sin(t * 13)), o.s * (.32 + .14 * Math.sin(t * 2.2) + ov * .12 * Math.sin(t * 31))); }
-      else o.gl.material.opacity = ov ? Math.random() : (o.s < 0 && o.t > .5 ? .5 + .5 * Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3)) : .7 + .1 * Math.sin(t * 9));
+      else o.gl.material.opacity = ov ? JIT() : (o.s < 0 && o.t > .5 ? .5 + .5 * Math.abs(Math.sin(t * 17) * Math.sin(t * 5.3)) : .7 + .1 * Math.sin(t * 9));
     }));
     return { g, body };
   }
 
   // ------------------------------------------------------------------ the crash and the fight, one 60 s loop
   // Old-frame (the wreck group, mirrored so the jet travels east): +x is back along the furrow, nose toward -x.
+  const JIT = K.rng(538);   // seeded flicker, so a frozen moment is the same every visit
   const TOT = 60, TA = 6, V0 = 55, SD = 150, AC = V0 * V0 / (2 * SD), TS = 2 * SD / V0, TD = TA, TR = TA + TS;
   const TB = TD + (V0 - Math.sqrt(V0 * V0 - 2 * AC * (SD - 70))) / AC;      // the back breaks at 70 m from rest
   const T_EX = 38.4;
   const skidS = t => t < TD ? SD : t > TR ? 0 : SD - (V0 * (t - TD) - .5 * AC * (t - TD) ** 2);
   const speed = t => t < TD ? 75 : t > TR ? 0 : V0 - AC * (t - TD);
   const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+
+  // The beach at the frozen moment: what a September night leaves on the sand, and what the crash has added.
+  // Beach-local metres (x along the shore, z toward the sea); everything is set on the sand's own height.
+  function stillBeach(S, W0, c) {
+    const k = STK.kit(S, { seed: 2016 }), rnd = k.rnd;
+    let sand = null; S.scene.traverse(o => { if (o.isMesh && o.name === 'Coney Island beach') sand = o; });
+    const rc = new T.Raycaster(), org = V(), dn = V(0, -1, 0), ax = V(0, 1, 0);
+    const yAt = (x, z) => { if (!sand) return .05; org.set(x, 0, z).applyAxisAngle(ax, BEACH); org.x += W0[0]; org.z += W0[1]; org.y = 30; rc.set(org, dn); const h = rc.intersectObject(sand, false)[0]; return h ? h.point.y : .05; };
+    const at = (x, z, f, ry = 0) => { k.push(x, yAt(x, z), z, ry); f(); k.pop(); };
+    if (sand) sand.updateWorldMatrix(true, false);
+    k.push(W0[0], 0, W0[1], BEACH);
+    // footprints: his run up the beach from the wreck, and the scuffed ring where he has braced against the pull
+    const trail = [c.L1, c.SPF, c.SP];
+    for (let i = 0; i + 1 < trail.length; i++) { const a = trail[i], b = trail[i + 1], L = a.distanceTo(b), ry = Math.atan2(b.x - a.x, b.z - a.z);
+      for (let d = .4, n = 0; d < L - .3; d += .62, n++) { const u = d / L, sd = n % 2 ? .13 : -.13; at(a.x + (b.x - a.x) * u + Math.cos(ry) * sd, a.z + (b.z - a.z) * u - Math.sin(ry) * sd, () => { k.slab('#57452f', 0, 0, .11, .27, 0, .012); k.slab('#6b563a', 0, .16, .1, .08, 0, .014); }, ry); } }
+    for (let i = 0; i < 16; i++) { const a = rnd(6.3), d = rnd(.2, 1.1); at(c.SP.x + Math.cos(a) * d, c.SP.z + Math.sin(a) * d, () => k.slab('#5b4932', 0, 0, rnd(.1, .2), rnd(.25, .6), 0, .012), rnd(6.3)); }
+    // the beach rake's last pass: two pairs of ribbed tracks along the shore
+    for (const z0 of [41.2, 47.6]) for (const dz of [0, 1.7]) for (let x = -44; x < 60; x += 1.1) at(x, z0 + dz + Math.sin(x * .07) * .5, () => { for (let j = 0; j < 3; j++) k.slab('#7a654a', -.37 + j * .37, 0, .05, .26, .5, .012); });
+    // the wrack line and the water's leavings: weed, shells, driftwood, a few cans
+    for (let x = -50; x < 64; x += .8) { const z = 55.2 + Math.sin(x * .13) * 1.2 + Math.sin(x * .41) * .5 + rnd(-.3, .3); at(x, z, () => { k.slab(k.pick(['#1e2a1c', '#2a3322', '#32301f', '#1a2420']), 0, 0, rnd(.4, 1.3), rnd(.12, .4), rnd(-.3, .3), .012); if (rnd(1) < .35) k.rock('matte', k.pick(['#d8d0bf', '#b9ad98', '#8f8676']), rnd(-.4, .4), 0, rnd(-.3, .3), rnd(.04, .09), .03, rnd(.04, .08), rnd(6)); }, rnd(-.2, .2)); }
+    at(-1.2, 53.6, () => { k.cyl('matte', '#5e5142', 0, .02, 0, .2, 2.6, 7, 0, pi / 2, 0); k.cyl('matte', '#54483a', .5, .1, .3, .08, .9, 6, .6, pi / 2 - .5, 0); }, .4);
+    at(11, 52.4, () => k.cyl('matte', '#66584a', 0, .02, 0, .14, 1.8, 7, 0, pi / 2, 0), -.5);
+    for (let i = 0; i < 14; i++) at(rnd(-14, 16), rnd(40, 54), () => k.cyl('metal', k.pick(['#b9bec4', '#c2392f', '#2f6fb0', '#d9d4c6']), 0, .0, 0, .033, .12, 7, 0, pi / 2, 0), rnd(6.3));
+    // the lifeguards' gear, left for the morning: a chair, an upturned boat, a rescue board, the red flag post
+    at(14, 38, () => {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.rod('paint', '#e9e6dc', [sx * 1.0, 0, sz * 1.1], [sx * .62, 2.5, sz * .5], .055);
+      for (const sx of [-1, 1]) { k.rod('paint', '#e9e6dc', [sx * .95, .8, 1.02], [sx * .85, 1.5, -.9], .035); k.rod('paint', '#e9e6dc', [sx * .62, 2.5, .5], [sx * .62, 3.5, -.55], .045); k.rod('paint', '#e9e6dc', [sx * .62, 3.0, .5], [sx * .62, 3.0, -.45], .03); }
+      k.box('paint', '#e9e6dc', 0, 2.45, 0, 1.5, .08, 1.15); k.box('paint', '#e9e6dc', 0, 2.5, -.5, 1.4, 1.05, .06, 0, -.12);
+      for (let i = 0; i < 6; i++) k.box('paint', '#e9e6dc', 0, .35 + i * .37, 1.08 - i * .1, 1.5 - i * .1, .05, .1);
+      k.box('paint', '#c2392f', 0, 3.05, -.58, 1.0, .34, .02, 0, -.12);
+    }, -.5);
+    at(18.5, 41.5, () => { k.add('paint', 'ball', '#d9641c', 0, 0, 0, 1.25, 1.1, 4.4); k.box('paint', '#e9e6dc', 0, .5, 0, .08, .1, 4.0); k.box('matte', '#3a332a', 0, 0, 0, 1.36, .07, 4.5); }, .9);
+    at(12.2, 40.6, () => k.box('paint', '#e8d23a', 0, .05, 0, .55, .09, 3.0, 0, 0, .04), .3);
+    at(9.5, 51, () => { k.cyl('paint', '#e9e6dc', 0, 0, 0, .04, 3.2, 6); k.box('paint', '#c2392f', .32, 2.6, 0, .6, .45, .015, 0, 0, 0); });
+    // park barrels along the back of the beach, one knocked over by the blast; what somebody forgot
+    for (const [x, z, tip] of [[-22, 30, 0], [-2, 27.5, 1], [24, 29, 0], [44, 31, 0]]) at(x, z, () => { k.push(0, tip ? .3 : 0, 0, 0, 1, tip ? 1.5 : 0); k.cyl('paint', '#2c5a3a', 0, 0, 0, .3, .9, 10); k.cyl('matte', '#101210', 0, .88, 0, .27, .03, 10); k.pop(); if (tip) k.papers(.6, .9, 1.4, 9); }, rnd(6));
+    at(1.8, 47.4, () => { k.box('paint', '#2f6fb0', 0, .28, 0, .55, .03, .5); k.box('paint', '#2f6fb0', 0, .3, -.24, .55, .6, .03, 0, -.35); for (const sx of [-1, 1]) { k.rod('metal', '#b9bec4', [sx * .27, 0, .26], [sx * .27, .32, -.2], .012); k.rod('metal', '#b9bec4', [sx * .27, 0, -.3], [sx * .27, .32, .2], .012); } k.slab('#b8413a', .9, .3, .8, 1.7, .2, .012); }, 2.4);
+    // what is still burning: embers and scorched sand thrown seaward of the wreck
+    for (let i = 0; i < 46; i++) { const x = rnd(-22, 20), z = rnd(8, 46) ; at(x, z, () => { const r = rnd(.08, .22); k.disc('#3a2e22', 0, 0, r, .012); if (i % 3 < 2) k.glow(k.pick(['#ff7a1e', '#ff9a2e', '#ff5a12']), 0, .02, 0, rnd(.04, .12), .03, rnd(.04, .12), rnd(2.5, 6)); else k.rock('metal', '#2a2c30', 0, 0, 0, rnd(.1, .3), .06, rnd(.1, .25), rnd(6), rnd(-.3, .3)); }); }
+    k.pop();
+    // two who were walking the tide line when it came down
+    for (const [x, z, pose] of [[23, 33, 'watch'], [24.1, 33.6, 'hold']]) { const y = yAt(x, z), q = V(x, 0, z).applyAxisAngle(ax, BEACH); k.person(q.x + W0[0], q.z + W0[1], BEACH + Math.atan2(-x, -z + 5), { y, pose, lod: 1 }); }
+    k.finish('Coney Island beach, still');
+    STK.hold(S);
+  }
 
   SC.coney.build = async function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
@@ -536,7 +582,7 @@
         else if (t < 30) { const tau = t - 24, Lg = Math.exp(-(((tau - 1.6) / .45) ** 2)) + Math.exp(-(((tau - 4.2) / .45) ** 2)); vp = V(-2 + 2.5 * Math.sin(.9 * tau), 4.4 + .6 * Math.sin(1.7 * tau), 32 + 1.8 * Math.cos(.9 * tau)); vp.lerp(SPF.clone().add(V(0, 1.6, -1)), .55 * Lg); vul.g.userData.swipe = Lg; }
         else if (t < 32) { const u = sm((t - 30) / 2); vp = V(-2 + 2.5 * Math.sin(5.4), 4.4, 32 + 1.8 * Math.cos(5.4)).lerp(CR0.clone().add(V(0, 2.3, 0)), u); }
         else { const u = sm((t - 32) / 2.5); vp = CR0.clone().add(V(0, 2.3, 0)).lerp(VP, u).add(V(0, .25 * Math.sin(t * 2.2), 0)); }
-        if (t > 37) { vul.g.userData.over = 1; vp.add(V((Math.random() - .5) * .25, (Math.random() - .5) * .25, (Math.random() - .5) * .25)); }
+        if (t > 37) { vul.g.userData.over = 1; vp.add(V((JIT() - .5) * .25, (JIT() - .5) * .25, (JIT() - .5) * .25)); }
         vul.g.position.copy(vp);
         const target = t < 30 ? (t < 24 ? L1 : SPF) : SP; tmp2.copy(target).setY(vp.y); vul.g.lookAt(tmp2); vul.g.rotateX(.12);
       }
@@ -613,5 +659,14 @@
     for (const [t, x, y, z] of CI.anchors.labels.filter(l => /Jump|Wheel|Cyclone/.test(l[0]))) S.label(t, ...CI.at([x, y, z]));
     S.cam = cam(toW([92, 30, 62]), toW([-24, 8, -14]), 48); S.camPlanned = true; S.swing = 1e-6;
     S.anchors.jet = root; S.anchors.vulture = vul.g;
+    S.frameAt = (x, y, z) => toW([x, y, z]);
+    if (K.still) {
+      // One frame, half a minute after the jet stops: Spider-Man on the sand with both lines on the Vulture's wings
+      // as the rig starts to spark, the wreck burning behind them and the rides lit along the boardwalk. Seen from
+      // knee height on the seaward side.
+      S.still = 36.5; S.maxPolar = pi * .7;
+      S.cam = cam(toW([-6.5, 1, 49.5]), toW([5.5, 5.3, 32]), 62); S.orbit = { az: [-.7, .6], dist: [.5, 2.6], polar: [.8, pi * .64] };
+      if (window.STK) { await SC._h.pause(); stillBeach(S, W0, { SP, SPF, L1 }); }
+    }
   };
 })();
