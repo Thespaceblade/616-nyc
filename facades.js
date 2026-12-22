@@ -809,7 +809,11 @@
     // It fades out as a pixel grows past a few centimetres of wall, so nothing shimmers far off.
     vec2 fmS = vec2(fDet.z, vFP.w), fm = fc * fmS;
     float mpp = max(length(fdx * fmS), length(fdy * fmS));
-    float fnear = 1. - smoothstep(.008, .026, mpp);
+    #ifdef FAC_LITE
+      const float fnear = 0.;                                  // a far copy: no bricks, no rooms (the branches fall away)
+    #else
+      float fnear = 1. - smoothstep(.008, .026, mpp);
+    #endif
     float bsc = fDet.w * (.94 + .12 * vFR.y) * ${(1 / FINE_M).toFixed(4)};
     vec4 fine = vec4(.5, .5, .5, .5);                          // far walls skip the lookup altogether
     if (fnear > .002 && glass < .99) fine = texture2DGradEXT(fFine, (fm + vFR.zw * 5.) * bsc, fdx * fmS * bsc, fdy * fmS * bsc);
@@ -889,7 +893,12 @@
     // the eye (ceilings from the street, floors from above). By day it is a faint depth; at night it
     // is what the lamp lights.
     // Only where a pixel is under about six centimetres of wall: further off a room is a tone.
-    float troffer = 0., rnear = det * (1. - smoothstep(.02, .04, mpp));
+    float troffer = 0.;
+    #ifdef FAC_LITE
+      const float rnear = 0.;
+    #else
+      float rnear = det * (1. - smoothstep(.02, .04, mpp));
+    #endif
     if (glass * rnear > .02 && kind < 3.5) {
       vec3 fI = normalize(-vViewPosition);
       vec3 rd = vec3(dot(fI, fTv) * fsx, dot(fI, fUpv), max(-dot(fI, fNv), .06));
@@ -1033,6 +1042,7 @@
       fPane: { value: PANE[name].map(p => new T.Vector4(...p)) },
       fPair: { value: PAIR[name].map(p => new T.Vector4(p[0], p[1], 0, 0)) },
     };
+    if (o.lite) m.defines = { ...m.defines, FAC_LITE: 1 };      // for copies only ever seen from afar
     if (o.batched) m.defines = { ...m.defines, FAC_BATCH: 1 };
     else {
       u.fP = { value: new T.Vector4(o.blank ? 0 : floors, o.top ?? floors, seedF(seed), floor) };

@@ -431,14 +431,15 @@
     if (FAC) { FAC.weather(M.stone, { grain: .4 }); FAC.weather(M.paint, { grain: .25 }); FAC.weather(M.metal, { grain: .2, dirt: .8, rust: 1 }); FAC.weather(MP, { grain: .35 }); }
     const MS = std('#fff', .6, 0, { map: shopAtlas(false), emissiveMap: shopAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? 1.15 : .1 });
     if (FAC) FAC.weather(MS, { grain: .2, dirt: .5 });
-    const meshes = (into, P, W, SH, shadow) => {
+    let MWL = null;                                   // the fronts of far copies (the folded city): no bricks or rooms to work out
+    const meshes = (into, P, W, SH, shadow, far) => {
       { const m = P.mesh(MP); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village masses'; into.add(m); }
-      if (W.n) { const m = W.mesh(MW); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village fronts'; into.add(m); }
+      if (W.n) { const m = W.mesh(far && FAC ? MWL || (MWL = FAC.material('brownstone', 0, { batched: true, uvScale: [1, 1], bay: BAY, lite: true, lit: night ? Math.max(1.2, ctx.lit) : Math.min(.8, ctx.lit) })) : MW); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village fronts'; into.add(m); }
       if (SH.n) { const m = SH.mesh(MS); m.receiveShadow = true; m.name = 'Greenwich Village shopfronts'; into.add(m); }
     };
     meshes(G, P, W, SH, true);
     // the street wall alone, for the lots whose first corner passes keep(x, z) (district metres): a scene that folds or copies the street
-    if (near) anchors.streetWall = keep => { const g = new T.Group(), p = surf(), w = wsurf(), s = surf(); g.name = 'Greenwich Village street wall (copy)'; lots(p, w, s, false, keep); meshes(g, p, w, s, false); return g; };
+    if (near) anchors.streetWall = keep => { const g = new T.Group(), p = surf(), w = wsurf(), s = surf(); g.name = 'Greenwich Village street wall (copy)'; lots(p, w, s, false, keep); meshes(g, p, w, s, false, true); return g; };
     A.finish(G, 'Greenwich Village', true); Af.finish(G, 'Greenwich Village details', false);
     anchors.labels.push(['Bleecker Street', SAN[0] + 60, 26, SAN[1] + 30]);
     return anchors;
