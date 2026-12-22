@@ -869,6 +869,23 @@ window.SC = (() => {
   // `batch: false` on an entry for that scene.
   const BATCH = !/[?&]batch=0/.test(location.search) && !!K.batch;
   function batchScene(S) { if (BATCH) { try { K.batch(S); } catch (e) { console.warn('batch', S.key, e); } } }
+  function solidOf(D) {
+    let at = null;
+    return (x, z) => {
+      if (!at) {
+        const cell = 40, grid = new Map();
+        (D.b || []).forEach((b, i) => {
+          if (D.nearCount != null && i >= D.nearCount) return;
+          const r = K.toPts(b[2]); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+          for (const [px, pz] of r) { x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz); }
+          const lot = { r, h: b[0] / 10, x0, x1, z0, z1 };
+          for (let u = Math.floor(x0 / cell); u <= Math.floor(x1 / cell); u++) for (let v = Math.floor(z0 / cell); v <= Math.floor(z1 / cell); v++) { const key = u * 4096 + v; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(lot); }
+        });
+        at = (px, pz) => { let h = 0; for (const l of grid.get(Math.floor(px / cell) * 4096 + Math.floor(pz / cell)) || []) if (px >= l.x0 && px <= l.x1 && pz >= l.z0 && pz <= l.z1 && l.h > h && pip(px, pz, l.r)) h = l.h; return h; };
+      }
+      return at(x, z);
+    };
+  }
   const RAW = {}; Object.defineProperty(REG, '_raw', { value: RAW, enumerable: false });
   Object.defineProperty(REG, '_year', { value: YEAR, enumerable: false });
   for (const k in REG) {
@@ -878,6 +895,7 @@ window.SC = (() => {
     // frames go through too. The batching (lib.js K.batch) runs last, on the finished scene.
     const wrapped = async (S, D) => {
       S.year = YEAR[k]; S.key = k; S.anchors = S.anchors || {}; S.noBatch = REG[k].batch === false;
+      S.solid = S.solid || solidOf(D);   // roof height of the real building at a point (0 in the open): keeps a still's camera out of the houses (engine.js)
       await raw(S, D); await pause();
       if (staged(S)) { try { STAGE[k](S, D, { cast: S.castDefaults || [], rides: S.rides || [], anchors: S.anchors, lots: S._ix }); } catch (e) { console.warn('staging', k, e); } await pause(); }
       if (!REG[k].noClear && !S.camPlanned) clearCam(S);

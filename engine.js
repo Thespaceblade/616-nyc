@@ -16,7 +16,7 @@
   // own files, and the figure kit every scene builder uses, are loaded here first, in this order. A scene
   // file must be listed in NEED (with any scene file it borrows from) or it is never loaded; a key only its
   // own file registers (SC.key = {...}) is listed in OWN so the pages know it before the file arrives.
-  const KIT = ['characters.js', 'chitauri.js'];
+  const KIT = ['characters.js', 'chitauri.js', 'stillkit.js'];
   const NEED = {
     rebirth: ['rebirth43.js'], liberty: ['liberty2024.js'], expo: ['expo2010.js'],
     sanctum: ['scenes/sanctum.js'], village: ['scenes/village.js'], ferry: ['scenes/ferry.js'], coney: ['scenes/coney.js'],
@@ -175,8 +175,15 @@
     v.cam.position.set(...cfg.p);
     const c = new T.OrbitControls(v.cam, v.el); c.enabled = !v.opts.passive;
     c.target.set(...cfg.t); c.enableDamping = true; c.dampingFactor = .08; c.enableZoom = false; c.enablePan = false;
-    c.autoRotate = !reduce && !S.swing && !S.frozen; c.autoRotateSpeed = S.spin || .35; c.maxPolarAngle = Math.PI * .49;
+    c.autoRotate = !reduce && !S.swing && !S.frozen; c.autoRotateSpeed = S.spin || .35; c.maxPolarAngle = S.maxPolar || Math.PI * .49;   // a still may look up from the street (S.maxPolar); the loop keeps its camera over S.camFloor
     const d = v.cam.position.distanceTo(c.target); c.minDistance = d * .25; c.maxDistance = d * 2.4;
+    // A still says how far its hero shot can be left: S.orbit = { az: [left, right] in radians from the hero bearing, dist: [in, out] as factors, polar: [min, max] }.
+    if (S.frozen && S.orbit) {
+      const o = S.orbit, a0 = Math.atan2(v.cam.position.x - c.target.x, v.cam.position.z - c.target.z);
+      if (o.az) { c.minAzimuthAngle = a0 + o.az[0]; c.maxAzimuthAngle = a0 + o.az[1]; }
+      if (o.dist) { c.minDistance = d * o.dist[0]; c.maxDistance = d * o.dist[1]; }
+      if (o.polar) { c.minPolarAngle = o.polar[0]; c.maxPolarAngle = o.polar[1]; }
+    }
     // Start the swing from the home angle; a cached scene's clock has kept running.
     v.swing = S.frozen ? 0 : S.swing; v.swingStart = S.t;
     v.azimuth = Math.atan2(v.cam.position.x - c.target.x, v.cam.position.z - c.target.z);
@@ -1061,6 +1068,15 @@
     if (window.LOOK) LOOK.render(renderer, S, cam, target, r); else renderer.render(S.scene, cam);
     S.drawn = true;
   }
+  // A still's hero camera stands in the street: an orbit or a zoom out would carry it into the houses. Pull it
+  // back toward what it looks at until it is outside every building (and whatever else the scene says is solid).
+  function keepOut(v, S) {
+    const at = S.solid, p = v.cam.position, t = v.controls.target; if (!at && !S.blocked) return;
+    const in1 = (x, z) => at(x, z) + .5 > p.y;
+    const hit = () => (at && (in1(p.x, p.z) || in1(p.x + 1, p.z) || in1(p.x - 1, p.z) || in1(p.x, p.z + 1) || in1(p.x, p.z - 1))) || (S.blocked && S.blocked(p.x, p.y, p.z));
+    let n = 0; while (n++ < 60 && hit()) p.lerp(t, .04);
+    if (n > 1) v.cam.lookAt(t);
+  }
   // Draw on demand. A frozen scene's picture only changes when the camera, the stage or the look does: a frame
   // that would be the same as the one on the canvas is not drawn at all (the canvas keeps it). `sig` is what the
   // last drawn frame of a view was made from. Flights, fades, scenes still running (the map, ?still=0), building,
@@ -1120,6 +1136,8 @@
       }
       const spin = v.controls.autoRotate; if (v.hold) v.controls.autoRotate = false;
       v.controls.update(); v.controls.autoRotate = spin;
+      if (S.maxPolar && v.cam.position.y < (S.camFloor ?? .8)) { v.cam.position.y = S.camFloor ?? .8; v.cam.lookAt(v.controls.target); }
+      if (S.frozen) keepOut(v, S);
       if (S.flys) { const d = v.cam.position.distanceTo(v.controls.target); mapFog(S, d, (v.cam.position.y - v.controls.target.y) / d); }
       shift(v, r, dt); clip(S, v.cam, v.controls.target); lens(v, r, v.cam);
       if (!v.sig) { v.sig = new Float64Array(NSIG); v.sig0 = new Float64Array(NSIG).fill(NaN); }
