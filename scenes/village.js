@@ -598,16 +598,14 @@
     const A = SANCTUM.kit(S), R = rng(2018);
 
     await SC._h.pause();
-    // --- the ship: upright over the middle of the roadway, its front face down the street toward the corner and turned
-    // a little so its left edge comes forward (as the painting sees it). The emitter at the bottom of the ring is over
+    // --- the ship: upright over the middle of the roadway, its front face square down the street, straight at the
+    // corner where Strange and Tony come round and look up. The emitter at the bottom of the ring is over
     // the centreline; CLEAR is the height of that lowest point.
-    const CLEAR = 47, YAW = .62, SCALE = .8;
+    const CLEAR = 47, SCALE = .8;
     hullTex(); await SC._h.pause();
     const q = qship(S); q.scale.setScalar(SCALE); for (const k of ['bottom', 'outer', 'R', 'inner']) q.userData[k] *= SCALE;
     const qc = st(TU, CLEAR - q.userData.bottom, RV);
-    q.position.set(...qc); q.rotation.set(0, ry + YAW, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
-    // the hour and the weather for this scene, through look.js's own clock: late light under broken cloud
-    { let set = false; S.up(() => { if (!set && S._w && window.LOOK && LOOK.setTime) { set = true; LOOK.setTime(18.7, { overcast: .5 }, 0, S); } }); }
+    q.position.set(...qc); q.rotation.set(0, ry, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
     S.up(t => { q.position.y = qc[1] + Math.sin(t * .21) * .5; });
     const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
     shipDust(S, q, st, [TU, RV], CLEAR);
@@ -615,8 +613,9 @@
       arcs(S, q, [[k[0], k[1], 1, 34], [k[0] - 5, k[1] - .5, -2, 28], [k[0] + 4, k[1] + 5, 0, 40], at(-54, Ro + 22, 4, 30), at(-58, Ro + 15, -4, 32), at(-66, Ro + 9, -5, 26), at(-70, Ro + 5, 6, 30), at(-76, Ro + 1, 6, 24), at(-84, Ro + 1, -9, 22), at(-96, Ro + 1, 10, 22),
         at(-100, Ro + 1, -10, 26), at(-112, Ro + 8, -6, 26), at(-116, Ro + 6, 7, 30), at(-124, Ro, 8, 48), at(-133, Ro, -6, 60), at(-140, Ro, 5, 70), at(-40, Ro + 44, 3, 50), at(-30, Ro + 50, -3, 66)]); }
     await SC._h.pause();
-    q.userData.trees = streetTrees(S, ownTrees.filter(([x, z]) => !B.ix.inside(x, z, .3)));
-    for (const [x, z] of ownTrees) if (!B.ix.inside(x, z, .3)) A.cyl('#3b3228', x, .1, z, .85, .2, 'matte', 0, 0, 6);
+    const b4 = st(TU, 0, RV - 52), inBeat4 = (x, z) => Math.hypot(x - b4[0], z - b4[2]) < 15; // keeps the view up through the ring open
+    q.userData.trees = streetTrees(S, ownTrees.filter(([x, z]) => !B.ix.inside(x, z, .3) && !inBeat4(x, z)));
+    for (const [x, z] of ownTrees) if (!B.ix.inside(x, z, .3) && !inBeat4(x, z)) A.cyl('#3b3228', x, .1, z, .85, .2, 'matte', 0, 0, 6);
 
     await SC._h.pause();
     // --- wrecked and thrown cars between the two sides
@@ -678,9 +677,9 @@
     A.finish(true);
 
     await SC._h.pause();
-    // --- cars Maw is holding in the air, turning slowly
+    // --- cars Maw is holding in the air, turning slowly (far enough up the street to stay clear of the opening view)
     const lifted = [];
-    for (const [u, v, y, k] of [[TU + 2.2, 24, 7.5, 'sedan'], [TU - 3, 28, 11.5, 'taxi'], [TU + 3.2, 16, 4.6, 'suv']]) {
+    for (const [u, v, y, k] of [[TU + 2.4, 32, 6.4, 'sedan'], [TU - 3.4, 34, 9.5, 'taxi'], [TU + 3.6, 27, 3.6, 'suv']]) {
       const g = new T.Group(); const Ak = SANCTUM.kit({ add: m => g.add(m) }); SANCTUM.car(Ak, k, 0, 0, 0, SANCTUM.CAR[Math.floor(R() * 11)]); Ak.finish(true);
       const [x, , z] = st(u, 0, v), r0 = [R() - .5, ry + R() * 2, R() - .5]; g.position.set(x, y, z); g.rotation.set(...r0); S.add(g); lifted.push([g, y, R() * 6, r0]);
     }
@@ -759,19 +758,21 @@
     S.label('Thompson Street', ...st(151, 14, -12));
 
     await SC._h.pause();
-    // --- camera. The opening stands low in the roadway of Thompson Street just north of the crossing, past the signal's
-    // mast arm, and looks up the street at the ship over it. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays
+    // --- camera. The opening stands behind Strange and Wong as they come round the Bleecker corner, and looks up
+    // Thompson Street with them at the ring facing them. The orbit pivots on a point 30 m down the line of sight, so the viewer's swing stays
     // in the street.
-    const eye = V(...st(TU, 1.8, 13)), look = V(...st(TU, 100, RV)).sub(eye).normalize();
-    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 66); S.swing = .06;
+    const eye = V(...st(148, 1.5, -10)), look = V(...st(TU, 30, 62)).sub(eye).normalize();
+    S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 76); S.swing = .06;
+    // Beats framed on the ship itself were composed with the ring turned .62 rad; turn them with it.
+    const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -.62).add(hub).toArray();
     SANCTUM.loop(S, [
       { p: st(TU + 2.4, 4, RV - 36), t: st(TU, 15, RV), fov: 52 },            // 1 Maw and Cull coming down the beam
-      { p: st(TU - 20, 100, RV - 92), t: st(TU - 72, 152, RV + 30), fov: 46 }, // 2 the inner ring: light running round the teeth
-      { p: st(147.5, 1.9, -12), t: st(TU, 9, 30), fov: 50 },                  // 3 behind the heroes, Maw and Cull in the street
+      { p: rs(TU - 20, 100, RV - 92), t: rs(TU - 72, 152, RV + 30), fov: 46 }, // 2 the inner ring: light running round the teeth
+      { p: st(TU, 1.8, 13), t: st(TU, 100, RV), fov: 66 },                    // 3 past the corner, up the street at the ring
       { p: st(TU - .75, 1.8, RV - 62), t: st(TU - 8, 170, RV), fov: 82 },    // 4 from the roadway under it, up through the ring
       { p: st(TU + 2.5, 2.1, 40), t: st(150.5, 5.2, 18), fov: 54 },           // 5 Maw holding the cars
-      { p: st(TU + 190, 120, RV - 170), t: st(TU + 78, 132, RV + 30), fov: 44 }, // 6 the prow: plates, the corner and the keel
-      { p: st(TU - 40, 72, RV - 620), t: st(TU + 145, 170, RV), fov: 27 },    // 7 the wide, composed as the painting is
+      { p: rs(TU + 190, 120, RV - 170), t: rs(TU + 78, 132, RV + 30), fov: 44 }, // 6 the prow: plates, the corner and the keel
+      { p: rs(TU - 40, 72, RV - 620), t: rs(TU + 145, 170, RV), fov: 27 },    // 7 the wide, composed as the painting is
     ]);
     S.near = .3;
     await SC._h.pause();
