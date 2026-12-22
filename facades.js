@@ -111,12 +111,14 @@
       if (R() < .45) { const w = .12 + .2 * R(), h = .05 + .12 * R(), x = .1 + R() * (.8 - w), y = R() * (1 - h); (R() < .5 ? sh : hi)(x, y, w, h, .05 + .05 * R()); }   // relaid brick
     }
     function stone(m, o = {}) {                                     // ashlar: large blocks, joints, chipped arrises
-      r(0, 0, 1, 1, m);
+      r(0, o.off || 0, 1, 1 - (o.off || 0), m);                     // (from o.off down: what is drawn above it stays)
       const ch_ = o.course || .125, len = o.len || .34;
       for (let j = 0, y = o.off || 0; y < 1; j++, y += ch_) {
         for (let x = -(j % 2) * len / 2; x < 1; x += len) {
-          if (R() < .5) sh(x, y, len, ch_, .02 + .07 * R()); else hi(x, y, len, ch_, .02 + .06 * R());
-          if (!o.plain) { r(x, y, 1.5 / N, ch_, { c: 'rgba(0,0,0,.2)', h: m.h - (o.groove || .06) }); hi(x + 1.5 / N, y, 1 / N, ch_, .1); }
+          const v_ = o.vary || 1;
+          if (R() < .5) sh(x, y, len, ch_, (.02 + .07 * R()) * v_); else hi(x, y, len, ch_, (.02 + .06 * R()) * v_);
+          if (!o.plain) { r(x, y, (o.rust ? 2.5 : 1.5) / N, ch_, { c: `rgba(0,0,0,${o.rust ? .3 : .2})`, h: m.h - (o.groove || .06) * (o.rust ? 2 : 1) }); hi(x + (o.rust ? 2.5 : 1.5) / N, y, 1 / N, ch_, o.rust ? .14 : .1); }
+          if (o.rust && R() < .5) streaks(x + .02, y + 2.5 / N, len - .04, ch_ * .8, 2, .1);
           if (!o.plain && R() < .4) { const s = .008 + .014 * R(); poly([[x - s, y], [x + s * 1.6, y], [x, y + s * 1.5]], { c: 'rgba(0,0,0,.26)', h: m.h - .08 }); }
         }
         r(0, y, 1, (o.rust ? 2.5 : 1.5) / N, { c: `rgba(0,0,0,${o.rust ? .32 : .2})`, h: m.h - (o.groove || .06) * (o.rust ? 2 : 1) });
@@ -357,7 +359,7 @@
     function brownstone(row) {
       PANE.brownstone = [[.29, .2, .42, .62], [.3, .2, .4, .6], [.3, .22, .4, .58], [.29, .2, .42, .6]];
       PAIR.brownstone = [[0, 1], [0, 1], [0, 1], [0, 1]];
-      const bs = () => { stone(wall('#c4c4c4', .62, .85), { course: .2, len: .6, groove: .04 });
+      const bs = () => { stone(wall('#c4c4c4', .62, .85), { course: .2, len: .6, groove: .04, rust: true, vary: 1.7 });
         for (let i = 0; i < 5; i++) { const x = .08 + R() * .7, y = R() * .9, w = .05 + R() * .12, h = .03 + R() * .07; r(x, y, w, h, { c: 'rgba(255,230,205,.1)', h: .55 }); sh(x, y, w, 1.5 / N, .25); sh(x, y, 1.5 / N, h, .18); }
         streaks(0, 0, 1, 1, 10, .1); };
       const tr = (h = .78) => wall('#d2d2d2', h, .8), dk = (h = .7) => wall('#b0b0b0', h, .85);
@@ -822,7 +824,7 @@
       fcol *= 1. + patchM * (ph.z - .45) * .5; fcol = mix(fcol, fcol.gbr * 1.2 + fcol * .5, patchM * .12 * ph.y);
       fcol *= 1. - (.3 + .5 * n1) * (1. - smoothstep(0., 3.5 + 4. * n2, wh - fm.y)) * .6;
       parge = smoothstep(0., .35, gh + (n2 - .5) * 1.6 + (fine.a - .5) * .5 - fm.y);
-      fcol = mix(fcol, mix(fcol, vec3(.4, .385, .36), .72) * (.8 + .4 * n1) * (.85 + .3 * fine.a), parge * .92);
+      fcol = mix(fcol, mix(fcol, vec3(.4, .385, .36), .72) * (.8 + .4 * n1) * (.94 + .12 * fine.a) * (.88 + .24 * fN(fm * vec2(1.9, 1.3) + fseed * 3.)), parge * .92);
       float tx = fm.x / 12. + vFR.z * 7.; vec3 sg = fH(vec2(floor(tx), fseed + 5.)); vec2 sp = vec2(fract(tx) * 12., fm.y - max(gh + 1., wh * (.38 + .3 * sg.y)));
       float sh_ = 2.6 + 2.4 * sg.z, inSign = step(1., sp.x) * step(sp.x, 11.) * step(0., sp.y) * step(sp.y, sh_) * step(sg.x, .6) * step(sp.y + 1.5, wh - fm.y + sp.y);
       float wear = clamp(.25 + .5 * n2 + .6 * (fine.r - .55), 0., 1.) * (.5 + .5 * fnear) + .3 * (1. - fnear);
@@ -846,7 +848,7 @@
       vec3 bcol = fcol * (.72 + .56 * bt) * mix(vec3(.9, .97, 1.1), vec3(1.08, 1., .9), bt);
       vec3 mcol = mix(vec3(.3, .27, .22), fcol, .38) * mix(1., 1.7, smoothstep(.66, .72, n2) * step(.5, vFR.x));    // patches repointed
       fcol = mix(fcol, mix(bcol, mcol, mort), isBrick * fnear * fDet.x);
-      fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y + fmetal * .18);
+      fcol *= 1. + (fine.a - .5) * fnear * (isStone * fDet.y * (1. - .65 * parge) + fmetal * .18);
     }
     // salts bloom where water gets into brickwork
     fcol = mix(fcol, vec3(.56, .54, .5), isBrick * fTime.y * .3 * smoothstep(.6, .95, n1) * (1. - smoothstep(.25, .55, n2)));
