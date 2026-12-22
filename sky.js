@@ -114,13 +114,15 @@
     delete p.sun; delete p.nTop; delete p.nMid;
     const kind = deck > .5 ? (x.rain > .5 && day > .5 ? 'storm' : 'overcast') : 'cumulus';
     const cl = p.clouds;
+    // look.js's 'brooding' weather: a heavy, dark-based storm deck with breaks in it, its edges lit hard from the low sun
+    const brood = (x.brood || 0) > .5 && day > .5 ? { clouds: { kind: 'storm', cover: .9, cirrus: 0, base: 1000, thick: 1100 }, ambTop: '#566578', ambBot: '#252c37', li: .16, silver: 3.4, gain: p.gain * .8 } : null;
     // by night the scattering is dark and the world's own gradient carries the sky
     return { ...p, time: e < -3 ? 'night' : NAMES[k > .5 ? i + 1 : i], art: (p.art ?? .4) + (1 - (p.art ?? .4)) * (1 - day),
       top: w.top, mid: w.mid, sunDir: w.sunDir.toArray(), sunTrue: w.sunDir.toArray(), lightDir: w.keyDir.toArray(), moonDir: w.moon ? w.keyDir.toArray() : undefined,
       sc: w.moon ? TIME.night.sc : w.sun, stars: w.stars ?? p.stars, moon: (w.stars ?? 1) > .5 && day < .5 ? 1 : 0,
       clouds: kind === 'cumulus' ? { kind, cover: +cl.cover.toFixed(2), cirrus: +(cl.cirrus || 0).toFixed(2) } : { kind, cirrus: 0 },
       weather: x.rain > .5 ? 'rain' : x.snow > .5 ? 'snow' : x.smoke > .5 ? 'ash' : 'none',
-      fog: { haze: p.fog.haze, height: p.fog.height, bank: p.fog.bank || 0, tint: p.fog.tint }, ...extra };
+      fog: { haze: p.fog.haze, height: p.fog.height, bank: p.fog.bank || 0, tint: p.fog.tint }, ...brood, ...extra };
   }
   // The options lib.js K.sky(S, o) takes, as a preset here.
   const fromLegacy = (o, extra) => fromLook(null, { sky: o }, extra);

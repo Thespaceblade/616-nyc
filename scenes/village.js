@@ -596,6 +596,19 @@
     K.districts.use(S, D, 'greenwich', { without: ['traffic', 'crowd'], clear: [[under[0], under[2], 60], [thom[0], thom[2], 50], [low[0], low[2], 45]] });
     Sx.windowDisc = (MCU.sanctum.place(S, D, { glow: .15 }) || {}).windowDisc;
     const A = SANCTUM.kit(S), R = rng(2018);
+    // The city's block model leaves one bare party wall facing the opening view (a plain red plane above its lower
+    // neighbour, 30 m long and 16 m high): it gets brick courses, four rows of windows and a coping, a hand's width in front.
+    { const n = V(.84, 0, .54).normalize(), tt = V(-.54, 0, .84).normalize(), o = V(72.3, 0, 46.5).addScaledVector(n, .14), a0 = -21.3, a1 = 8.3, hh = 16.4;
+      const wt = K.tex(K.cv(1024, 512, g => { const Rb = rng(77); g.fillStyle = '#8c4034'; g.fillRect(0, 0, 1024, 512);
+        for (let y = 0; y < 512; y += 5) for (let x = (y / 5 % 2) * 8 - 8; x < 1024; x += 16) { const v = .86 + Rb() * .28; g.fillStyle = rgba(140 * v, 64 * v, 52 * v); g.fillRect(x + .5, y + .5, 15, 4); }
+        for (let i = 0; i < 40; i++) { const x = Rb() * 1024, w = 4 + Rb() * 14, gr = g.createLinearGradient(0, 0, 0, 200 + Rb() * 300); gr.addColorStop(0, 'rgba(30,22,20,.28)'); gr.addColorStop(1, 'rgba(30,22,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, w, 512); }
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { if ((r * 9 + c) % 7 === 3) continue; const x = 60 + c * 106, y = 52 + r * 112;
+          g.fillStyle = '#d9d0bd'; g.fillRect(x - 5, y - 9, 50, 8); g.fillRect(x - 6, y + 62, 52, 6); g.fillStyle = '#e4dccb'; g.fillRect(x - 2, y - 2, 44, 66);
+          g.fillStyle = Rb() < .2 ? '#6b6250' : '#1c2229'; g.fillRect(x + 1, y + 1, 38, 29); g.fillRect(x + 1, y + 33, 38, 28); g.fillStyle = 'rgba(160,180,200,.12)'; g.fillRect(x + 1, y + 1, 38, 10); }
+        g.fillStyle = '#cfc6b3'; g.fillRect(0, 0, 1024, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 12, 1024, 3); }));
+      const wf = new Faces(), P = (a, y) => [o.x + tt.x * a, y, o.z + tt.z * a];
+      wf.quad(P(a0, 0), P(a1, 0), P(a1, hh), P(a0, hh), [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], n.toArray());
+      const wm = wf.mesh(std('#ffffff', .9, 0, { map: wt, vertexColors: true })); wm.receiveShadow = true; wm.name = 'Party wall'; S.add(wm); }
 
     await SC._h.pause();
     // --- the ship: upright over the middle of the roadway, turned so the prow (its front) points down the street,
@@ -664,7 +677,7 @@
     { const pm = new T.Matrix4(), pq = new T.Quaternion(), pe = new T.Euler(), one = V(1, 1, 1);
       S.up(t => {
         for (let i = 0; i < pn; i++) { const [u, v0, y, p, s] = pd[i], v = 150 - ((150 - v0 + t * (5 + p * 7)) % 160), [x, , z] = st(u + Math.sin(t * .7 + p * 20) * 2, 0, v);
-          pe.set(t * (2 + p * 3) + p * 9, t * 1.3 + p * 4, t * (1.5 + p) + p); pq.setFromEuler(pe); const k = s * near(x, z); paper.setMatrixAt(i, pm.compose(V(x, .1 + y * (.6 + .4 * Math.sin(t * 1.1 + p * 7) ** 2), z), pq, one.set(k, k, k))); }
+          pe.set(t * (2 + p * 3) + p * 9, t * 1.3 + p * 4, t * (1.5 + p) + p); pq.setFromEuler(pe); const k = s * near(x, z) * T.MathUtils.smoothstep(v, 16, 28); paper.setMatrixAt(i, pm.compose(V(x, .1 + y * (.6 + .4 * Math.sin(t * 1.1 + p * 7) ** 2), z), pq, one.set(k, k, k))); }
         paper.instanceMatrix.needsUpdate = true;
         for (let i = 0; i < gn; i++) { const [u, v0, y, p] = gd[i], v = 160 - ((160 - v0 + t * (9 + p * 9)) % 170), [x, , z] = st(u + Math.sin(t + p * 30) * 1.5, 0, v); gp[i * 3] = x; gp[i * 3 + 1] = near(x, z) < .5 ? -4 : .2 + y + Math.sin(t * 1.7 + p * 11) * .8; gp[i * 3 + 2] = z; }
         gg.attributes.position.needsUpdate = true;
