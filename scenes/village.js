@@ -578,9 +578,9 @@
     const Sx = SANCTUM.site(D), st = Sx.st, ry = Math.atan2(-Sx.t[1], Sx.t[0]);
     await SC._h.pause();
     // Thompson Street's centreline (u, measured on the road polygons) and the heroes' line on Bleecker at its corner.
-    // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), half a block short of West 3rd
-    // Street at v = RV: the emitter at the bottom of the ring is over the centreline there.
-    const TU = 151.75, RV = 150, FRONT = 150;
+    // The ship hangs over the middle of that roadway (kerbs at u 147.75 and 155.5), up the street
+    // at v = RV, far enough back that its whole front reads from the corner: the emitter at the bottom of the ring is over the centreline there.
+    const TU = 151.75, RV = 230, FRONT = 150;
     S.streetCut = [[...st(45, 0, Sx.frontN - 2.5).filter((_, i) => i !== 1), 6], [...st(172, 0, 0).filter((_, i) => i !== 1), 34], [...st(TU, 0, 40).filter((_, i) => i !== 1), 26]];
     // The city's own street trees within 210 m of the opening camera are left out (a cut the width of a tree pit
     // each) and planted again below from this scene's own.
@@ -598,14 +598,14 @@
     const A = SANCTUM.kit(S), R = rng(2018);
 
     await SC._h.pause();
-    // --- the ship: upright over the middle of the roadway, its front face square down the street, straight at the
-    // corner where Strange and Tony come round and look up. The emitter at the bottom of the ring is over
+    // --- the ship: upright over the middle of the roadway, turned so the prow (its front) points down the street,
+    // straight at the corner where Strange and Tony come round and look up; the ring runs back along the street behind it. The emitter at the bottom of the ring is over
     // the centreline; CLEAR is the height of that lowest point.
     const CLEAR = 47, SCALE = .8;
     hullTex(); await SC._h.pause();
     const q = qship(S); q.scale.setScalar(SCALE); for (const k of ['bottom', 'outer', 'R', 'inner']) q.userData[k] *= SCALE;
     const qc = st(TU, CLEAR - q.userData.bottom, RV);
-    q.position.set(...qc); q.rotation.set(0, ry, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
+    q.position.set(...qc); q.rotation.set(0, ry - half, 0, 'YXZ'); S.add(q); q.updateMatrixWorld(true);
     S.up(t => { q.position.y = qc[1] + Math.sin(t * .21) * .5; });
     const bp = st(TU, 0, RV), bm = beam(S, bp[0], 0, bp[2], qc[1] + q.userData.bottom + .3);
     shipDust(S, q, st, [TU, RV], CLEAR);
@@ -613,7 +613,7 @@
       arcs(S, q, [[k[0], k[1], 1, 34], [k[0] - 5, k[1] - .5, -2, 28], [k[0] + 4, k[1] + 5, 0, 40], at(-54, Ro + 22, 4, 30), at(-58, Ro + 15, -4, 32), at(-66, Ro + 9, -5, 26), at(-70, Ro + 5, 6, 30), at(-76, Ro + 1, 6, 24), at(-84, Ro + 1, -9, 22), at(-96, Ro + 1, 10, 22),
         at(-100, Ro + 1, -10, 26), at(-112, Ro + 8, -6, 26), at(-116, Ro + 6, 7, 30), at(-124, Ro, 8, 48), at(-133, Ro, -6, 60), at(-140, Ro, 5, 70), at(-40, Ro + 44, 3, 50), at(-30, Ro + 50, -3, 66)]); }
     await SC._h.pause();
-    const b4 = st(TU, 0, RV - 52), inBeat4 = (x, z) => Math.hypot(x - b4[0], z - b4[2]) < 15; // keeps the view up through the ring open
+    const b4 = st(TU, 0, RV - 38), inBeat4 = (x, z) => Math.hypot(x - b4[0], z - b4[2]) < 32; // keeps beats 1 and 4, under the ship, open
     q.userData.trees = streetTrees(S, ownTrees.filter(([x, z]) => !B.ix.inside(x, z, .3) && !inBeat4(x, z)));
     for (const [x, z] of ownTrees) if (!B.ix.inside(x, z, .3) && !inBeat4(x, z)) A.cyl('#3b3228', x, .1, z, .85, .2, 'matte', 0, 0, 6);
 
@@ -764,7 +764,7 @@
     const eye = V(...st(148, 1.5, -10)), look = V(...st(TU, 30, 62)).sub(eye).normalize();
     S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 76); S.swing = .06;
     // Beats framed on the ship itself were composed with the ring turned .62 rad; turn them with it.
-    const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -.62).add(hub).toArray();
+    const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -half - .62).add(hub).toArray();
     SANCTUM.loop(S, [
       { p: st(TU + 2.4, 4, RV - 36), t: st(TU, 15, RV), fov: 52 },            // 1 Maw and Cull coming down the beam
       { p: rs(TU - 20, 100, RV - 92), t: rs(TU - 72, 152, RV + 30), fov: 46 }, // 2 the inner ring: light running round the teeth
