@@ -206,7 +206,7 @@
         try {
           prime(S, 1);   // starts the programs on the driver's threads, where it can
           while (S.warm && S.warm.kick && !(S.warm.kick.step(12) && S.warm.kick.done()) && v.key === key && v.state === 'loading') await new Promise(r => setTimeout(r, 30));
-          while (!S.drawn) prime(S, 1e9);
+          while (!S.drawn && v.key === key && v.state === 'loading') { prime(S, LOAD); if (!S.drawn) await gap(); }
         } catch (e) { console.warn(e); if (S.warm) unprime(S); }
         if (v.key !== key || v.state !== 'loading') return;
         finish(v, S);
@@ -218,9 +218,14 @@
   }
   // Long work lets a frame through every few milliseconds while a view is drawing.
   const live = () => views.some(v => v.trip || v.state === 'ready');
+  // While a view shows its loading notice the page is alive too (its bar moves, the timeline scrolls, buttons
+  // press): long work then lets it draw every LOAD ms, giving way only for as long as the page needs.
+  const waiting = () => views.some(v => v.state === 'loading'), LOAD = 24;
+  const gap = () => new Promise(r => setTimeout(r, 0));
   let breath = 0;
   K.breathe = async () => {
-    if (performance.now() - breath < 4 || !live()) return;
+    if (!live()) { if (waiting() && performance.now() - breath > LOAD) { await gap(); breath = performance.now(); } return; }
+    if (performance.now() - breath < 4) return;
     await new Promise(r => { const t = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
     breath = performance.now();
   };
@@ -229,7 +234,8 @@
   // K.steps(it) runs a generator (lib.js K.realCityParts, scenes.js base) the same way, slicing between its steps.
   const SLICE = 8; let sliceT = 0;
   K.slice = force => {   // force: a frame now, whatever is left of this one's share
-    if (!live() || (!force && performance.now() - sliceT < SLICE)) return;
+    if (!live()) return waiting() && performance.now() - sliceT > LOAD ? gap().then(() => { sliceT = performance.now(); }) : undefined;
+    if (!force && performance.now() - sliceT < SLICE) return;
     return new Promise(r => { const t = setTimeout(go, 50); function go() { clearTimeout(t); sliceT = performance.now(); r(); } requestAnimationFrame(go); });
   };
   K.steps = async it => { let r; while (!(r = it.next()).done) await K.slice(); return r.value; };
@@ -635,7 +641,7 @@
       });
       const list = first.concat(rest);
       // Off the frame only when there are frames to keep: with nothing on screen the passes build them at once.
-      const kick = ms < 1e6 && live() ? ahead(S, cam0(S), list.concat(glass)) : null;
+      const kick = ms < 1e6 && (live() || waiting()) ? ahead(S, cam0(S), list.concat(glass)) : null;
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
@@ -883,10 +889,10 @@
     const shade = groundShade(sun.position);
     S.exposure = .83; S.far = 120000; S.near = 1; S.spin = .12;
     const land = await getData('data/land.json');
-    K.landSea(S, { ...land, land: land.ny }, {
+    await K.steps(K.landSeaParts(S, { ...land, land: land.ny }, {
       overview: true, shade, rep: 2400, size: 200000, wy: -3, py: .08,
       water: '#2f4954', land: '#72746f', park: '#63754f'
-    });
+    }));
     // Every building in the city: the far tiles of the shared city (city.js), 4 km each.
     const far = await K.city.everyBox((g, t) => progress('today', `Loading every building in New York… ${(g / 1048576).toFixed(1)} of ${(t / 1048576 || 7).toFixed(1)} MB`));
     progress('today', `Placing ${fmt(far.reduce((n, c) => n + c.n, 0))} buildings`);
@@ -956,8 +962,10 @@
         }
       }
     };
-    // today's landmarks
+    // today's landmarks (the neighbourhoods among them wear the painted facades: paint those in steps first)
+    if (K.facades?.steps) await K.steps(K.facades.steps());
     for (const site of rule.late) {
+      await K.slice();
       // Keep the map usable if a decorative pass fails after adding the model.
       const before = S.scene.children.length;
       try { site.place(S, D0, { lit: .8, full: true, reach: 1e9 }); }

@@ -47,7 +47,8 @@
   // ---------------------------------------------------------------- atlas painter
   // N: albedo texels to a cell. The height and data drawings are half that on a desktop (their own
   // detail comes from the fine layer in the shader), drawn through a scaled context.
-  function paint(N) {
+  // In steps (facades.steps), so a page that is loading can draw between them.
+  function* paintParts(N) {
     const W = COLS * N, H = ROWS * N, M = N > 64 ? 2 : 1, W2 = W / M, H2 = H / M;
     const mk = (bg, k) => { const c = document.createElement('canvas'); c.width = W / k; c.height = H / k; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(1 / k, 1 / k); g.fillStyle = bg; g.fillRect(0, 0, W, H); return g; };
     const ca = mk(WALL, 1), ch = mk('#999', M), cd = mk('rgb(232,31,255)', M), all = [ca, ch, cd];
@@ -656,7 +657,7 @@
       cell(14, row, 11, wb); cell(15, row, 12, wb);
     }
 
-    prewar(0); brownstone(1); castiron(2); deco(3); curtain(4); glassTower(5); whitebrick(6);
+    prewar(0); yield; brownstone(1); yield; castiron(2); yield; deco(3); yield; curtain(4); glassTower(5); yield; whitebrick(6); yield;
 
     // ---- pack: albedo + tint mask, and normal (from the height drawing) + roughness + surface class
     const ia = new Uint32Array(ca.getImageData(0, 0, W, H).data.buffer), ih = ch.getImageData(0, 0, W2, H2).data, id = cd.getImageData(0, 0, W2, H2).data;
@@ -673,13 +674,15 @@
         dat[i] = 127.5 - dx * l * 127.5; dat[i + 1] = 127.5 + dy * l * 127.5; dat[i + 2] = id[i]; dat[i + 3] = id[i + 1];
       }
     }
+    yield;
     const tex = (d, srgb, W = COLS * N, H = ROWS * N) => {
       const t = new T.DataTexture(d, W, H, T.RGBAFormat, T.UnsignedByteType);
       if (srgb) t.encoding = T.sRGBEncoding;
       t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = srgb ? 8 : 2;
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
     };
-    return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail: fine(), noise: noise(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
+    const detail = fine(); yield;
+    return { albedo: tex(alb, true), data: tex(dat, false, W2, H2), detail, noise: noise(), N, M, W, H, canvases: { albedo: ca.canvas, height: ch.canvas, data: cd.canvas } };
   }
 
   // ---------------------------------------------------------------- the fine layer
@@ -720,15 +723,18 @@
     t.wrapS = t.wrapT = T.RepeatWrapping; t.flipY = false; t.needsUpdate = true; return K.shared ? K.shared(t) : t;
   }
 
-  function init(o = {}) {
+  function* steps(o = {}) {
     if (A && !o.size) return A;
     const small = o.tier ? o.tier === 'mobile' : (Math.min(innerWidth, innerHeight) < 760 || (navigator.deviceMemory || 8) <= 4);
     const N = o.size ? o.size / COLS : small ? 64 : 256;
     if (A && A.N === N) return A;
-    const old = A, t0 = performance.now(); A = paint(N); A.ms = Math.round(performance.now() - t0);
+    const old = A, t0 = performance.now(), made = yield* paintParts(N);
+    if (A && A !== old && !o.size) return A;   // painted in one go meanwhile, by something that could not wait
+    A = made; A.ms = Math.round(performance.now() - t0);
     if (old) { old.albedo.dispose(); old.data.dispose(); old.detail.dispose(); }
     return A;
   }
+  function init(o) { const it = steps(o); let r; while (!(r = it.next()).done); return r.value; }
   const info = () => { init(); const bytes = Math.round((A.W * A.H * (1 + 1 / (A.M * A.M)) + FINE * FINE) * 4 * 4 / 3); return { atlases: 3, width: A.W, height: A.H, cell: A.N, data: [A.W / A.M, A.H / A.M], fine: FINE, bytes, mb: +(bytes / 1048576).toFixed(1), ms: A.ms }; };
 
   // ---------------------------------------------------------------- shader
@@ -1175,5 +1181,5 @@
     return m;
   }
 
-  K.facades = { weather, types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, info, atlas: () => init() };
+  K.facades = { weather, types: TYPES, material, classify, color, spec: t => ({ bay: (SPEC[t] || SPEC.prewar).bay, floor: (SPEC[t] || SPEC.prewar).floor }), box, borough, lit, init, steps, info, atlas: () => init() };
 })();
