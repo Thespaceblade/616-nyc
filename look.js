@@ -889,15 +889,26 @@ window.LOOK = (() => {
 
   // Render targets cover the whole canvas; each view uses the corner it needs.
   const LEVELS = 5, R = { w: 0, h: 0 };
+  const samplesFor = (W, H) => q.get('msaa') != null ? +q.get('msaa') : Math.min(L.maxSamples || 0, W * H > 2.8e6 ? 2 : 4);
+  const sceneTarget = (W, H, samples) => {
+    const depth = new T.DepthTexture(W, H, T.UnsignedIntType); depth.minFilter = depth.magFilter = T.NearestFilter;
+    return new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+  };
+  // A small target of the very kind scenes are drawn into, for drawing them out of sight first (engine.js aside()):
+  // the GPU prepares a program anew for each kind of target. The same one until the kind changes.
+  let small = null;
+  function proxy() {
+    const b = renderer.getDrawingBufferSize(v2()), n = samplesFor(Math.max(R.w, b.x), Math.max(R.h, b.y));
+    if (small && small.samples !== n) { small.depthTexture.dispose(); small.dispose(); small = null; }
+    return small || (small = sceneTarget(16, 16, n));
+  }
   function targets(w, h) {
     const buf = renderer.getDrawingBufferSize(v2());
     const W = Math.max(w, buf.x), H = Math.max(h, buf.y);
     if (R.scene && R.w === W && R.h === H) return;
     dispose();
     R.w = W; R.h = H;
-    const samples = q.get('msaa') != null ? +q.get('msaa') : Math.min(L.maxSamples || 0, W * H > 2.8e6 ? 2 : 4);
-    const depth = new T.DepthTexture(W, H, T.UnsignedIntType); depth.minFilter = depth.magFilter = T.NearestFilter;
-    R.scene = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+    R.scene = sceneTarget(W, H, samplesFor(W, H));
     R.scene.scissorTest = true;
     const mk = (i, type) => { const t = new T.WebGLRenderTarget(Math.ceil(W / (1 << i)), Math.ceil(H / (1 << i)), { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }); t.scissorTest = true; return t; };
     R.ao = mk(1, T.UnsignedByteType);
@@ -952,6 +963,28 @@ window.LOOK = (() => {
     slow = ema > 27 ? slow + 1 : Math.max(0, slow - 2);
     // 1: no occlusion pass. 2: no bloom. 3, 4: fewer pixels (engine.js reads state.scale).
     if (slow > 150) { level++; slow = 0; L.stats.level = level; if (level > 2) L.scale = level > 3 ? .6 : .8; }
+  }
+
+  // The screen passes' programs, started ahead (engine.js passes()): stand-ins with the same source and defines, kept,
+  // so the real passes find their programs built. Without a scene: the passes nearly every scene uses.
+  // compile(scene, cam, toCanvas) starts what is in the scene.
+  const warmed = new Set();
+  function warm(compile, S) {
+    if (L.tier !== 'full') return;
+    const look = S && (S._look || lookOf(S)), screen = !!(S && (look.screen || S.lookScreen));
+    const useAO = L.ao && level < 1 && !screen && (!look || look.ao > 0), useBloom = L.bloom && level < 2 && (!look || look.bloom[0] > 0);
+    const list = [[mOut, outDefines(useAO, useBloom, screen), true]];
+    if (useAO) list.push([mAO, mAO.defines]);
+    if (useBloom) list.push([mBright, screen ? { NYC_SCREEN: 1 } : {}], [mDown, mDown.defines], [mUp, mUp.defines]);
+    for (const [m, defines, canvas] of list) {
+      const key = m.uuid + JSON.stringify(defines); if (warmed.has(key)) continue; warmed.add(key);
+      const twin = new T.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: m.uniforms, defines: { ...defines }, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+      const mesh = new T.Mesh(tri, twin), sc = new T.Scene(); mesh.frustumCulled = false; sc.add(mesh);
+      compile(sc, pCam, !!canvas);
+    }
+  }
+  function outDefines(useAO, useBloom, screen) {
+    const d = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) d.USE_AO = 1; if (useBloom) d.USE_BLOOM = 1; if (screen) d.NYC_SCREEN = 1; return d;
   }
 
   function render(rdr, S, cam, target, rect) {
@@ -1010,7 +1043,7 @@ window.LOOK = (() => {
     const u = mOut.uniforms;
     if ((mOut.defines.USE_AO != null) !== useAO || (mOut.defines.USE_BLOOM != null) !== useBloom || (mOut.defines.NYC_SCREEN != null) !== screen || !mOut.userData.set) {
       mOut.userData.set = true;
-      mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; if (screen) mOut.defines.NYC_SCREEN = 1; mOut.needsUpdate = true;
+      mOut.defines = outDefines(useAO, useBloom, screen); mOut.needsUpdate = true;
     }
     u.tColor.value = R.scene.texture; u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
     u.logFar.value = logFar; u.zLin.value.set(zn * zf / (zf - zn), zf / (zf - zn));
@@ -1040,7 +1073,7 @@ window.LOOK = (() => {
     return (performance.now() - t0) / n;
   }
 
-  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; },
+  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, warm, proxy, govern, wet, GLASS, bench, state: L, get level() { return level; },
     world: (t, weather) => world(t, weather), sunDir, setTime, get now() { return LOOK_world; },
     // engine.js, when it lets a scene go: the clock no longer holds it (it held every scene ever shown).
     forget: S => { rigged.delete(S); } };
