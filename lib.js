@@ -873,7 +873,10 @@ window.K = (() => {
         h+=amp*Math.sin((u*x+v*y)*a+phase+.78*Math.sin((2*y-x)*a+phase));
       return h;
     };
-    wn = tex(cv(N, N, g => { const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1); const v = new T.Vector3(-dx * 2.2, -dy * 2.2, 1).normalize(); const i = (y * N + x) * 4; d.data[i] = (v.x * .5 + .5) * 255; d.data[i + 1] = (v.y * .5 + .5) * 255; d.data[i + 2] = (v.z * .5 + .5) * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }), false);
+    // every height once: the slopes read their neighbours, and the pattern repeats at the edges
+    const H=new Float64Array(N*N); for(let y=0;y<N;y++)for(let x=0;x<N;x++)H[y*N+x]=hgt(x,y);
+    const at=(x,y)=>H[(y&N-1)*N+(x&N-1)];
+    wn = tex(cv(N, N, g => { const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = at(x + 1, y) - at(x - 1, y), dy = at(x, y + 1) - at(x, y - 1); const v = new T.Vector3(-dx * 2.2, -dy * 2.2, 1).normalize(); const i = (y * N + x) * 4; d.data[i] = (v.x * .5 + .5) * 255; d.data[i + 1] = (v.y * .5 + .5) * 255; d.data[i + 2] = (v.z * .5 + .5) * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }), false);
     return shared(wn);
   }
   function water(S, o) {
@@ -1644,7 +1647,10 @@ window.K = (() => {
     return mat;
   }
 
-  function landSea(S, D, o = {}) {
+  function landSea(S, D, o) { const it = landSeaParts(S, D, o); while (!it.next().done); }
+  // In steps, as realCityParts.
+  function* landSeaParts(S, D, o = {}) {
+    waterNormals(); yield;
     const wy = o.wy ?? -1.2, size = o.size || 8000;
     // Extend beyond the fully fogged range, preserving the ripple wavelength.
     const width = Math.max(size, (S.scene.fog?.far || 4000) * 6);
@@ -1681,6 +1687,7 @@ window.K = (() => {
     };
     const lt = cv(256, 256, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); const R = rng(9); for (let i = 0; i < 6000; i++) { const v = R() < .5 ? 0 : 255; c.fillStyle = `rgba(${v},${v},${v},.06)`; c.fillRect(R() * 256, R() * 256, 2, 2); } });
     const t = tex(lt); t.repeat.set(.05, .05);
+    yield;
     // A mottled ground plane in the spaces between footprints, with
     // courtyards and verges breaking up otherwise uniform grey blocks.
     const baseMap = o.overview ? terrainMap(512,1180,13,(x,y,n,r)=>{
@@ -1690,6 +1697,7 @@ window.K = (() => {
       return [v-green*30,v,v-green*32];
     }) : t;
     add(D.land, new T.MeshStandardMaterial({ color: o.land || '#3b3c3f', map: baseMap, roughness: o.rough ?? .93, metalness: o.metal || 0 }), 0, true);
+    yield;
     if (shore.i.length) S.add(shore.mesh(edgeMist(new T.MeshLambertMaterial({ color: '#283941', side: T.DoubleSide }),o.overview?null:D), false));
     if (edge.length) lines(S, edge, '#152f3c', .45, false);
     const green = o.park || (S.key==='rockefeller' ? '#665f50' : '#46593a');
@@ -1697,13 +1705,16 @@ window.K = (() => {
       add(D.parks, std(green,.95,0,{map:grassSurface()}), o.py ?? .045);
       return;
     }
-    const trees = canopyMap();
+    yield;
+    const trees = canopyMap(); yield;
     add(D.parks, std(green,.96,0,{map:trees}), o.py ?? .08);
     add(D.cemetery, std('#69775a',.97,0,{map:trees}), .12);
+    yield;
     add(D.wood, std('#455d40',.98,0,{map:trees}), .16);
     add(D.meadow, std('#657553',.96,0,{map:grassSurface()}), .18);
     add(D.beaches, std('#a49a83',.98,0,{map:t}), .22);
     add(D.lakes, std('#263e41',.5,.08,{envMapIntensity:.28}), .29);
+    yield;
     if (D.streets) streetSurface(S,D.streets,o.shade);
   }
   // lat/lon -> scene-local metres
@@ -1712,6 +1723,6 @@ window.K = (() => {
   const GRID = -0.506, UP = [Math.sin(.506), -Math.cos(.506)], EAST = [Math.cos(.506), Math.sin(.506)];
   const mg = (o, east, up) => [o[0] + EAST[0] * east + UP[0] * up, o[1] + EAST[1] * east + UP[1] * up];
 
-  return { realCity, realCityParts, lotLook, streets, streetsParts, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
+  return { realCity, realCityParts, lotLook, streets, streetsParts, lod2, landSea, landSeaParts, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
     T, rng, cv, tex, C, OUT, shared, batch, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
 })();
