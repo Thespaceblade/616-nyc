@@ -125,6 +125,8 @@
       m.fragmentShader = '#include <logdepthbuf_pars_fragment>\n' +
         m.fragmentShader.replace(/}\s*$/, '\n#include <logdepthbuf_fragment>\n}');
     });
+    // The look first: it puts up the sky that the reflections below are made from.
+    window.LOOK?.finish(S, S.key);
     // Reuse one reflection map per sky preset across all event files.
     if (!environments.has(S.skyKey)) {
       const env = new T.Scene(), sk = S.skyMesh.clone();
@@ -135,7 +137,6 @@
       sk.material.dispose();
     }
     S.scene.environment = environments.get(S.skyKey).texture;
-    window.LOOK?.finish(S, S.key);
     steady(S);
   }
   function finish(v, S) {
@@ -199,14 +200,18 @@
   async function build(v) {
     v.state = 'loading'; const key = v.key;
     try {
+      // With nothing on screen yet, the sky's and the screen effects' programs start now, beside the download.
+      if (!live()) { try { warmSky(); first.push(passes()); } catch (e) { console.warn(e); } }
       const S = await produce(key);
+      while (first.length && v.key === key && v.state === 'loading') { if (!first[0] || first[0].done()) { const q = first.shift(); q && q.end(); } else await new Promise(r => setTimeout(r, 30)); }
       if (v.key === key && v.state === 'loading') {
         // Everything the scene will draw, also what its story reveals later, is drawn once behind the loading
         // notice: nothing is left to build in the first frame or in the middle of the story.
         try {
+          dress(S); await drained();
           prime(S, 1);   // starts the programs on the driver's threads, where it can
           while (S.warm && S.warm.kick && !(S.warm.kick.step(12) && S.warm.kick.done()) && v.key === key && v.state === 'loading') await new Promise(r => setTimeout(r, 30));
-          while (!S.drawn && v.key === key && v.state === 'loading') { prime(S, LOAD); if (!S.drawn) await gap(); }
+          while (!S.drawn && v.key === key && v.state === 'loading') { prime(S, LOAD); const t = await drained(); if (S.warm) S.warm.solos = t < 14 ? Math.min(32, S.warm.solos * 2) : t > 40 ? 1 : S.warm.solos; }
         } catch (e) { console.warn(e); if (S.warm) unprime(S); }
         if (v.key !== key || v.state !== 'loading') return;
         finish(v, S);
@@ -221,7 +226,18 @@
   // While a view shows its loading notice the page is alive too (its bar moves, the timeline scrolls, buttons
   // press): long work then lets it draw every LOAD ms, giving way only for as long as the page needs.
   const waiting = () => views.some(v => v.state === 'loading'), LOAD = 24;
-  const gap = () => new Promise(r => setTimeout(r, 0));
+  // (a message, not a timer: nested timers wait 4 ms each, and a second each in a tab left in the background)
+  const post = new MessageChannel(), posted = []; post.port1.onmessage = () => { const r = posted.shift(); r && r(); };
+  const gap = () => new Promise(r => { posted.push(r); post.port2.postMessage(0); });
+  // Resolves, with the milliseconds it took, once the GPU has done what it was given. The first draw with a program
+  // can take it a while, and a call made meanwhile (an upload, a new buffer) holds the page until it is through.
+  async function drained() {
+    const gl = renderer.getContext(), t0 = performance.now(), ms = () => performance.now() - t0;
+    if (!gl.fenceSync || document.hidden) { await gap(); return 0; }
+    const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    do await (ms() < 3 ? gap() : new Promise(r => setTimeout(r, 2))); while (!gl.isContextLost() && !document.hidden && ms() < 20000 && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED);
+    gl.deleteSync(f); return ms();
+  }
   let breath = 0;
   K.breathe = async () => {
     if (!live()) { if (waiting() && performance.now() - breath > LOAD) { await gap(); breath = performance.now(); } return; }
@@ -494,17 +510,26 @@
   }
   // The sky's own programs (sky.js: the cloud march, long to compile, and the reflection sky) are started while
   // the map is idle, so no flight waits on them; sky.js keeps one material per variant holding each program.
-  let skyRT = null, skyWarm = false;
+  let skyRT = null, skyWarm = false, first = [];
+  // The screen effects' programs (look.js), the same way: those of scene S, or with none the usual set.
+  function passes(S) {
+    if (!window.LOOK?.warm) return null;
+    const roots = [];
+    if (!skyRT) skyRT = new T.WebGLRenderTarget(1, 1);
+    return quiet(() => LOOK.warm((scene, cam, toCanvas) => {
+      roots.push(scene); renderer.setRenderTarget(toCanvas ? null : skyRT);
+      try { renderer.compile(scene, cam); } finally { renderer.setRenderTarget(null); }
+    }, S), roots);
+  }
   function warmSky() {
     if (skyWarm || !K.sky?.warm) return; skyWarm = true;
     const roots = [];
     if (!skyRT) skyRT = new T.WebGLRenderTarget(1, 1);
     // The flight's crossfade (mixM below), drawn on screen.
-    quiet(() => renderer.compile(mixS, mixC), [mixS]);
-    quiet(() => K.sky.warm((scene, cam) => {
+    first.push(quiet(() => renderer.compile(mixS, mixC), [mixS]), quiet(() => K.sky.warm((scene, cam) => {
       roots.push(scene); renderer.setRenderTarget(skyRT);   // both are drawn into plain linear targets
       try { renderer.compile(scene, cam); } finally { renderer.setRenderTarget(null); }
-    }), roots);
+    }), roots));
   }
   // The shadow passes draw every caster with a depth material of their own choosing (three's WebGLShadowMap
   // getDepthMaterial), which renderer.compile never sees. Stand-ins with the same program parameters are
@@ -555,7 +580,7 @@
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
     if (!(window.LOOK && LOOK.state.tier === 'full')) return null;
     const own = !!((S._look && S._look.screen) || S.lookScreen), tone = renderer.toneMapping;
-    if (!primeRT) { primeRT = new T.WebGLRenderTarget(16, 16); primeRT.isXRRenderTarget = true; }
+    primeRT = LOOK.proxy(); primeRT.isXRRenderTarget = true;
     primeRT.texture.encoding = own ? T.sRGBEncoding : T.LinearEncoding;
     if (own) renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.setRenderTarget(primeRT);
@@ -642,10 +667,13 @@
       const list = first.concat(rest);
       // Off the frame only when there are frames to keep: with nothing on screen the passes build them at once.
       const kick = ms < 1e6 && (live() || waiting()) ? ahead(S, cam0(S), list.concat(glass)) : null;
+      // and the screen effects as this scene uses them, where no scene has yet
+      const fx = kick && passes(S);
+      if (fx) { const { done, end } = kick; kick.done = () => done() && fx.done(); kick.end = () => { end(); fx.end(); }; }
       for (const o of list) { o.visible = false; o._fc = o.frustumCulled; o.frustumCulled = false; }
       const cam = new T.PerspectiveCamera(50, 1, S.near || 1, S.far || 9000), h = S.flys ? shot(S.cam, S) : hover(S);
       eye(h, cam.position).sub(S.org); cam.lookAt(aim.copy(h.q).sub(S.org)); cam.updateProjectionMatrix();
-      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solo: first.length, glass, shut, dark, kick, clips: list.some(clipped) };
+      w = S.warm = { list, i: 0, n: 1, cam, ms: 0, solos: 1, solo: first.length, glass, shut, dark, kick, clips: list.some(clipped) };
       if (kick) { w.ms += performance.now() - t0; return; }   // this frame's share went on looking the scene over
     }
     renderer.setViewport(0, 0, 64, 64); renderer.setScissor(0, 0, 1, 1); renderer.toneMappingExposure = S.exposure;
@@ -655,12 +683,15 @@
     if (w.kick) { const started = w.kick.step(Math.max(2, ms - (performance.now() - t0))); if ((!started || !w.kick.done()) && ms < 1e6) { w.ms += performance.now() - t0; return; } w.kick.end(); w.kick = null; }
     const post = aside(S), tone = post && post.tone, local = renderer.localClippingEnabled;
     if (w.clips) renderer.localClippingEnabled = true;   // as the scene sets it when drawn (scenes/grc.js cuts its pit so)
+    let sent = 0;
     while (w.i < w.list.length && performance.now() - t0 < ms) {
       const a = w.i, b = ms > 1e6 ? w.list.length : a < w.solo ? a + 1 : Math.min(w.list.length, a + w.n), t = performance.now();   // all at once when nothing is on screen to keep moving
       for (let i = a; i < b; i++) w.list[i].visible = true;
       renderer.render(S.scene, w.cam);
       for (let i = a; i < b; i++) w.list[i].visible = false;
       const dt = performance.now() - t; w.i = b; w.n = dt < 3 ? Math.min(512, w.n * 2) : dt > 9 ? Math.max(1, w.n >> 1) : w.n;
+      // A new program's first draw can be long work for the GPU: few at a time, as many as it keeps up with (build()).
+      if (a < w.solo && ms < 1e6 && !live() && ++sent >= w.solos) break;
     }
     if (post) { renderer.setRenderTarget(null); renderer.toneMapping = tone; }
     renderer.localClippingEnabled = local;
