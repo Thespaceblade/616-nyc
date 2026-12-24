@@ -690,6 +690,9 @@
     // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
     // Wait (without blocking) for the programs started on the driver's own threads.
     if (w.kick) { const started = w.kick.step(Math.max(2, ms - (performance.now() - t0))); if ((!started || !w.kick.done()) && ms < 1e6) { w.ms += performance.now() - t0; return; } w.kick.end(); w.kick = null; }
+    // Only a guess: built, with its programs compiled on the driver's threads, is as far as it goes without holding
+    // up the scene being watched. Its first draws (uploads, pipelines) are the GPU's own time: leave them for the flight.
+    if (guessed && eager === S.key && ms < 1e6 && !views.some(v => v.trip)) { S.costly = true; return; }
     // Frames are being shown: hand the GPU its next few first draws only once it is through the last ones, or the
     // frames queue up behind them (over a second, for a scene with many programs). How long it takes to answer when
     // it was given nothing extra (`base`, two to five frames depending on the machine) is what the rest is held to.
@@ -703,9 +706,6 @@
       else {
         // Someone waiting for this scene gets it sooner, at the price of a longer frame now and then.
         const over = took - (w.base = Math.min(w.base, took)), fast = views.some(v => v.trip);
-        // Only a guess, and even one at a time holds up the picture (a first visit, when the driver has none of
-        // it stored): leave the rest for the flight there. Built and compiled, it is most of the way.
-        if (over > 24 && w.solos === 1 && guessed && eager === S.key && !fast && (w.slow = (w.slow || 0) + 1) > 2) { S.costly = true; return; }
         w.solos = over < (fast ? 40 : 18) ? Math.min(24, fast ? w.solos * 2 : w.solos + 1) : over > (fast ? 120 : 45) ? Math.max(fast ? 2 : 1, w.solos >> 1) : w.solos;
       }
     } else if (paced && !w.base) return mark();
