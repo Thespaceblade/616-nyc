@@ -364,7 +364,7 @@
   }
   function rooftop(A,b,year,hk) {
     const r=seed(b.lot.x,b.lot.z), seat=roofSeat(b,hk);
-    if(!seat)return;
+    if(!seat)return null;
     const {x,z,y,rad}=seat, {st}=b.lot;
     const face=b.skin.faces.reduce((a,f)=>a.len>f.len?a:f,{len:0,nx:0,nz:1});
     const B=A.local({...face,x,z});
@@ -428,6 +428,96 @@
     } else {
       B('#814c37',0,y+1,0,1.4,2,.9);B('#b7a794',0,y+2,0,1.6,.19,1.1);
     }
+    return seat;
+  }
+
+  // What gathers on a big flat roof over the years, spread over whatever is left clear of the edges, the steps in the
+  // roof and the main equipment (rooftop): patched felt, vents and fans, condensers, skylights, runs of duct.
+  // Returns the number of parts used, for the scene's budget.
+  function roofClutter(A,b,year,hk,seat) {
+    const {lot,planes,tiers,rings,skin,dist}=b, r=seed(lot.x*1.7+3,lot.z*1.3-5), s=K.facade(lot.st).s, modern=s.cw || lot.y>=1960;
+    const face=skin.faces.reduce((a,f)=>a.len>f.len?a:f,{len:0,nx:0,nz:1}), level=[];
+    // A surveyed building: its flat roof planes, and the tiers that rise from them. Everything stays clear of the
+    // light courts and of whatever stands higher.
+    const raised=(top,own=[])=>{const over=own.slice();for(const [,hi,line] of tiers||[])if(hi>top+1)over.push(toPts(line));return over;};
+    for(const [,hi,...outline] of tiers||[]){const [ring,...courts]=outline.map(toPts);level.push({ring,y:hi*hk/10,over:raised(hi,courts)});}
+    if(planes) for(const p of planes) {
+      const ring=[];
+      for(let i=0;i<p.length;i+=3){ if(Math.abs(p[i+2]-p[2])>1){ring.length=0;break;} ring.push([p[i]/10,p[i+1]/10]); }
+      if(ring.length>2)level.push({ring,y:p[2]*hk/10,over:raised(p[2])});
+    } else if(rings.length===1) level.push({ring:lot.ring,y:lot.h});
+    const [ux,uz]=xy({...face,x:0,z:0},1,0), [vx,vz]=xy({...face,x:0,z:0},0,1);
+    let parts=0;
+    for(const {ring,y,over} of level) {
+      const size=Math.abs(area(ring));
+      if(y<5 || size<90)continue;
+      let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+      for(const [x,z] of ring){const u=x*ux+z*uz,v=x*vx+z*vz;u0=min(u0,u);u1=max(u1,u);v0=min(v0,v);v1=max(v1,v);}
+      const clear=(x,z)=>{
+        let d=Infinity;
+        const within=line=>{
+          let inside=false;
+          line.forEach(([a,c],i)=>{
+            const [e,f]=line[(i+1)%line.length],dx=e-a,dz=f-c;
+            if((c>z)!==(f>z) && x<a+dx*(z-c)/dz)inside=!inside;
+            const t=clamp(((x-a)*dx+(z-c)*dz)/(dx*dx+dz*dz||1),0,1);d=min(d,hypot(x-a-t*dx,z-c-t*dz));
+          });
+          return inside;
+        };
+        if(!within(ring))return -1;
+        if(over)for(const o of over)if(within(o))return -1;
+        if(seat && Math.abs(seat.y-y)<.6)d=min(d,hypot(x-seat.x,z-seat.z)-4.1);
+        return d;
+      };
+      // a loose grid square to the street front, wider on very big roofs
+      const step=Math.max(4.6,Math.sqrt(size)/7), most=min(dist<150?26:13,Math.round(size/38));
+      let left=most, big=size>1500?3:size>420?1+(size>850):0;
+      for(let u=u0+step*.5;u<u1 && left>0;u+=step)for(let v=v0+step*.5;v<v1 && left>0;v+=step){
+        const cu=u+(r()-.5)*step*.5,cv=v+(r()-.5)*step*.5,x=cu*ux+cv*vx,z=cu*uz+cv*vz,d=clear(x,z),k=r(),near=dist<170;
+        if(d<1)continue;
+        const B0=A.local({...face,x,z}),B=(...a)=>{parts++;B0(...a);};
+        if(big>0 && d>4.4 && k<.6){   // the big pieces: stair and lift houses, cooling towers, a screened plant deck
+          big--;
+          const q=r(),wall=s.brick?pick(['#7d5245','#8b7565','#6b5b52'],r):pick(['#9c9a93','#84888a','#b0ada3'],r);
+          if(q<.45){
+            const w=3.4+r()*2,h=2.7+r()*1.1;
+            B(wall,0,y+h/2,0,w,h,3.1);B(iron,0,y+h+.07,0,w+.22,.15,3.32);B('#4c555a',-w*.22,y+1.05,1.57,1,2.1,.07,'metal');
+            for(let i=0;i<4;i++)B(iron,w*.24,y+h*.55+i*.12,1.56,.7,.055,.07);
+          } else if(q<.78){
+            const zinc=pick(['#a9adaa','#8f9698','#b9b7ab'],r);
+            for(const o of [-1.35,1.35]){B(zinc,o,y+1.75,0,2.5,2.5,2.7,'metal');B('#3c4143',o,y+.75,0,2.52,.5,2.72,'metal');B(zinc,o,y+3.25,0,.98,.55,.98,'metal','pipe');B('#2c3032',o,y+3.54,0,.86,.04,.86,'metal','pipe');}
+            for(const o of [-2.5,0,2.5])B(iron,o,y+.25,0,.2,.5,2.8,'metal');
+          } else {
+            const w=6.4,zinc=pick(['#8b8f8e','#a5a294'],r);
+            for(const o of [-1,1]){B(zinc,0,y+1.1,o*2.3,w,2.2,.1,'metal');B(zinc,o*w/2,y+1.1,0,.1,2.2,4.6,'metal');}
+            for(let i=-1;i<=1;i++){B('#b2b4b0',i*1.9,y+.95,0,1.5,1.7,2.6,'metal');B('#33383a',i*1.9,y+1.83,.5,.5,.06,.5,'metal','pipe');}
+          }
+        } else if(k<.24 && d>2){            // patched or coated felt
+          const w=min(d*1.3,2+r()*4.5),q=min(d*1.1,1.5+r()*3);
+          B(pick(['#4b4a48','#5e5c58','#84837d','#a3a29b','#6b5a4e'],r),0,y+.035,0,w,.07,q);
+          if(near && r()<.5)B('#3a3937',w*.2,y+.055,q*.1,w*.4,.09,q*.45);
+        } else if(k<.44){            // soil stacks and vents
+          for(let i=0,n=1+floor(r()*3);i<n;i++){const h=.5+r()*.6;B(pick([iron,'#8d8f8c','#6f5a4c'],r),i*.55,y+h/2,(r()-.5)*.5,.085,h,.085,'metal','pipe');}
+        } else if(k<.58 && d>1.1){   // mushroom fan on its curb
+          const w=.34+r()*.22,zinc=pick(['#9a9c98','#b5b6b1','#7c8285'],r);
+          B('#6d6b66',0,y+.16,0,w*2.3,.32,w*2.3);B(zinc,0,y+.5,0,w*.8,.42,w*.8,'metal','pipe');B(zinc,0,y+.82,0,w*1.35,.3,w*1.35,'metal','cap');
+        } else if(k<(modern?.82:.68) && d>1.6){   // condensers, singly or in a row
+          const n=d>3.4 && r()<.6?3:d>2.4?2:1,zinc=pick(['#a7a9a4','#8c9092','#bdbdb5'],r);
+          B(iron,0,y+.1,0,n*1.45,.2,1.2);
+          for(let i=0;i<n;i++){const o=(i-(n-1)/2)*1.45;B(zinc,o,y+.72,0,1.22,1.05,1.02,'metal');B('#33383a',o,y+1.26,0,.42,.05,.42,'metal','pipe');if(near)B('#4a4f50',o,y+.66,.52,1.04,.72,.03,'metal');}
+        } else if(k<.9 && d>2.6){    // a run of duct on its sleepers, turned down into the roof at one end
+          const l=min(d*1.7,4+r()*7),w=.45+r()*.35,zinc=pick(['#a9aba7','#c0c0ba','#868b8d'],r),turn=r()<.5?0:1,at=(o,h,wd,hh,q,c,f)=>turn?B(c,0,h,o,q,hh,wd,f):B(c,o,h,0,wd,hh,q,f);
+          at(0,y+.32+w/2,l,w,w*1.15,zinc,'metal');at(l/2+w*.3,y+.2+w/2,w,.4+w,w*1.2,zinc,'metal');
+          for(let o=-l/2+.5;o<l/2;o+=2.2)at(o,y+.16,.12,.32,w*1.5,iron);
+          if(near)for(let o=-l/2+1.2;o<l/2;o+=1.2)at(o,y+.32+w/2,.05,w+.06,w*1.15+.06,'#7d817f','metal');
+        } else if(d>1.7){            // skylight, or a scuttle
+          if(r()<.55){B('#77746d',0,y+.18,0,1.9,.36,1.3);B('#6f8d9b',0,y+.42,0,1.78,.1,1.18,'glass');B(iron,0,y+.48,0,.05,.06,1.2,'metal');}
+          else {B('#5a5550',0,y+.3,0,1.05,.6,.85);B('#7e8280',0,y+.63,0,1.15,.07,.95,'metal');}
+        }
+        left--;
+      }
+    }
+    return parts;
   }
 
   function fireEscape(B,mid,fh,high,r) {
@@ -495,7 +585,7 @@
     const westSide=S.key==='kitchen'||S.key==='josie';
     let relief=folded?1020:5400, fronts=folded?55:210, stairs=folded?3:westSide?38:19;
     const stairBudget=stairs;
-    let parapets=folded?825:2500;
+    let parapets=folded?825:2500, clutter=folded?1200:9000;
     trim.sort((a,b)=>a.dist-b.dist);
     let step=0;
     for(const b of trim){
@@ -506,7 +596,8 @@
       const cap=s.cw?s.frame:pick(['#c4b69f','#a49a89','#867867','#b4aca2'],r);
       const cornice=s.brick && r()<.6?pick([iron,'#43534d','#52493f'],r):cap;
       A.near(dist<145);
-      if(r()<(folded && dist>115?.35:.93) && lot.h>6 && b!==ballRoof)rooftop(A,b,year,o.hk||1);
+      const seat=r()<(folded && dist>115?.35:.93) && lot.h>6 && b!==ballRoof ? rooftop(A,b,year,o.hk||1) : null;
+      if(clutter>0 && lot.h>6 && b!==ballRoof && (seat || !folded))clutter-=roofClutter(A,b,year,o.hk||1,seat);
       for(const f of faces) {
         const {len,high,low,bays}=f, mid=len/2, pitch=len/bays;
         if(high-low<1 || len<2.2)continue;
