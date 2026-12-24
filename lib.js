@@ -1392,11 +1392,11 @@ window.K = (() => {
       for(let i=roofStart;i<roof.p.length;i+=3)colors.push(tint.r,tint.g,tint.b);
       const lot={ x: cx, z: cz, h, y, ring: out, st, lod: !!m };
       lots.push(lot);
-      // Avoid placing procedural equipment on top of scanned roof structures.
+      // Avoid placing procedural equipment on top of scanned roof structures: the loose pieces go by the tiers instead.
       // The painted windows carry their own sills and lintels: street trim keeps cornices, piers and shops.
       const wallHex = fac && '#' + new T.Color().fromArray(fac.rgb).getHexString();
       const trimLook = fac && skin.faces ? { s: { ...STY[st], base: wallHex, ...(STY[st].piers ? { frame: wallHex } : null) }, panes: [] } : null;
-      if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
+      if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, planes: measured ? m[0] : null, tiers: measured && m[2] || null, rings, dist, rand });
     };
     for (let idx = 0; idx < D.b.length; idx++) { one(D.b[idx], idx); if ((idx & 15) === 15) yield; }
     const g = new T.Group();
