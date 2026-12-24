@@ -488,8 +488,15 @@
     }
     return !progs.length;
   }
-  function ahead(S, cam, objs) {
+  function ahead(S, cam, all) {
     if (!parallel()) return null;
+    // One object for each program three would tell apart (WebGLPrograms.getParameters: the material, and what it
+    // looks at in the object); the thousands that repeat them have nothing to compile.
+    const met = new Set(), objs = all.filter(o => {
+      const g = o.geometry, a = g ? g.attributes : {}, mo = g ? g.morphAttributes : {};
+      const k = [[].concat(o.material || []).map(m => m && m.uuid).join('+'), o.type, o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, o.receiveShadow, !!a.tangent, a.color ? a.color.itemSize : 0, !!a.uv2, (mo.position || []).length, (mo.normal || []).length, (mo.color || []).length, !!o.customDepthMaterial].join();
+      return !met.has(k) && met.add(k);
+    });
     let i = 0, n = 16, made = 0; const qs = [], read = [], seen = new Set(), t0 = performance.now();
     return {
       step(ms) {
@@ -508,7 +515,7 @@
           const part = objs.slice(i, j), t1 = performance.now(); i = j;
           const q = quiet(() => compileOnly(S, cam, part), [S.scene]);
           if (q) { qs.push(q); made += q.n; read.push(...q.progs); }
-          const dt = performance.now() - t1; n = dt < 2 ? Math.min(2048, n * 2) : dt > 5 ? Math.max(1, n >> 1) : n;
+          const dt = performance.now() - t1; n = dt < 2 ? Math.min(2048, n * 2) : dt > 5 ? Math.max(16, n >> 1) : n;   // a step costs much the same for one object as for many: smaller ones only take longer
         }
         if (i < objs.length) return false;
         return readUniforms(read, Math.max(1, ms - (performance.now() - t)), performance.now() - t0 > 20000);
@@ -690,6 +697,9 @@
     // screen (or, for a scene that finishes its own colour, an sRGB target with tone mapping): match that.
     // Wait (without blocking) for the programs started on the driver's own threads.
     if (w.kick) { const started = w.kick.step(Math.max(2, ms - (performance.now() - t0))); if ((!started || !w.kick.done()) && ms < 1e6) { w.ms += performance.now() - t0; return; } w.kick.end(); w.kick = null; }
+    // Only a guess: built, with its programs compiled on the driver's threads, is as far as it goes without holding
+    // up the scene being watched. Its first draws (uploads, pipelines) are the GPU's own time: leave them for the flight.
+    if (guessed && eager === S.key && ms < 1e6 && !views.some(v => v.trip)) { S.costly = true; return; }
     // Frames are being shown: hand the GPU its next few first draws only once it is through the last ones, or the
     // frames queue up behind them (over a second, for a scene with many programs). How long it takes to answer when
     // it was given nothing extra (`base`, two to five frames depending on the machine) is what the rest is held to.
@@ -703,9 +713,6 @@
       else {
         // Someone waiting for this scene gets it sooner, at the price of a longer frame now and then.
         const over = took - (w.base = Math.min(w.base, took)), fast = views.some(v => v.trip);
-        // Only a guess, and even one at a time holds up the picture (a first visit, when the driver has none of
-        // it stored): leave the rest for the flight there. Built and compiled, it is most of the way.
-        if (over > 24 && w.solos === 1 && guessed && eager === S.key && !fast && (w.slow = (w.slow || 0) + 1) > 2) { S.costly = true; return; }
         w.solos = over < (fast ? 40 : 18) ? Math.min(24, fast ? w.solos * 2 : w.solos + 1) : over > (fast ? 120 : 45) ? Math.max(fast ? 2 : 1, w.solos >> 1) : w.solos;
       }
     } else if (paced && !w.base) return mark();
