@@ -208,32 +208,58 @@ window.L = (() => {
   }
 
   // ---------------- Chitauri portal
+  // A hole in the sky: black space and its stars seen through it (placed by the direction looked in, so they stay
+  // put far behind the opening as the camera moves), a torn edge of blue-white energy, and cloud dragged round it.
   function portal(S, x, y, z, r, o = {}) {
-    const m = new T.ShaderMaterial({
-      transparent: true, depthWrite: false, side: T.DoubleSide, fog: false,
-      uniforms: { t: { value: 0 }, rim: { value: C(o.rim || '#9fd0ff') } },
-      vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform float t;uniform vec3 rim;varying vec2 u;
-        float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-        float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
-        void main(){vec2 p=u*2.-1.;float r=length(p);if(r>1.)discard;float a=atan(p.y,p.x);
-        float sw=fb(vec2(a*2.+r*5.-t*.25,r*7.-t*.4));float sw2=fb(vec2(a*3.-r*3.+t*.15,r*4.));
-        vec3 space=vec3(.005,.01,.03)+vec3(.7,.8,1.)*step(.995,h(floor(p*180.)))*(1.-r);
-        float ring=smoothstep(.45,1.,r);vec3 cl=mix(vec3(.05,.08,.18),rim,sw)*ring*(.6+sw2*1.6);
-        vec3 col=space+cl+rim*pow(ring,5.)*1.4;float al=smoothstep(1.,.82,r)*(.75+ring*.25);
-        gl_FragColor=vec4(col,al);${OUT}}`
+    const g = new T.Group(); g.name = 'Portal'; g.position.set(x, y, z); g.rotation.x = (o.rx ?? Math.PI / 2) - Math.PI / 2; S.add(g);
+    const time = { value: 0 }, rim = { value: C(o.rim || '#2f86ff') };
+    const VS = 'varying vec2 u;varying vec3 w;void main(){u=position.xz;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}';
+    // Noise on a strip that closes on itself: x runs round the opening (n cells to a turn), y outwards.
+    const FS = `uniform float t,R;uniform vec3 rim;varying vec2 u;varying vec3 w;
+      float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.7);}
+      float n(vec2 p,float k){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.x,k),b=mod(i.x+1.,k);return mix(mix(h(vec2(a,i.y)),h(vec2(b,i.y)),f.x),mix(h(vec2(a,i.y+1.)),h(vec2(b,i.y+1.)),f.x),f.y);}
+      float fb(vec2 p,float k){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p,k);p=p*2.+vec2(0.,7.3);k*=2.;a*=.5;}return s;}
+      float turn(vec2 p){return atan(p.y,p.x)/6.2831853+.5;}
+      float edge(float a){return 1.+.2*(fb(vec2(a*7.+t*.05,t*.16),7.)-.5)+.17*(fb(vec2(a*26.-t*.3,t*.4),26.)-.5);}`;
+    const mesh = (geo, frag, opt) => { const m = new T.Mesh(geo, new T.ShaderMaterial({ side: T.DoubleSide, fog: false, uniforms: { t: time, R: { value: r }, rim, ...(opt.u || {}) }, vertexShader: VS, fragmentShader: FS + frag, ...opt.m })); m.userData.noBatch = true; g.add(m); return m; };
+    const flat = (a, b, lift) => { const q = new T.RingGeometry(a, b, 128, 14).rotateX(-Math.PI / 2), v = q.attributes.position; if (lift) for (let i = 0; i < v.count; i++) v.setY(i, lift(Math.hypot(v.getX(i), v.getZ(i)) / r)); return q; };
+    // Space. Solid, and it writes its depth, so the air between is counted to the opening and not to the sky.
+    mesh(new T.CircleGeometry(r * 1.12, 128).rotateX(-Math.PI / 2), `
+      float stars(vec3 d,float k){vec3 q=d*k,i=floor(q),f=fract(q)-.5;float a=h(i.xy+i.z*17.3),b=h(i.yz+i.x*9.7),c=h(i.zx+i.y*5.1);
+        if(a<.9)return 0.;vec3 o=(vec3(b,c,fract(a*91.))-.5)*.6;float s=length(f-o),e=max(fwidth(q.x)+fwidth(q.y),.03);return smoothstep(e*.75+.04,0.,s)*(.15+1.8*b*b*b);}
+      void main(){float q=length(u)/R,a=turn(u);if(q>edge(a))discard;
+        vec3 d=normalize(w-cameraPosition);
+        float cloud=fb(d.xz*3.1+7.,512.)*fb(d.zy*5.3+3.,512.);
+        vec3 c=vec3(.0015,.003,.009)+vec3(.05,.12,.34)*pow(cloud*1.9,3.)*.5;
+        c+=vec3(.8,.9,1.)*(stars(d,120.)*1.3+stars(d+3.,210.)*.7);
+        // light from the torn edge falls a little way in
+        c+=rim*pow(smoothstep(.62,1.,q),3.)*(.12+.5*fb(vec2(a*16.+log(q+.01)*5.+t*.2,q*7.-t*.5),16.));
+        c+=vec3(.55,.8,1.)*(exp(-q*q*900.)*1.6+exp(-q*13.)*.3);   // where the beam goes in
+        gl_FragColor=vec4(c,1.);${OUT}}`, { m: { depthWrite: true } });
+    // The torn edge: filaments drawn out along the turn, hottest right at the opening.
+    const lip = mesh(flat(r * .7, r * 1.75, k => -7 * Math.exp(-(k - 1) * (k - 1) * 9)), `
+      void main(){float q=length(u)/R,a=turn(u),e=edge(a),k=q/e,s=a+.34*log(q);
+        float f=fb(vec2(s*18.+t*.12,q*4.-t*.35),18.),g=fb(vec2(s*52.-t*.2,q*9.-t*.7),52.);
+        float reach=.12+.75*pow(fb(vec2(s*13.-t*.08,t*.22),13.),2.);
+        float out1=smoothstep(1.+reach,1.,k)*step(1.,k),in1=smoothstep(.74,1.,k)*step(k,1.);
+        float hot=exp(-abs(k-1.)*30.)*smoothstep(.22,.7,g),wisp=(out1*1.1+in1*in1*.8)*smoothstep(.34,.7,f*.6+g*.4),haze=exp(-max(k-1.,0.)*5.)*step(1.,k)*smoothstep(1.75,1.4,k)*.34;
+        vec3 c=mix(rim*1.15,vec3(.72,.88,1.),clamp(hot*.95+wisp*g*.35,0.,1.));
+        c*=1.+hot*.55;hot=max(hot,haze*.77);
+        float al=clamp(hot*1.3+wisp*.9,0.,1.);gl_FragColor=vec4(c,al);${OUT}}`, { m: { transparent: true, depthWrite: false } });
+    lip.renderOrder = 3;
+    // Cloud pulled round it, in three sheets that sink towards the opening.
+    [[0, 11, .9], [22, 17, .75], [46, 23, .6]].forEach(([up, seed, amount], i) => {
+      const c = mesh(flat(r * 1.02, r * (4.6 - i * .5), k => up * .6 + 34 * (1 - Math.exp(-(k - 1) * .9)) - 6), `uniform float seed,amount;
+        void main(){float q=length(u)/R,a=turn(u),lq=log(q),s=a+.2*lq-t*.004*(1.+1.4/q);
+          float d=fb(vec2(s*17.,lq*2.7+seed-t*.012),17.),f=fb(vec2(s*58.,lq*9.+seed),58.);
+          float m=smoothstep(1.03,1.3,q)*smoothstep(${(4.5 - i * .5).toFixed(1)},1.9,q),v=smoothstep(.42,.68,d*.74+f*.34);
+          float lit=smoothstep(.3,.75,fb(vec2(s*17.+.4,lq*2.7+seed+.3-t*.012),17.)*.7+f*.35);
+          vec3 c=mix(vec3(.10,.13,.19),vec3(.56,.61,.68),lit)+rim*.7*exp(-(q-1.)*3.);
+          gl_FragColor=vec4(c,v*m*amount);${OUT}}`, { u: { seed: { value: seed }, amount: { value: amount } }, m: { transparent: true, depthWrite: false } });
+      c.renderOrder = 2 - i;
     });
-    const d = new T.Mesh(new T.CircleGeometry(r, 64), m); d.receiveShadow=true; d.position.set(x, y, z); d.rotation.x = o.rx ?? Math.PI / 2 * .78;
-    S.add(d); S.up(t => { m.uniforms.t.value = t; });
-    glow(S, o.rim || '#9fd0ff', r * 3.4, x, y, z, .35);
-    const R = rng(77), pts = [];
-    for (let i = 0; i < 260; i++) { const a = R() * 6.283, rr = r * (1 + R() * .7); pts.push([Math.cos(a) * rr, (R() - .5) * 20, Math.sin(a) * rr]); }
-    const cg = new T.BufferGeometry(); cg.setAttribute('position', new T.Float32BufferAttribute(pts.flat(), 3));
-    const cl = new T.Points(cg, new T.PointsMaterial({ map: K.smokeTex, color: o.cloud || '#7b8797', size: 90, transparent: true, opacity: .35, depthWrite: false }));
-    cl.position.set(x, y, z); cl.rotation.x = d.rotation.x - Math.PI / 2; S.add(cl);
-    S.up(t => { cl.rotation.y = t * .03; });
-    return d;
+    S.up(t => { time.value = t; });
+    return g;
   }
 
   // ---------------- Leviathan
