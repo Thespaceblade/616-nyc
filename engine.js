@@ -354,8 +354,8 @@
   // Build a scene ahead of the flight that will need it.
   // With `ready`, its first frames are also drawn out of sight, a few milliseconds a frame, while nothing is
   // flying (map.js asks for this when the pointer rests on an event).
-  let eager = null, line = [];
-  function warm(key, ready) { if (!SC[key]) return; if (ready) eager = key; if (!built.has(key)) produce(key).catch(() => {}); }
+  let eager = null, guessed = false, line = [];   // guessed: from the line below, not from the pointer
+  function warm(key, ready, guess) { if (!SC[key]) return; if (ready) { eager = key; guessed = !!guess; } if (!built.has(key)) produce(key).catch(() => {}); }
   // The scenes likely to be asked for next (map.js: the next and previous events), made ready one after the other
   // while a scene is being looked at and nothing else is going on. A new list replaces what is left of the old one.
   function next(keys) { line = keys.filter(k => SC[k]); }
@@ -363,7 +363,7 @@
   function queue() {
     if (eager || !line.length || document.hidden || staging.some(w => views.some(v => v.S === w.S)) || building.size || performance.now() - touched < 250 || views.some(v => v.trip || v.state === 'loading')) return;
     const k = line[0], S = built.get(k);
-    if (S && S.drawn) line.shift(); else warm(k, true);
+    if (S && (S.drawn || S.costly)) line.shift(); else warm(k, true, true);
   }
   // Hand the picture to another scene at the same pose; the old one fades out over it.
   function swap(v, S) {
@@ -703,6 +703,9 @@
       else {
         // Someone waiting for this scene gets it sooner, at the price of a longer frame now and then.
         const over = took - (w.base = Math.min(w.base, took)), fast = views.some(v => v.trip);
+        // Only a guess, and even one at a time holds up the picture (a first visit, when the driver has none of
+        // it stored): leave the rest for the flight there. Built and compiled, it is most of the way.
+        if (over > 24 && w.solos === 1 && guessed && eager === S.key && !fast && (w.slow = (w.slow || 0) + 1) > 2) { S.costly = true; return; }
         w.solos = over < (fast ? 40 : 18) ? Math.min(24, fast ? w.solos * 2 : w.solos + 1) : over > (fast ? 120 : 45) ? Math.max(fast ? 2 : 1, w.solos >> 1) : w.solos;
       }
     } else if (paced && !w.base) return mark();
@@ -1111,7 +1114,7 @@
     let busy = staging.some(w => w.kick) || views.some(v => v.trip || v.state === 'loading');
     if (staging.length) stage(6);
     queue();
-    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) { prime(S, 8); busy = true; } else if (S) eager = null; }
+    if (eager && !views.some(v => v.trip)) { const S = built.get(eager); if (S && !S.drawn) { prime(S, 8); busy = true; } else if (S) eager = null; if (S && S.costly && guessed) eager = null; }
     if (!busy) window.LOOK?.govern();
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     for (const v of views) {
