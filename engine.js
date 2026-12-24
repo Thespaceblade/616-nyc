@@ -361,7 +361,7 @@
   function next(keys) { line = keys.filter(k => SC[k]); }
   let touched = 0; for (const e of ['pointerdown', 'pointermove', 'wheel']) addEventListener(e, () => { touched = performance.now(); }, { passive: true });
   function queue() {
-    if (eager || !line.length || document.hidden || staging.length || building.size || performance.now() - touched < 250 || views.some(v => v.trip || v.state === 'loading')) return;
+    if (eager || !line.length || document.hidden || staging.some(w => views.some(v => v.S === w.S)) || building.size || performance.now() - touched < 250 || views.some(v => v.trip || v.state === 'loading')) return;
     const k = line[0], S = built.get(k);
     if (S && S.drawn) line.shift(); else warm(k, true);
   }
@@ -691,16 +691,21 @@
     // Wait (without blocking) for the programs started on the driver's own threads.
     if (w.kick) { const started = w.kick.step(Math.max(2, ms - (performance.now() - t0))); if ((!started || !w.kick.done()) && ms < 1e6) { w.ms += performance.now() - t0; return; } w.kick.end(); w.kick = null; }
     // Frames are being shown: hand the GPU its next few first draws only once it is through the last ones, or the
-    // frames queue up behind them (over a second, for a scene with many programs).
+    // frames queue up behind them (over a second, for a scene with many programs). How long it takes to answer when
+    // it was given nothing extra (`base`, two to five frames depending on the machine) is what the rest is held to.
     const gl = renderer.getContext(), paced = ms < 1e6 && live() && !!gl.fenceSync && w.i < w.solo;
+    const mark = () => { w.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); w.sent = performance.now(); gl.flush(); };
     if (paced && w.fence) {
       const took = performance.now() - w.sent;
       if (gl.getSyncParameter(w.fence, gl.SYNC_STATUS) !== gl.SIGNALED && took < 5000 && !gl.isContextLost()) return;
       gl.deleteSync(w.fence); w.fence = null;
-      // Someone waiting for this scene gets it sooner, at the price of a longer frame now and then.
-      const fast = views.some(v => v.trip);
-      w.solos = took < (fast ? 70 : 24) ? Math.min(16, w.solos * 2) : took > (fast ? 150 : 45) ? Math.max(fast ? 2 : 1, w.solos >> 1) : w.solos;
-    }
+      if (!w.base) w.base = took;
+      else {
+        // Someone waiting for this scene gets it sooner, at the price of a longer frame now and then.
+        const over = took - (w.base = Math.min(w.base, took)), fast = views.some(v => v.trip);
+        w.solos = over < (fast ? 40 : 18) ? Math.min(24, fast ? w.solos * 2 : w.solos + 1) : over > (fast ? 120 : 45) ? Math.max(fast ? 2 : 1, w.solos >> 1) : w.solos;
+      }
+    } else if (paced && !w.base) return mark();
     const post = aside(S), tone = post && post.tone, local = renderer.localClippingEnabled;
     if (w.clips) renderer.localClippingEnabled = true;   // as the scene sets it when drawn (scenes/grc.js cuts its pit so)
     let sent = 0;
@@ -716,7 +721,7 @@
     if (post) { renderer.setRenderTarget(null); renderer.toneMapping = tone; }
     renderer.localClippingEnabled = local;
     w.ms += performance.now() - t0;
-    if (paced && sent) { w.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); w.sent = performance.now(); gl.flush(); }
+    if (paced && sent) mark();
     if (w.i < w.list.length) return;
     if (w.fence) { gl.deleteSync(w.fence); w.fence = null; }
     unprime(S);
