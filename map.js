@@ -86,10 +86,13 @@
   const lean = ev => {
     const a = ev.target.closest && ev.target.closest('[data-id], [data-href], a[href^="#"]'); clearTimeout(intent);
     const id = a && (a.dataset.id || a.dataset.href || a.getAttribute('href').slice(1));
-    if (id && id !== view.key && UI.hasScene(id)) intent = setTimeout(() => N.warm(id, true), ev.type === 'pointerdown' ? 0 : 180);
+    if (id && id !== view.key && UI.hasScene(id)) intent = setTimeout(() => N.warm(id, true), ev.type === 'pointerdown' ? 0 : 60);
   };
   if (matchMedia('(hover: hover)').matches) document.addEventListener('pointerover', lean);
   document.addEventListener('pointerdown', lean);
+  // Two more scenes in memory is fine on a computer, not on a phone or a metered connection.
+  const roomy = !narrow.matches && (navigator.deviceMemory || 8) > 4 && !navigator.connection?.saveData;
+  let after = 0;
   function route() {
     const id = location.hash.slice(1), e = E.find(x => x.id === id);
     strip.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.id === id));
@@ -97,12 +100,20 @@
       panel.innerHTML = copy(e); panel.hidden = false; back.hidden = false; flyRow.hidden = true; setOpen(open);
       travel(id);
       // Previous and Next are the likely next stops: have their scene code in the cache.
-      const i = E.indexOf(e); setTimeout(() => [E[i + 1] || E[0], E[i - 1] || E[E.length - 1]].forEach(n => N.soon?.(n.id)), 3000);
+      const i = E.indexOf(e), beside = [E[i + 1] || E[0], E[i - 1] || E[E.length - 1]].map(n => n.id);
+      clearTimeout(after); N.next([]);
+      after = setTimeout(() => { beside.forEach(id => N.soon?.(id)); if (roomy) N.next(beside.filter(UI.hasScene)); }, 2500);
       strip.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
     } else {
+      clearTimeout(after); N.next([]);
       panel.hidden = true; back.hidden = true; flyRow.hidden = false;
       N.travel(view, 'today');
       setFly('city');
+      // Over the city: the first few events in sight on the timeline.
+      if (roomy) after = setTimeout(() => {
+        const s = strip.getBoundingClientRect(), seen = [...strip.children].filter(a => { const r = a.getBoundingClientRect(); return r.left >= s.left - 4 && r.right <= Math.min(s.right, innerWidth) + 4; });
+        N.next(seen.map(a => a.dataset.id).filter(UI.hasScene).slice(0, 3));
+      }, 4000);
     }
   }
   back.addEventListener('click', () => { history.pushState(null, '', location.pathname); route(); });
