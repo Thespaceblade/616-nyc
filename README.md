@@ -1,8 +1,24 @@
-# 616 NYC
+<h1 align="center">616 NYC</h1>
 
-An unofficial fan anthology of the MCU's New York: every event from 1943 to the present, each staged as a looping 3D diorama on a model of the real city.
+<p align="center">Every time the MCU came to New York, rebuilt in 3D on a model of the real city.</p>
 
-Live at **https://616nyc.jasonindata.com** (Azure Static Web Apps, deployed from `main`).
+<p align="center">
+  <a href="https://616nyc.jasonindata.com"><b>Explore it live</b></a> &nbsp;&middot;&nbsp;
+  <a href="https://616nyc.jasonindata.com/map.html"><b>Open the map</b></a>
+</p>
+
+<a href="https://616nyc.jasonindata.com"><img src=".github/images/avengers-tower.jpg" width="100%" alt="616 NYC"></a>
+
+An unofficial fan anthology: 23 events, from Project Rebirth in 1943 to the Incursion over Lower Manhattan, each a looping 3D diorama. The city underneath is built from NYC Open Data, over a million buildings of it.
+
+<p align="center">
+  <img src=".github/images/battle.jpg" width="48%" alt="The Battle of New York">
+  <img src=".github/images/liberty.jpg" width="48%" alt="The Statue of Liberty, No Way Home">
+</p>
+<p align="center">
+  <img src=".github/images/incursion.jpg" width="48%" alt="The Incursion">
+  <img src=".github/images/map.jpg" width="48%" alt="The city map">
+</p>
 
 ## Layout
 
