@@ -165,14 +165,14 @@ window.SC = (() => {
     await pause();
     S.label('Stark Tower', met[0], 300, met[1]);
     S.label('Chitauri portal', pc[0], pc[1] + 40, pc[2]);
-    for (const [name, x, y, z] of mid.anchors.labels) S.label(name, ...mid.at([x, y, z]));
+    if (!(K.still && heist)) for (const [name, x, y, z] of mid.anchors.labels) S.label(name, ...mid.at([x, y, z]));   // (they pile up on the heist still's sight line)
     if (!heist) { S.labelObj('Leviathan', lev, 18); }
     else {
       const lob = mg(met, 0, -30); glow(S, '#5fc8ff', 22, lob[0], 5, lob[1], 1); const pl = new T.PointLight('#5fc8ff', 4, 80); pl.position.set(lob[0], 6, lob[1]); S.add(pl);
       S.label('Tesseract case slides to Loki', lob[0], 10, lob[1]);
       const qa = mg(gct, -150, -120);
       for (let k = 0; k < 3; k++) streak(S, (t, v) => { const a = t * 2 + k * 2.1; v.set(qa[0] + Math.cos(a) * (6 + k * 2), ((t * 30 + k * 40) % 120), qa[1] + Math.sin(a) * (6 + k * 2)); }, k === 1 ? '#ff6a5a' : '#f4fbff', 30);
-      S.label('Quantum arrivals, 2023', qa[0], 130, qa[1]);
+      if (!K.still) S.label('Quantum arrivals, 2023', qa[0], 130, qa[1]);
     }
     if (!heist) {
       // The circle shot: the six Avengers back to back on the viaduct deck in front of the terminal, at real scale,
@@ -194,7 +194,50 @@ window.SC = (() => {
       S.still = 28; S.cam = cam(fr(-2.5, 2.4, -7.5), fr(2, 7, 30), 60); S.orbit = { az: [-.5, .5], dist: [.45, 1.05], polar: [1.05, Math.PI * .62] };
       if (window.STK) { await pause(); battleStill(S, fr, deckY); STK.hold(S); }
     }
+    if (K.still && heist) {
+      const hf = (x, y, z) => { const q = mg(met, x, z); return [q[0], y, q[1]]; };
+      // The still: the four from 2023 have just arrived on Park Avenue below 42nd Street and are looking up it,
+      // past Grand Central, at Stark Tower with the portal open over the roof and a Leviathan coming round the tower.
+      S.frameAt = hf; S.still = 6; S.swing = 0; S.maxPolar = Math.PI * .86; S.camPlanned = true;
+      { const so = S.solid; if (so) S.solid = (x, z) => { const h = so(x, z); return h < 3 ? 0 : h; }; S.camFloor = .4; }   // the camera is at knee height on the roadway
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? cam(hf(4.3, .6, -351.6), hf(2.2, 96, -176), 86) : cam(hf(3.4, .55, -351.6), hf(1.7, 95.3, -175.8), 76);   // aimed at the tower's roof; the target is half way there
+      S.orbit = { az: [-.25, .25], dist: [.97, 1.04], polar: [1.75, 2.3] };
+      if (window.STK && window.CH) { await pause(); heistStill(S, hf); }
+    }
     const h = mg(met, -700, -900); S.hero = cam([h[0], 260, h[1]], [t[0], 220, t[1]], 40);
+  }
+  // Park Avenue at 40th Street for the heist's still. Frame: x east, z north toward the tower (metres from it), y up.
+  function heistStill(S, hf) {
+    const o = hf(0, 0, 0), n = hf(0, 0, 1), ry = Math.atan2(n[0] - o[0], n[2] - o[2]), PI = Math.PI;
+    const fig = (kind, x, z, o2) => { const q = hf(x, 0, z); try { return CH.figure(S, kind, q[0], q[2], { y: .12, ry, ...o2 }); } catch (e) { return null; } };
+    // Rogers in the suit, Banner as the Hulk, and two in plain dark clothes for Stark and Lang (characters.js has no
+    // figure of either out of armour): its civilians, as they are.
+    const team = [fig('civilian', 1.9, -348.6, { pose: 'stand', outfit: 'tailored', build: 'average', ry: ry + .2 }), fig('cap', 3.5, -348.9, { pose: 'stand', ry: ry - .05 }),
+      fig('civilian', 5.0, -348.4, { pose: 'watch', outfit: 'student', build: 'slim', ry: ry - .2 }), fig('hulk', 6.9, -346.6, { pose: 'stand', ry: ry - .3 })];
+    const p = hf(1.2, 2.5, -348.6); S.label('Arrived from 2023', ...p);
+    const k = STK.kit(S, { seed: 2023 }), rnd = k.rnd;
+    k.push(o[0], .1, o[2], ry);
+    // the avenue as the invasion has left it: scorched and cracked, glass and masonry down from the towers
+    for (const [x, z, r] of [[-6, -338, 3], [9, -330, 2.4], [-2, -322, 2.8], [5, -343, 1.4], [-12, -350, 2.2], [3, -306, 3.2]]) { k.disc('#151517', x, z, r * .5, .03); for (let i = 0; i < 7; i++) k.crack(x, z, r * 1.3 + rnd(2.5), i * .9 + rnd(.4)); k.rubble(x, z, r, 26, undefined, { heap: .2, big: 1, bars: 3 }); }
+    k.rubble(11.5, -345, 2.4, 40, undefined, { big: 1.4, bars: 4 }); k.rubble(-9.5, -344, 2, 30, undefined, { big: 1.1 });
+    k.shards(2, -345, 6, 120); k.shards(-6, -336, 5, 80); k.papers(2, -342, 10, 60); k.papers(0, -325, 12, 50);
+    k.car(-4.6, -343.5, .5, { type: 'taxi', wreck: 1 }); k.car(-9.5, -335, 2.2, { type: 'sedan', wreck: 1, col: '#3a4658' }); k.car(10.8, -338.5, -.35, { type: 'police', wreck: 1 });
+    k.car(-1.5, -331, 1.3, { type: 'suv', wreck: 1, col: '#1d1e20' }); k.car(7.5, -327, .1, { type: 'bus', wreck: 1 }); k.car(-11, -324, 3.3, { type: 'taxi', wreck: 1 }); k.car(1.5, -312, 1.9, { type: 'van', wreck: 1, col: '#d9d6cc' });
+    k.hydrant(13.2, -349); k.signpost(13.4, -346.5, PI / 2, '#1f6a3a'); k.bin(13.3, -343.8); k.newsbox(13.4, -341.5, -PI / 2, '#b3261e'); k.mailbox(-14.2, -347, PI / 2);
+    k.push(8.5, 0, -349.8, .4, 1, 0, 1.45); k.lamp(0, 0, 0, 7.5, '#2b3a33'); k.pop();
+    k.jersey(-13, -340, .2); k.barrier(12.4, -334, .3, 'nypd'); k.trafficCone(6.4, -345.6); k.trafficCone(0.4, -346.4);
+    k.pop();
+    for (const [x, z, h] of [[-8, -334, 26], [9, -326, 34], [-2, -300, 40]]) { const q = hf(x, 1, z); k.plume(q[0], q[1], q[2], h, { n: 14, size: 2.6, shade: .16, wind: [.25, .12] }); }
+    const d = hf(0, 0, -335); k.dust(d[0], d[2], 14, 16, { y: .8, h: 3, size: 5, shade: .6, alpha: .14 });
+    // New Yorkers getting off the avenue, two officers waving them on
+    const P = (x, z, a, o2) => { const q = hf(x, 0, z); return k.person(q[0], q[2], ry + a, { y: .12, lod: 1, ...o2 }); };
+    P(-3.2, -346.2, 2.6, { pose: 'run' }); P(-7.4, -347.5, 2.9, { pose: 'run' }); P(11.6, -347.2, 3.4, { pose: 'run' }); P(9.4, -343, 2.2, { pose: 'crouch' });
+    P(-11.8, -342.6, 1.4, { pose: 'crouch' }); P(-6.2, -340.4, 3.1, { pose: 'run' }); P(12.6, -340, -1.4, { pose: 'gesture', role: 'cop' }); P(-12.8, -337, 1.6, { pose: 'gesture', role: 'cop' });
+    P(4, -335, 3, { pose: 'run' }); P(-2, -328, 2.8, { pose: 'run' }); P(7, -320, 3.3, { pose: 'run' });
+    k.finish('Heist street, still');
+    const was = S.onStill; S.onStill = t => { was && was(t); team.forEach((f, i) => { if (f && f.rig && f.rig.head) f.rig.head.rotation.x = i === 3 ? -.42 : -.5; }); };
+    STK.hold(S);
   }
   // The bridge deck at the frozen moment: what the invasion has left on it, and who is still there.
   // Frame: x across the deck (east +), y above the deck, z south along the bridge from the Avengers.
