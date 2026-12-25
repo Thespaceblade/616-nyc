@@ -541,7 +541,8 @@
     const toU = V(ux - DOME[0], 0, uz - DOME[1]).normalize(), side = V(-toU.z, 0, toU.x);
     const GC = V(DOME[0] + toU.x * 8, 0, DOME[1] + toU.z * 8);                    // the court where they make their stand
     const POND = [DOME[0] - toU.x * 13, DOME[1] - toU.z * 13];
-    const KAZ = 2.61, KID = PO(KAZ, 77), KD = PO(KAZ, 71.2), IMK = PO(KAZ, 80.4);   // the boy, his drone, Iron Man
+    // the boy, his drone, Iron Man (the still turns the three round, so Iron Man and the boy face the plaza and the Unisphere stands behind them)
+    const KAZ = 2.61, KID = K.still ? PO(KAZ + .012, 81.5) : PO(KAZ, 77), KD = K.still ? PO(KAZ + .022, 83.8) : PO(KAZ, 71.2), IMK = K.still ? PO(KAZ - .01, 79.3) : PO(KAZ, 80.4);
     const KCAM = PO(KAZ + .042, 88.5, 1.55), KAIM = PO(KAZ - .006, 75.5, 1.3);
 
     await SC._h.pause();
@@ -1015,7 +1016,9 @@
     const wing = (t, back, sideOff, upOff) => { const a = imAt(t), b = imAt(t - .1), sd = V(a.x - b.x, 0, a.z - b.z).normalize(), o = V(a.x - ux, 0, a.z - uz).normalize(), w = V(-sd.z, 0, sd.x); if (w.dot(o) > 0) w.negate(); return a.addScaledVector(sd, -back).addScaledVector(w, sideOff).add(V(0, upOff, 0)); };
     for (const t of [0, 1.5, 3, 4.5, 6, 7.1]) wk.push([t, wing(t, 4.2, -1.4, 1.6)]);
     wk.push([8.4, imAt(7.4).add(V(0, 7, 0))]);
-    wk.push([9.6, PO(-3.05, 108, 42)], [12.2, PO(-3.5, 98, 38)]);
+    // (the still stands War Machine on the plaza a few strides from Iron Man, gun on a second drone)
+    const WMS = PO(KAZ - .029, 79.1), WD = PO(KAZ - .09, 87.5, 4.5), stillShots = [];
+    if (K.still) wk.push([9.6, WMS, 1], [12.2, WMS, 1]); else wk.push([9.6, PO(-3.05, 108, 42)], [12.2, PO(-3.5, 98, 38)]);
     for (const t of [15.6, 17.1, 18.6, 20.1, 21.6]) wk.push([t, imAt(t - 1.5).add(V(0, 4, 0))]);
     await SC._h.pause();
     // wingman for the tracking shot: War Machine closes up on Iron Man's outside shoulder
@@ -1127,6 +1130,12 @@
       o.alive = true; o.pose = 'hover'; o.blink = 0; o.half = null; o.pitch = o.roll = 0;
       o.pos.copy(kSky).lerp(V(KD.x, DY, KD.z), sm(3.5, 7, T)); o.yaw = Math.atan2(KID.x - KD.x, KID.z - KD.z); o.fire = null;
     } });
+    // the still: more of them over this side of the plaza, firing into the crowd as it runs
+    if (K.still) [[-.09, 87.5, 3.3, 'navy', null], [.06, 62, 3.8, 'marine', [-.05, 84]], [.12, 58, 6.5, 'army', [.2, 84]], [-.03, 56, 8, 'air', [-.2, 80]], [.24, 70, 2.6, 'navy', [.12, 90]], [-.14, 64, 5, 'army', [-.12, 90]]].forEach(([da, r, y, type, tg], k) => {
+      const p = PO(KAZ + da, r, DY + y), aim = tg ? PO(KAZ + tg[0], tg[1], .2) : WMS.clone().setY(1.4);
+      stillShots.push([p, aim]);
+      drones.push({ type, die: 99 + k, f(T, o) { o.alive = true; o.pose = 'hover'; o.blink = 0; o.half = null; o.pitch = .12; o.roll = (k % 2 ? 1 : -1) * .08; o.pos.copy(p); o.yaw = Math.atan2(aim.x - p.x, aim.z - p.z); o.fire = aim; } });
+    });
     await SC._h.pause();
     // drones still on Hammer's stage, firing into the seats
     stagePads.filter((_, i) => i % 7 === 3).forEach((p, k) => drones.push({ type: types[k % 4] === 'air' ? 'navy' : types[k % 4], die: 62 + k * .7, f(T, o) {
@@ -1318,6 +1327,7 @@
         LOD.forEach(([c], l) => { banksC[l][NV * NF + s] = mk(thin(l ? gl : g, c), cap[NV * NF + s], l); }); g.dispose(); gl.dispose(); });
       const all = banksC.flat(), cm = new T.Matrix4(), cc = new T.Color();
       let camP = V(ux, 60, uz + 200);
+      const segD = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, q = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a.x - dx * q, z - a.z - dz * q); };
       const crowd = (t, cam) => {
         if (cam) camP = cam.position;
         for (const m of all) m.count = 0;
@@ -1326,6 +1336,7 @@
           const p = people[i];
           let x = p.x, z = p.z, k = p.k;
           if (k < 0) { const d = (p.ph + t * p.sp) % p.L; x += Math.sin(p.a) * d; z += Math.cos(p.a) * d; k = p.v * NF + ((fr + (i * 7)) % NF); }
+          if (S.stillEye && (segD(x, z, S.stillEye, IMK) < 1.8 || segD(x, z, S.stillEye, KD) < 1.8 || segD(x, z, S.stillEye, WMS) < 2 || segD(x, z, IMK, WMS) < 2.2)) continue;   // nobody across the still's sight line
           const dd = Math.sqrt((x - camP.x) ** 2 + (z - camP.z) ** 2 + camP.y * camP.y), l = dd < LOD[0][1] ? 0 : dd < LOD[1][1] ? 1 : 2, m = banksC[l][k];
           E.set(0, p.a, 0); Q.setFromEuler(E); P3.set(x, 0, z); S3.set(1, 1, 1); cm.compose(P3, Q, S3);
           const j = m.count++; m.setMatrixAt(j, cm); m.setColorAt(j, cc.setScalar(p.tint));
@@ -1376,6 +1387,7 @@
       // ---- War Machine
       let wmFace = null, wmPose = null;
       if (win(T, 9.4, 14.6)) wmFace = imP;
+      if (K.still) { wmFace = WD; wmPose = 'fight'; }
       if (win(T, 31.7, 60.2)) {
         wmPose = T > 44.2 && T < 45.9 ? 'crouch' : 'fight';
         wmFace = T < 44.2 ? ring[ti * 2 + 1].p : T < 57.4 && T > 47 ? WL0 : GCU.clone().addScaledVector(side, 6);
@@ -1396,6 +1408,7 @@
       if ((win(T, 2, 8) || win(T, 16, 25.5)) && fract(T * .5) < .55) wmTgt = imP.clone().add(V((hash(Math.floor(T * 3)) - .5) * 6, (hash(Math.floor(T * 3) + 1) - .5) * 4, 0));
       if (win(T, 34, 44.2) && fract(T * .6) < .6) wmTgt = ring[ti * 2 + 1].p.clone().setY(1.6);
       if (win(T, 50, 56) && fract(T * .9) < .4) wmTgt = WL0.clone().setY(1.4);
+      if (K.still) wmTgt = WD;
       if (mg && wmTgt) {
         WM.cur.userData.barrels.rotation.z += 1.6; mg.getWorldPosition(tA);
         fxA.p(tA.x, tA.y, tA.z, .8 + .6 * hash(Math.floor(t * 40)), 1, .85, .45, .95, 0, hash(Math.floor(t * 40)));
@@ -1534,5 +1547,52 @@
       S._expoCrowd && S._expoCrowd(S.t, camera);
       prevCull && prevCull(camera);
     };
+    // the still's frame: turn round the Unisphere from the boy (radians), height, distance from the Unisphere
+    S.frameAt = (da, y, r) => PO(KAZ + da, r, y).toArray();
+    if (K.still) {
+      // One frame: the boy in the toy mask with his hand up at the drone that has landed in front of him, Iron Man
+      // down behind him with the repulsor already through it, War Machine's gun on the next one, the crowd
+      // running out past the camera and the Unisphere lit over all of it.
+      S.still = 11.45; S.stillFrom = 9; S.maxPolar = PI * .68;
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? cam(S.frameAt(.002, 1.45, 91.5), S.frameAt(.003, 3.6, 78), 62) : cam(S.frameAt(0, 1.5, 88.8), S.frameAt(.02, 2.8, 78.1), 46);
+      S.stillEye = PO(KAZ, 89.4);
+      // their fire, drawn large enough to read from the plaza
+      sims.push(T => { for (const [p, aim] of stillShots) { tC.copy(aim).sub(p); const L = tC.length(); tC.divideScalar(L);
+        for (let j = 0; j < 7; j++) { const d = (j + .5) / 7 * L; fxA.s(p.x + tC.x * d, p.y + tC.y * d, p.z + tC.z * d, tC.x * 2.4, tC.y * 2.4, tC.z * 2.4, .26, 1, .66, .3, .95, 0); }
+        fxA.p(p.x + tC.x * .6, p.y + tC.y * .6, p.z + tC.z * .6, 1.1, 1, .8, .45, .9, 0); if (aim.y < .5) fxA.p(aim.x, .35, aim.z, 1.8, 1, .7, .3, .7, 0); } });
+      S.orbit = { az: [-.5, .5], dist: [.5, 1.6], polar: [1.2, PI * .62] };
+      if (window.STK) { await SC._h.pause(); stillPlaza(S, PO, KAZ, GY + .13); }
+    }
   };
+
+  // The plaza on this side of the Unisphere at the frozen moment. Polar frame: da radians round from the boy, r metres out.
+  function stillPlaza(S, PO, KAZ, y0) {
+    const k = STK.kit(S, { seed: 2010 }), rnd = k.rnd, c = PO(KAZ, 80);
+    k.push(c.x, y0, c.z, KAZ);   // local +z points out from the Unisphere (toward the camera), +x round to the right
+    // what a fairground crowd drops when it runs: programmes, cups, bags, a pushchair on its side, balloons let go
+    k.papers(0, 2, 12, 70); k.papers(6, -6, 9, 30);
+    for (let i = 0; i < 26; i++) { const x = rnd(-11, 12), z = rnd(-9, 9), t = i % 4;
+      if (t === 0) { k.cyl('matte', k.pick(['#e8e4da', '#c8281e', '#2a5fa8']), x, .04, z, .04, .13, 8, PI / 2, rnd(3)); k.disc('#2a2520', x + .14, z + .1, rnd(.12, .3), .012); }
+      else if (t === 1) k.box('matte', k.pick(['#b3121c', '#e8e4da', '#1f3f7a']), x, 0, z, .32, rnd(.04, .3), .12, rnd(3));
+      else if (t === 2) k.box('paint', k.pick(['#d8a447', '#b3121c']), x, 0, z, .2, .06, .2, rnd(3));
+      else k.box('matte', '#d9d2c2', x, 0, z, .3, .012, .21, rnd(3)); }
+    k.push(-3.6, 0, 3.4, .7, 1, 0, PI / 2 - .15); k.box('matte', '#27313f', 0, .3, 0, .5, .5, .8); k.rod('metal', '#9aa0a6', [-.22, .8, -.4], [-.22, 1.05, -.75], .012, 5); k.rod('metal', '#9aa0a6', [.22, .8, -.4], [.22, 1.05, -.75], .012, 5); for (const [wx, wz] of [[-.28, .3], [.28, .3], [-.28, -.3], [.28, -.3]]) k.cyl('matte', '#151516', wx, .0, wz, .09, .04, 10, 0, PI / 2); k.pop();
+    for (const [x, y, z, col] of [[2.8, 5.2, -3, '#c8281e'], [3.3, 6.4, -2.4, '#e8e4da'], [2.5, 7.1, -3.6, '#2a5fa8'], [-6.5, 4.4, -5, '#c8281e'], [8.5, 8.5, -8, '#d8a447'], [-1.5, 10, -10, '#c8281e']]) { k.ball('paint', col, x, y, z, .17, 1.2); k.rod('matte', '#d9d9d9', [x, y, z], [x + rnd(-.15, .15), y - .9, z + rnd(-.15, .15)], .004, 3); }
+    // where their fire has come down: scorched, broken paving, a planter and a bench hit, glass from a kiosk
+    for (const [x, z, r] of [[5.2, -1.8, 1.5], [-5.5, -3.5, 1.9], [9, 4, 1.4], [-9.5, 3.2, 1.2], [1.2, -13, 2.2]]) { k.disc('#2c2d31', x, z, r * .55, .016); for (let i = 0; i < 7; i++) k.crack(x, z, rnd(1.5, 3.5), rnd(6.3), '#111112'); k.rubble(x, z, r * 1.2, 18, ['#5a5d63', '#74777c', '#3c3e42', '#8a8d92'], { dust: false, heap: 0, big: .45 }); }
+    k.bench(-7.5, 1.2, .5); k.push(7.2, 0, 1.6, 1.1, 1, 0, 1.45); k.bench(0, 0, 0); k.pop(); k.planter(-10.5, -1.5, 1.4); k.planter(11.5, -3, 1.4); k.bin(-8.6, 2.6); k.bin(6, 5.5);
+    k.barrier(10, 1.2, .6, 'steel'); k.push(8.2, .28, 2.6, 2.2, 1, PI / 2, 0); k.barrier(0, 0, 0, 'steel'); k.pop(); k.barrier(-11.5, 4.5, -.4, 'steel');
+    k.shards(5.2, -1.8, 2.4, 70); k.shards(-5.5, -3.5, 2.6, 60);
+    // War Machine's brass on the paving round his feet
+    for (let i = 0; i < 40; i++) k.cyl('metal', '#c9a24a', -2.3 + rnd(-1.1, 1.1), .012, -1.4 + rnd(-1.1, 1.1), .012, .06, 5, PI / 2, rnd(3));
+    k.dust(5.2, -1.8, 2.5, 8, { y: .4, h: 1.6, size: 2.2, shade: .5, alpha: .16 }); k.dust(-5.5, -3.5, 3, 8, { y: .4, h: 2, size: 2.6, shade: .5, alpha: .16 });
+    k.pop();
+    // the people nearest: running out from the Unisphere past the camera, two down behind the bench, one turned to look
+    const P = (da, r, turn, o) => { const q = PO(KAZ + da, r); return k.person(q.x, q.z, KAZ + da + turn, { y: y0 - .03, ...o }); };
+    for (const [da, r, turn] of [[-.07, 84, -.2], [-.12, 81.5, -.45], [-.16, 85.5, -.1], [.13, 84.5, .35], [.17, 81, .5], [-.1, 76.5, -.7], [.21, 86, .2], [-.21, 79, -.5], [.1, 74, .8], [-.11, 73, -.9], [.25, 78, .6], [-.26, 84, -.3]]) P(da, r, turn, { pose: 'run' });
+    P(-.098, 80.9, PI + .3, { pose: 'crouch' }); P(-.088, 81.6, PI, { pose: 'crouch', scale: .7 }); P(.2, 83.2, PI - .3, { pose: 'watch' });
+    k.finish('Expo plaza, still');
+    STK.hold(S);
+  }
 })();

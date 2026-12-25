@@ -719,7 +719,7 @@
       cyl(iron,x,y,z,.238,.28,metal,0,half);
       oval(zinc,x,y,z,.173,.186,.186,metal);
     }
-    function sedan(x,z,angle,col,taxi=false) {
+    function sedan(x,z,angle,col,taxi=false,whole=false) {
       at(x,.086,z,angle,()=>{
         // Separate pontoon fenders, high hood, split windshield and chrome.
         box(iron,0,.44,0,1.68,.24,4.58);
@@ -737,7 +737,7 @@
           box(iron,s*.92,.46,0,.31,.099,2.46);
           for(const dz of [-1.31,-.33,.623])box(col,s*.798,1.39,dz,.098,.707,.11,enamel);
           for(const a of sides) {
-            const bent=taxi&&a>0&&s<0;
+            const bent=taxi&&!whole&&a>0&&s<0;
             oval(col,s*.835,bent?.81:.76,a*1.52,.351,.384,bent?.545:.863,enamel);
             if(!bent)wheel(s*.96,.42,a*1.51);
           }
@@ -753,12 +753,20 @@
         for(let j=-5;j<=5;j++)box(zinc,j*.078,.875,2.421,.038,.682,.066,metal);
         if(taxi) {
           sign('TAXI',0,2.08,-.21,.85,.305,'#ffbd32',iron,'Arial',false);
-          box(col,.09,1.56,1.79,1.34,.11,1.58,enamel,-.57,.1,-.15);
-          box(zinc,-.58,.4,2.54,1.36,.16,.19,metal,0,.31,-.17);
+          if(!whole){
+            box(col,.09,1.56,1.79,1.34,.11,1.58,enamel,-.57,.1,-.15);
+            box(zinc,-.58,.4,2.54,1.36,.16,.19,metal,0,.31,-.17);
+          }
         }
-      },taxi?.087:0,taxi?.098:0);
+      },taxi&&!whole?.087:0,taxi&&!whole?.098:0);
     }
-    sedan(-7.67,-2.18,-.84,'#f9ad22',true);
+    // The still is the start of the chase: the cab is whole and pulling away from the shop, rubber laid from the kerb.
+    if(K.still){
+      sedan(108,-1.3,-half-.07,'#f9ad22',true,true);
+      for(const s of sides)for(let i=0;i<16;i++)
+        box(i%3?'#4b4843':'#5b5853',111.2+i*.62,.044,-1.3+s*.8-i*i*.011,.66,.012,.17,undefined,0,i*.022);
+    }
+    sedan(K.still?-40:-7.67,K.still?-400:-2.18,-.84,'#f9ad22',true);
     at(-8.71,.17,1.8,0,()=>wheel(0,0,0),0,half);
     for(let i=0;i<15;i++)box(i%2?zinc:iron,-6.37+Math.sin(i)*1.5,.071,.36+Math.cos(i)*1.3,.115,.053,.235,metal,0,i);
     // Two arcs of rubber behind the cab, fading into the paving.
@@ -779,7 +787,7 @@
     for(let j=0;j<8;j++)if(j%3)park(-2.44,32+j*11,0);
     // Cars at the kerb on the shop street, fewer on the side streets.
     for(const [x0,x1] of BX)for(const z of [-158,-79,0,79])for(const s of sides)
-      for(let x=x0+7;x<x1-6;x+=7.4)if(R()<(z?.2:.62))park(x,z+s*3.2,s*half);
+      for(let x=x0+7;x<x1-6;x+=7.4)if(R()<(z?.2:.62)&&!(K.still&&!z&&x>106&&x<127))park(x,z+s*3.2,s*half);   // (the still's camera stands at this kerb)
     for(const x of AVE)for(const [z0,z1] of BZ)for(let z=z0+8;z<z1-7;z+=7.6)
       if(R()<.3&&!(x>100&&z>PIT.z0-12&&z<0))park(x+3.3,z,0);
     for(let i=0;i<6;i++)if(i!==3)park(LOT.x0+4+i*3.4,LOT.z0+5,0);
@@ -949,6 +957,48 @@
     freighter(-228,-127,1.1,'EMPIRE');
   }
 
+  // The shop street at the frozen moment (model coordinates: x along the street toward the avenue, z across it).
+  function stillStreet(S,D,world) {
+    const fig=(kind,x,y,z,ry,o)=>{const [u,v,w]=world(x,y,z); try{return window.CH.figure(S,kind,u,w,{y:v,ry:ry-D.angle,...o});}catch(e){return null;}};
+    // Rogers: characters.js's own figure in a white T-shirt, heroic build; khaki trousers, bare feet.
+    const steve=fig('civilian',116,.09,-.1,-half+.05,{pose:'run',outfit:'casual',build:'heroic',scale:1.05,phase:1.1});
+    if(steve&&steve.rig){
+      const SK=['#d6956e','#704634','#bf805d','#e7b990'], re=new Map();
+      const paintAll=(parts,col)=>parts.forEach(g=>g&&g.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.color)return;
+        const k=o.material.uuid+col; if(!re.has(k)){const m=o.material.clone(); m.color.set(col); m.map=null; re.set(k,m);} o.material=re.get(k); }));
+      let skin='#e7b990'; steve.traverse(o=>{ if(o.isMesh&&o.material&&o.material.color){const h='#'+o.material.color.getHexString(); if(SK.includes(h))skin=h;} });
+      const r=steve.rig, arr=v=>Array.isArray(v)?v:v?[v]:[];
+      const legM=new Set(); [...arr(r.legs),...arr(r.knees)].forEach(g=>g&&g.traverse(o=>{ if(o.isMesh)legM.add(o.material); }));
+      const rest=[]; steve.traverse(o=>{ if(o.isMesh&&legM.has(o.material))rest.push(o); });
+      paintAll(rest,'#a8926a'); paintAll(arr(r.feet),skin);
+    }
+    if(!window.STK)return;
+    const k=STK.kit(S,{seed:1943}), rnd=k.rnd;
+    k.push(0,0,0,-D.angle); k.push(0,0,ZS);
+    // the shop door: glass out across the flags, smoke rolling out under the sign
+    k.push(0,.22,0); k.shards(119.6,-6.2,2.6,120,'#cfe0e2'); k.shards(117.2,-5.6,1.4,40,'#cfe0e2'); k.papers(116,-5,4,26); k.pop();
+    k.papers(112,0,7,30);
+    for(let i=0;i<14;i++)k.box('matte',k.pick(['#895331','#5d4034','#edd9ad']),118.2+rnd(3.4),.24,-6.6+rnd(2.2),rnd(.15,.7),.03,rnd(.05,.2),rnd(6));
+    // what the chase has already knocked over: a fruit stand's crates, a hat, a dropped case, a bicycle down
+    k.push(109.5,.22,-5.4,.5); k.crate(0,0,0); k.pop(); k.push(110.4,.22,-4.7,1.9,1,0,1.35); k.crate(0,0,0); k.pop();
+    for(let i=0;i<18;i++)k.ball('paint',k.pick(['#b8321f','#c9a227','#7d9a3a']),109.6+rnd(-1.6,2.2),.1+(i%4?0:.13),-4+rnd(-.6,1.6),.05);
+    k.cyl('matte','#3a332c',118.6,.1,1.2,.15,.11,12); k.cyl('matte','#3a332c',118.6,.09,1.2,.24,.02,12);
+    k.push(116.8,.22,-4.4,2.2,1,0,1.4); k.bike(0,0,0); k.pop();
+    k.pop(); k.pop();
+    const sm=world(119.6,2.2,-6.6); k.plume(sm[0],sm[1],sm[2],10,{n:16,size:2.4,shade:.22,wind:[.1,.3]});
+    const d1=world(118.6,0,-5.4); k.dust(d1[0],d1[2],2.6,12,{y:.8,h:2.6,size:2.4,shade:.4,alpha:.3});
+    // passers-by: thrown clear of the cab, ducking, turning to look; an agent down at the door
+    const P=(x,z,ry,o)=>{const q=world(x,(o&&o.yy)||.22,z); return k.person(q[0],q[2],ry-D.angle,{y:q[1],...o});};
+    P(118.3,-5.2,1.2,{pose:'crouch',outfit:'tailored'});
+    P(121.2,-5.6,-2.2,{pose:'crouch',outfit:'tailored'}); P(116.2,-6.2,-1.9,{pose:'run',outfit:'uniform'});
+    P(111.2,-5.6,.9,{pose:'crouch',outfit:'tailored'}); P(108.2,-5.2,-.6,{pose:'gesture',outfit:'uniform'});
+    P(106.3,-5.9,2.4,{pose:'watch',outfit:'tailored'}); P(113.4,-6.4,2.8,{pose:'gesture',outfit:'tailored'});
+    P(104.4,5.4,-2.1,{pose:'watch',outfit:'uniform'}); P(109.8,5.8,-2.6,{pose:'crouch',outfit:'tailored'}); P(113.5,-4.9,.4,{pose:'run',outfit:'tailored'}); P(111.8,2.6,-1.9,{pose:'run',outfit:'tailored',yy:.09});
+    P(99.5,-5.3,1.6,{pose:'run',outfit:'tailored'}); P(96,5.2,-1.2,{pose:'watch',outfit:'tailored'}); P(123.6,-5.1,-1.4,{pose:'run',outfit:'uniform'});
+    k.finish('Rebirth street, still');
+    STK.hold(S);
+  }
+
   SC.rebirth.data='rebirth43';
   SC.rebirth.build=async function (S,D) {
     S.camPlanned = true;
@@ -974,8 +1024,10 @@
         [15.28,.22,-5.16,-1.67,'stand'],[116.5,.22,-5.4,.4,'stand'],[121.8,.09,-1.6,-1.5,'run'],
         [140.4,.22,-12.5,-1.3,'stand'],[104,.22,5.6,2.6,'stand']]){
         const [u,v,w]=world(x,y,z);
+        if(K.still&&pose==='run'&&x>100)continue;
         window.CH.figure(S,'civilian',u,w,{y:v,ry:ry-D.angle,pose});
       }
+      if(K.still)stillStreet(S,D,world);
     }
     const label=(text,...p)=>S.label(text,...world(...p));
     label('Antique shop',PIT.x0-6.5,15.2,-8);
@@ -988,5 +1040,14 @@
       : cam(world(163,23.5,6.5),world(127.5,-1.5,-14),45);
     S.swing=.8;
     S.near=.22;
+    S.frameAt=world;
+    if(K.still){
+      // Seconds after the shots: Rogers, barefoot in the T-shirt he was given, is off down the street after the
+      // cab; smoke and glass at the shop door behind him. Seen from the far pavement, so the cut-away is out of frame.
+      S.still=2; S.swing=0; S.maxPolar=PI*.7;
+      const tall=innerWidth<innerHeight*.8;
+      S.cam=tall ? cam(world(122.6,1.5,2.8),world(112,1.9,-.9),62) : cam(world(122.4,1.4,3.9),world(116.6,1.7,-1.5),50);
+      S.orbit={az:[-.3,.35],dist:[.7,1.4],polar:[1.2,1.75]};
+    }
   };
 })();

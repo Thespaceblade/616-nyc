@@ -283,7 +283,7 @@
       const t = map.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1, 1);
       const m = new T.Mesh(g, std(col, rough, 0, { map: t })); m.receiveShadow = true; root.add(m);
     };
-    plank(boards, woodTex, 3.2, .34, '#ffffff'); plank(tiles, stoneTex, 1.2, .25, '#ffffff'); plank(slate, slateTex, 1.2, .5, '#ffffff');
+    plank(boards, woodTex, 3.2, .34, '#ffffff'); plank(tiles, stoneTex, 1.2, K.still ? .34 : .25, K.still ? '#a8a49c' : '#ffffff'); plank(slate, slateTex, 1.2, .5, '#ffffff');
   }
 
   // ---------------------------------------------------------------- Tony's lab on the mezzanine
@@ -549,17 +549,24 @@
   }
   const SKINS = ['#d6956e', '#704634', '#bf805d', '#e7b990'];
   const skinMap = c => Object.fromEntries(SKINS.map(s => [s, c]));
-  function person(S, root, kind, at, ry, o, dressMap, extra) {
+  let person = function (S, root, kind, at, ry, o, dressMap, extra) {
     const holder = { add: g => root.add(g), up: f => S.up(f), label: () => {} };
     let f; try { f = CH.figure(holder, kind, at[0], at[2], { y: at[1], ry, ...o }); } catch (e) { console.warn('figure', kind, e); return null; }
     if (dressMap) dress(f, dressMap);
     if (extra) extra(f);
     return f;
-  }
-  function team(S, root, k) {
+  };
+  function team(S, root, k, st) {
     if (!window.CH) return;
-    const toU = [14.2, 0, 8.3];   // Ultron, for facing
+    const toU = st ? [st.U[0], 0, st.U[1]] : [14.2, 0, 8.3];   // Ultron, for facing
     const face = (x, z, t = toU) => Math.atan2(t[0] - x, t[2] - z);
+    // the still places everyone itself: st.at[name] = [x, z, turn, { pose... }]
+    const person0 = person, done = {};
+    person = (S, root, kind, at, ry, o, map, extra) => {
+      const name = NAMES[Object.keys(done).length], q = st && st.at[name]; done[name] = 1;
+      if (q) { at = [q[0], floorAt(q[0], q[1]), q[1]]; ry = face(q[0], q[1]) + (q[2] || 0); o = { ...o, ...(q[3] || {}) }; }
+      const f = person0(S, root, kind, at, ry, o, map, extra); if (st) st.fig[name] = f; return f;
+    };
     // Thor: long blond hair, short beard, dark jacket over a henley; snatching up Mjolnir and swinging for Ultron.
     person(S, root, 'thor-street', [16.9, FL, 5.6], face(16.9, 5.6) - .35, { pose: 'punch', phase: 1.1 }, { '#15171c': '#2f3441', '#314057': '#262a30' }, f => {
       const h = f.rig.hands; h[0].children.filter(c => c.isGroup).forEach(c => c.visible = false);
@@ -582,14 +589,17 @@
     person(S, root, 'civilian', [27.4, FL, 4.2], face(27.4, 4.2), { pose: 'fight', outfit: 'mj', phase: 2.1 }, { '#282b39': '#262a33', '#161922': '#1b1d22', '#301c19': '#2a1a12', ...skinMap('#e8bb9a') }, f => {
       const kk = kit(f.rig.hands[1]); kk.box(M.blackMetal, [0, -.02, .09], [.03, .1, .17]); kk.box(M.blackMetal, [0, -.08, .03], [.028, .1, .04], [.25, 0, 0]); kk.finish();
     });
+    person = person0;
   }
+  const NAMES = ['thor', 'steve', 'tony', 'natasha', 'clint', 'bruce', 'rhodey', 'hill'];
+  const floorAt = (x, z) => x > 17.5 && x < 25.5 && z > -5 && z < 7 ? F + .05 : FL;
 
   // ---------------------------------------------------------------- the Legion turns
-  function legion(S, k, root) {
+  function legion(S, k, root, st) {
     // Ultron: limping in from the lab doorway, head cocked, dragging the stripped arm.
     // Hunched, facing the team, head up and cocked, the stripped arm hanging, the good hand clawed toward them,
     // the left leg dragging behind with the toe down.
-    robot(k, { p: [14.2, FL, 8.3], yaw: Math.atan2(19.5 - 14.2, 1.5 - 8.3), roll: -.05, hunch: .72, ultron: true, head: [-.62, .12, .24],
+    robot(k, { p: st ? [st.U[0], FL, st.U[1]] : [14.2, FL, 8.3], yaw: st ? st.Uyaw : Math.atan2(19.5 - 14.2, 1.5 - 8.3), roll: -.05, hunch: st ? .6 : .72, ultron: true, head: st ? [-.5, -.3, .26] : [-.62, .12, .24],
       hands: [[-.27, .86, -.18], [.3, 1.36, .48]], claw: 2, feet: [[-.16, .1, -.46], [.13, .07, .22]], toe: [.75, 0] });
     // Drone bursting in through the bar wall, arms forward.
     robot(k, { p: [CUT.x + 1.4, FL + 2.1, -.6], yaw: pi / 2 + .25, lean: .65, number: 4, fly: true,
@@ -598,7 +608,7 @@
     const d2 = robot(k, { p: [21.2, FL + 1.5, -10.2], yaw: Math.atan2(19.6 - 21.2, -7.6 + 10.2) , lean: .3, number: 2, fly: true, fire: 1,
       hands: [[-.35, 1.0, .1], [.25, 1.5, .62]], feet: [[-.14, .1, -.15], [.12, .2, -.25]] });
     // Drone at the window coming for Natasha and Hill.
-    robot(k, { p: [27.2, FL + 1.1, 9], yaw: Math.atan2(25.2 - 27.2, 10.8 - 9) + .3, lean: .4, number: 6, fly: true,
+    robot(k, { p: st ? st.drone : [27.2, FL + 1.1, 9], yaw: st ? Math.atan2(st.U[0] - st.drone[0], st.U[1] - st.drone[2]) : Math.atan2(25.2 - 27.2, 10.8 - 9) + .3, lean: .4, number: 6, fly: true,
       hands: [[-.3, 1.3, .55], [.33, 1.35, .5]], feet: [[-.12, .1, -.3], [.13, .25, -.2]] });
     // A repulsor bolt from the bar-end drone at Steve, with a scorch on the floor.
     const a = d2.hand, b = [19.9, FL + 1.2, -7.9];
@@ -671,6 +681,73 @@
     };
   }
 
+  // ---------------------------------------------------------------- the still
+  // Laid out from the hero camera: `ahead` metres along its view and `side` metres to its right, on the floor.
+  function plan() {
+    const C = [12.35, FL + 1.5, 9.3], f = [.898, -.44], r = [.44, .898];
+    const at = (ahead, side) => [C[0] + f[0] * ahead + r[0] * side, C[2] + f[1] * ahead + r[1] * side];
+    const U = at(3.5, .95);
+    return {
+      C, T: [C[0] + f[0] * 12, FL + .2, C[2] + f[1] * 12], U, Uyaw: Math.atan2(f[0] * .72 - r[0] * .69, f[1] * .72 - r[1] * .69), at2: at,
+      drone: [...at(17, -2.2).slice(0, 1), FL + 3.1, at(17, -2.2)[1]], fig: {},
+      at: {
+        thor: [...at(5.1, -.45), -.25, { pose: 'punch', phase: 1.1 }], steve: [...at(6.3, -1.55), 0, { pose: 'fight', phase: .2 }],
+        tony: [...at(6.6, .7), .1, { pose: 'gesture', phase: .4 }], natasha: [...at(8.6, 1.9), .25, { pose: 'fight', phase: .7 }],
+        clint: [...at(12.6, .7), 0, { pose: 'fight', phase: 1.9 }], bruce: [...at(9.6, .2), 0, { pose: 'gesture', phase: 2.2 }],
+        rhodey: [...at(11.4, -1.3), 0, { pose: 'fight', phase: 1.5 }], hill: [...at(7.8, -2.6), 0, { pose: 'fight', phase: 2.1 }],
+      },
+    };
+  }
+  function dressStill(k, root, st) {
+    const R = rng(2015), rn = (a, b) => a + R() * (b - a);
+    // the glass the cutaway takes off: mullions, transoms and panes on the nose and the downtown side
+    const nb = noseAt(FL), nt = noseAt(ROOF), ny = y => noseAt(y) - .05;
+    for (let z = -14.4; z <= 14.41; z += 2.4) k.span(M.blackMetal, [nb, FL, z], [nt, ROOF, z], .09, .16);
+    for (const y of [FL + .08, MEZ, ROOF - .2]) k.box(M.blackMetal, [ny(y), y, 0], [.14, .1, 28.8]);
+    const pane = new T.MeshPhysicalMaterial({ color: '#b9d6e6', roughness: .04, metalness: 0, transparent: true, opacity: .07, depthWrite: false, side: T.DoubleSide });
+    k.span(pane, [nb, FL, 0], [nt, ROOF, 0], .02, 28.8);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i <= 2; i++) { const u = i / 2; k.span(M.blackMetal, [nb - 3 * u, FL, s * (14.4 + 3 * u)], [nt - 3 * u, ROOF, s * (14.4 + 3 * u)], .09, .16); }
+      for (const y of [FL + .08, MEZ, ROOF - .2]) k.span(M.blackMetal, [ny(y), y, s * 14.4], [ny(y) - 3, y, s * 17.4], .1, .14);
+    }
+    for (let x = CUT.x + .6; x < nb - 3; x += 2.4) k.box(M.blackMetal, [x, (FL + ROOF) / 2, -17.45], [.09, ROOF - FL, .16]);
+    for (const y of [FL + .08, MEZ, ROOF - .2]) k.box(M.blackMetal, [(CUT.x + nb - 3) / 2, y, -17.45], [nb - 3 - CUT.x, .1, .14]);
+    k.box(pane, [(CUT.x + nb - 3) / 2, (FL + ROOF) / 2, -17.5], [nb - 3 - CUT.x, ROOF - FL, .02]);
+    // what he has dragged in: oil in a broken line from the doorway, a cable still caught on the frame, bits of shell
+    const [ux, uz] = st.U;
+    for (let i = 0; i < 46; i++) { const u = i / 45, x = CUT.x + .3 + (ux - CUT.x - .3) * u + rn(-.12, .12), z = 8.6 + (uz - 8.6) * u + rn(-.22, .22) + Math.sin(u * 9) * .12; k.drum(M.oil, [x, FL + .006, z], [rn(.015, .05), .004, rn(.012, .04)]); }
+    for (let i = 0; i < 7; i++) k.drum(M.oil, [ux + rn(-.35, .35), FL + .006, uz + rn(-.35, .35)], [rn(.05, .16), .004, rn(.05, .14)]);
+    for (let i = 0; i < 3; i++) { const a = [ux - .5 - i * .12, FL + .02, uz + .25 + i * .1], b = [CUT.x + .5 + i * .3, FL + .02, 8.2 + i * .35]; k.span([M.wire, M.wireR, M.wireY][i], a, mix(a, b, .5).map((q, j) => j === 2 ? q + .3 - i * .25 : q), .018); k.span([M.wire, M.wireR, M.wireY][i], mix(a, b, .5).map((q, j) => j === 2 ? q + .3 - i * .25 : q), b, .018); }
+    for (let i = 0; i < 14; i++) { const u = R(), x = CUT.x + .6 + (ux - CUT.x) * u + rn(-.6, .6), z = 8.6 + (uz - 8.6) * u + rn(-.7, .7); k.box(i % 3 ? M.scorched : M.endo, [x, FL + .015, z], [rn(.03, .12), .02, rn(.03, .09)], [0, R() * tau, 0]); }
+    // the party, a second after it stopped: glasses let go of, a tray going over, a bottle on its side still pouring
+    const drop = (x, y, z, tip) => { k.drum(M.glass, [x, y, z], [.035, .12, .035], [tip, 0, tip * .6]); for (let i = 0; i < 5; i++) k.oval(M.bottleB, [x + rn(-.1, .1), y - .05 - i * .06, z + rn(-.1, .1)], [.012, .02, .012]); };
+    const [tx, tz] = st.at.tony, [bx, bz] = st.at.bruce, [nx, nz] = st.at.natasha, [hx, hz] = st.at.thor;
+    drop(bx - .35, floorAt(bx, bz) + .62, bz + .3, 1.2); drop(nx + .4, FL + .3, nz - .3, 2.1);
+    for (const [x, z] of [[tx - .9, tz + .7], [hx + .7, hz + .9]]) {   // glasses already down and broken
+      for (let i = 0; i < 16; i++) k.box(M.shard, [x + rn(-.3, .3), FL + .012, z + rn(-.3, .3)], [rn(.02, .08), .008, rn(.02, .06)], [rn(-.3, .3), R() * tau, 0]);
+      k.drum(M.oilAmber || (M.oilAmber = std('#6a4a22', .08, .2)), [x, FL + .004, z], [rn(.12, .2), .003, rn(.09, .15)]);
+    }
+    // a cocktail table going over beside Thor, what was on it sliding off
+    { const [x, z] = st.at2(5.6, -2.5);
+      k.push(new T.Matrix4().makeRotationZ(.42).setPosition(x, FL, z));
+      k.drum(M.chrome, [0, .55, 0], [.04, 1.1, .04]); k.drum(M.barTop, [0, 1.1, 0], [.38, .03, .38]); k.drum(M.chrome, [0, .02, 0], [.25, .03, .25]);
+      k.pop();
+      k.drum(M.bottleC, [x - .62, FL + .78, z + .1], [.04, .26, .04], [.9, 0, 1.2]); k.drum(M.glass, [x - .55, FL + .62, z - .15], [.035, .12, .035], [.4, 0, 1.9]); k.drum(M.glass, [x - .75, FL + .34, z + .2], [.035, .12, .035], [2.2, 0, .7]);
+      k.drum(M.barTop, [x - .7, FL + .9, z - .05], [.13, .01, .13], [.5, 0, .9]);
+    }
+    // party things on the floor and the low wall of the pit: bottles, plates, napkins, a jacket over the sofa back
+    for (let i = 0; i < 22; i++) { const [x, z] = st.at2(rn(3.5, 10), rn(-3, 3.2)), y = floorAt(x, z); if (Math.hypot(x - ux, z - uz) < .5) continue;
+      if (i % 4 === 0) k.drum(M.bottleA, [x, y + .035, z], [.03, .22, .03], [pi / 2, 0, R() * tau]);
+      else if (i % 4 === 1) k.box(M.cushionLt, [x, y + .008, z], [.16, .01, .16], [0, R() * tau, 0]);
+      else k.drum(M.glass, [x, y + .036, z], [.035, .12, .035], [pi / 2, 0, R() * tau]); }
+    k.box(M.leather, [18.9, F + .92, 3.9], [.7, .08, .5], [0, .9, .1]);
+  }
+  // heads on the thing in the doorway; the hands that held a glass a second ago
+  function poseStill(st) {
+    const fig = st.fig, look = (f, yaw, pitch) => { if (f && f.rig) { f.rig.head.rotation.y = yaw; f.rig.head.rotation.x = pitch; } };
+    look(fig.thor, .3, -.05); look(fig.steve, .1, -.04); look(fig.tony, -.1, -.02); look(fig.natasha, -.3, 0); look(fig.bruce, 0, -.05); look(fig.rhodey, .1, -.1); look(fig.hill, 0, -.06); look(fig.clint, -.1, -.08);
+  }
+
   // ---------------------------------------------------------------- build
   SC.ultron.build = async function (S, D) {
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
@@ -686,7 +763,9 @@
     cutTower(S, tower, root);
 
     const k = kit(root);
-    lounge(S, k, root); lab(S, k, root); legion(S, k, root); surfaces(root);
+    const st = K.still ? plan() : null;
+    lounge(S, k, root); lab(S, k, root); legion(S, k, root, st); surfaces(root);
+    if (st) dressStill(k, root, st);
     await SC._h.pause();
     // The drone that grabs the scepter, already out through the glazing over the deck and banking away west.
     const dz = robot(k, { p: [36.5, 222.6, -9.5], yaw: pi / 2 - .5, lean: 1.15, number: 5, fly: true,
@@ -698,7 +777,7 @@
     blooms(root, glowJets, '#ffe0b0', .55, .95); blooms(root, glowPalms, '#e2f4ff', .5, .95);
     blooms(root, glowEyes.filter(e => !e[1]).map(e => e[0]), '#d8ecff', .09, .9); blooms(root, glowEyes.filter(e => e[1]).map(e => e[0]), '#ffffff', .12, 1); blooms(root, glowChest, '#e6f6ff', .16, .8);
     k.finish(true);
-    team(S, root, k);
+    team(S, root, k, st);
 
     await SC._h.pause();
     // Interior light: warm in the lounge, cool in the lab; the cut glows out over Midtown.
@@ -723,7 +802,7 @@
 
     S.label('Avengers Tower', ...toW([-5, 285, 0]));
     S.label('The party floor', ...toW([30, 226, -14]));
-    S.label("Ultron's first body", ...toW([14.2, 221.5, 8.3]));
+    S.label("Ultron's first body", ...toW(st ? [st.U[0], 220.9, st.U[1]] : [14.2, 221.5, 8.3]));
     S.label("Tony's lab", ...toW([16, 231, -12]));
     S.label('Iron Legion drone with the scepter', ...toW([34, 223.5, -8]));
 
@@ -736,6 +815,20 @@
       { p: toW([38, 230.5, -19]), t: toW([17.5, 227.6, 0]) },
     ];
     S.cam = cam(beats[0].p, beats[0].t, 40); S.camPlanned = true; S.swing = .45; S.near = .3;
+    S.frameAt = (x, y, z) => toW([x, y, z]);
+    if (st) {
+      // One frame: from just inside the lab doorway, behind the broken drone's shoulder as it stops four steps into
+      // the room; the party has turned to it, glasses still in hand, and Midtown stands in the glass behind them.
+      S.still = 2; S.maxPolar = pi * .7;
+      const tall = innerWidth < innerHeight * .8, ph = st.at2(12, 1.5);   // a phone held upright sees the middle of the frame: turn to keep the drone and Thor both in it
+      S.cam = tall ? cam(toW(st.C), toW([ph[0], FL - .5, ph[1]]), 74) : cam(toW(st.C), toW(st.T), 52); S.orbit = { az: [-.05, .35], dist: [.6, 1.06], polar: [1.25, 1.72] };
+      root.updateMatrixWorld(true); const inv = new T.Matrix4().copy(root.matrixWorld).invert(), q = new T.Vector3();
+      S.solid = () => 0;   // the camera is inside the tower: the rooms' own walls keep it in
+      S.blocked = (x, y, z) => { q.set(x, y, z).applyMatrix4(inv); return q.x < CUT.x + .45 || q.z > 16.9 || q.y < FL + .35 || q.y > MEZ - .7; };
+      S.onStill = () => poseStill(st);
+      if (window.STK) STK.hold(S);
+      return;
+    }
     loop(S, beats, toW);
   };
 })();

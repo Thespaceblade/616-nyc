@@ -13,7 +13,8 @@
   // dark from the bottom up once the front has passed under them (CLIMB metres of front per metre of height).
   const LOOP = 40, R0 = 85, RMAX = 860, GROW = 28, HOLD = 34, CLIMB = .45, POW = 3;
   const ease = u => u * u * (3 - 2 * u), sat = u => Math.max(0, Math.min(1, u));
-  const radius = tl => tl < GROW ? R0 + (RMAX - R0) * (tl / GROW) ** POW : tl < HOLD ? RMAX : RMAX - (RMAX - R0) * ease(sat((tl - HOLD) / (LOOP - HOLD)));
+  let FIX = null;   // the still holds the front at one radius
+  const radius = tl => FIX != null ? FIX : tl < GROW ? R0 + (RMAX - R0) * (tl / GROW) ** POW : tl < HOLD ? RMAX : RMAX - (RMAX - R0) * ease(sat((tl - HOLD) / (LOOP - HOLD)));
   // The front is not a circle: slow lobes by bearing from the Void, so it pushes further down some avenues.
   const lobe = a => .55 * Math.sin(a * 3 + 1.3) + .35 * Math.sin(a * 7 - .4) + .2 * Math.sin(a * 13 + 2.1);
   const front = (r, dx, dz) => r * (1 + .16 * lobe(Math.atan2(dz, dx)));
@@ -115,6 +116,7 @@
 
   SC.void.build = async function (S, D) {
     const H = SC._h, R = rng(2025);
+    FIX = K.still ? 7 : null;
     // Clear afternoon: the film's finale is in daylight, and the dark belongs to the Void alone.
     H.P.voidDay = H.P.voidDay || { sky: { top: '#52779d', mid: '#cfd6d8', bot: '#8d9596', sun: [-.45, .55, .5], sunCol: '#fff0d6', fog: '#bcc5c9', near: 420, far: 3200 }, li: { sky: '#d6e0ea', ground: '#4a453d', hemi: 1.1, sunCol: '#fff0d8', sun: 2.5, dir: [-.45, .7, .5] }, lit: .12, exp: 1 };
     const gct = ll(D, 40.75272, -73.97723), met = ll(D, 40.75352, -73.97653), chr = ll(D, 40.75162, -73.97546);
@@ -136,7 +138,8 @@
     await H.pause();   // a frame between sections (engine.js K.slice)
     // ------------------------------------------------------------ the Void, upright in the air above the tower
     // Standing on the air a few storeys above the tip of the dark-glass spire, so the dark spreads from the foot of the tower.
-    const F = W3(8, 304, -6), facing = faceTo([F.x, F.z], P2(-100, 70));
+    // (the still brings him down over E 45th Street, a few metres above the roadway, turned to the people on it)
+    const F = K.still ? W3(-195.2, 5.05, 60.3) : W3(8, 304, -6), facing = faceTo([F.x, F.z], K.still ? P2(-201, 62.7) : P2(-100, 70));
     const sub = { add: g => S.add(g), up: f => S.up(f), label() {} };
     let vfig = null;
     if (window.CH) { try { vfig = CH.figure(sub, 'civilian', F.x, F.z, { y: F.y - 1.02, ry: facing, outfit: 'casual', scale: 1.03 }); } catch (e) { console.warn('void figure', e); } }
@@ -188,15 +191,16 @@
     const uni = { value: new T.Vector4(F.x, F.y, F.z, R0) };
     const dark = darkener(uni);
     // wisps: dark smoke riding the front where it meets the ground, and peeling off the Void's cape
+    const WY = K.still ? .1 : 1;   // in the still the front is a few metres from the camera: its smoke lies on the road
     const NW = 220, wp = new Float32Array(NW * 3), wg = new T.BufferGeometry(); wg.setAttribute('position', new T.BufferAttribute(wp, 3));
     const wseed = Array.from({ length: NW }, () => [R() * 6.283, R(), R(), R()]);
-    const wisps = new T.Points(wg, new T.PointsMaterial({ map: K.smokeTex, color: '#050507', size: 30, transparent: true, opacity: .35, depthWrite: false })); wisps.frustumCulled = false; wisps.renderOrder = 6; S.add(wisps);
+    const wisps = new T.Points(wg, new T.PointsMaterial({ map: K.smokeTex, color: '#050507', size: K.still ? 2.6 : 30, transparent: true, opacity: K.still ? .28 : .35, depthWrite: false })); wisps.frustumCulled = false; wisps.renderOrder = 6; S.add(wisps);
     const NA = 50, ap = new Float32Array(NA * 3), ag = new T.BufferGeometry(); ag.setAttribute('position', new T.BufferAttribute(ap, 3));
     const aura = new T.Points(ag, new T.PointsMaterial({ map: K.smokeTex, color: '#030304', size: 3.2, transparent: true, opacity: .4, depthWrite: false })); aura.frustumCulled = false; aura.renderOrder = 6; S.add(aura);
     const aseed = Array.from({ length: NA }, () => [R() * 6.283, R(), R(), R()]);
     S.up(t => {
       const tl = clock(t), r = radius(tl), y = vy(); uni.value.w = r; uni.value.y = y;
-      for (let i = 0; i < NW; i++) { const s = wseed[i], a = s[0] + Math.sin(t * .2 + s[1] * 9) * .02, fr = front(r, Math.cos(a), Math.sin(a)); const rr = fr + (s[1] - .6) * 22; wp[i * 3] = F.x + Math.cos(a) * rr; wp[i * 3 + 1] = 2 + s[2] * 9 + Math.sin(t * .8 + s[3] * 20) * 1.5; wp[i * 3 + 2] = F.z + Math.sin(a) * rr; }
+      for (let i = 0; i < NW; i++) { const s = wseed[i], a = s[0] + Math.sin(t * .2 + s[1] * 9) * .02, fr = front(r, Math.cos(a), Math.sin(a)); const rr = fr + (s[1] - .6) * 22; wp[i * 3] = F.x + Math.cos(a) * rr; wp[i * 3 + 1] = (2 + s[2] * 9 + Math.sin(t * .8 + s[3] * 20) * 1.5) * WY; wp[i * 3 + 2] = F.z + Math.sin(a) * rr; }
       wg.attributes.position.needsUpdate = true;
       // the cape's hem sheds a thin, slow smoke that sinks toward the city
       for (let i = 0; i < NA; i++) { const s = aseed[i], k = (t * (.05 + s[1] * .05) + s[2]) % 1, a = s[0] + k * 1.6, rr = .25 + k * (2 + s[3] * 6); ap[i * 3] = F.x + Math.cos(a) * rr; ap[i * 3 + 1] = y - .7 - k * (5 + s[1] * 22); ap[i * 3 + 2] = F.z + Math.sin(a) * rr; }
@@ -242,7 +246,7 @@
     const toCrane = craneTop.clone().sub(F).normalize();
     const hsA = F.clone().addScaledVector(toCrane, 101); hsA.y = Math.min(hsA.y, 236);
     const hc = craneTop.clone().add(new T.Vector3(Math.sin(jibAz + Math.PI / 2), -3, Math.cos(jibAz + Math.PI / 2)).multiplyScalar(-8)); hc.y = CH_H - 3;
-    const heA = W3(-126, 2.2, 63);
+    const heA = K.still ? W3(-172, 2.2, 64) : W3(-126, 2.2, 63);   // where the crane's helicopter ends up (the still: on the street beyond him, burning)
     const T_HA = .3, T_C = T_HA + 1.9, T_I = T_C + T_F;
     const helis = [{ hs: hsA, crane: true, th: T_HA }];
     for (const [az, d, y, th] of [[facing + 2.2, 112, 262, 1.2], [facing - 2.4, 122, 236, 2.1]]) { const hs = new T.Vector3(F.x + Math.sin(az) * d, y, F.z + Math.cos(az) * d); helis.push({ hs, th, az }); }
@@ -315,7 +319,8 @@
     // ------------------------------------------------------------ the Thunderbolts on E 45th Street
     // They cannot fly, so they do not go after him: they shield and evacuate the people under the falling debris.
     const team = [], south = Math.atan2(-K.UP[0], -K.UP[1]), north = south + Math.PI, east = Math.atan2(K.EAST[0], K.EAST[1]), west = east + Math.PI;
-    const fig = (kind, e, u, ry, o = {}) => { if (!window.CH) return null; const q = P2(e, u); try { return CH.figure(S, kind, q[0], q[1], { ry, ...o }); } catch (err) { console.warn('void cast', kind, err); return null; } };
+    const MOVE = K.still ? { '-110,63': [-199, 60.4], '-111.4,63.4': [-198, 63.2], '-103,66': [-185, 65], '-93,58.5': [-184.5, 62.3], '-93.6,57.1': [-185.1, 60.9], '-92.3,57.3': [-183.8, 61.1], '-100,56.5': [-184, 57.2], '-99.5,57.15': [-183.5, 57.85], '-86,61': [-180, 61], '-86.6,61.9': [-180.6, 61.9], '-104.6,66.6': [-183, 66.3], '-105.2,65.3': [-181.5, 64] } : {};
+    const fig = (kind, e, u, ry, o = {}) => { if (!window.CH) return null; const mv = MOVE[e + ',' + u]; if (mv) [e, u] = mv; const q = P2(e, u); try { return CH.figure(S, kind, q[0], q[1], { ry, ...o }); } catch (err) { console.warn('void cast', kind, err); return null; } };
     const steelM = std('#9aa3aa', .35, .8);
     // Yelena Belova: black tactical suit under a dark olive vest, blonde hair; pointing people west down the street.
     const yel = fig('blackwidow', -110, 63, north - .5, { pose: 'fight' });
@@ -500,9 +505,9 @@
     dark(S.scene); let tick = 0; S.up(() => { if (tick++ % 20 === 2) dark(S.scene, true); });
 
     S.label('The Watchtower', met[0], 300, met[1]);
-    S.label('The Void', F.x, F.y + 6, F.z);
+    S.label('The Void', F.x, F.y + (K.still ? 1.6 : 6), F.z);
     S.label('The crane comes down on E 45th Street', cb[0], CH_H + 8, cb[1]);
-    const tq = P2(-98, 61); S.label('The Thunderbolts', tq[0], 9, tq[1]);
+    const tq = K.still ? P2(-183, 60) : P2(-98, 61); S.label('The Thunderbolts', tq[0], K.still ? 3.6 : 9, tq[1]);
     const sl = P2(-70, -40); S.label('Shadows where people stood', sl[0], 6, sl[1]);
 
     await H.pause();   // a frame between sections (engine.js K.slice)
@@ -550,5 +555,65 @@
       c.target.copy(k.q); view.cam.position.copy(k.p); view.cam.fov = k.fov;
       view.azimuth = Math.atan2(k.p.x - k.q.x, k.p.z - k.q.z) - view.swing * Math.sin((S.t - (view.swingStart || 0)) * .055);
     });
+    S.frameAt = (e, y, u) => W3(e, y, u).toArray();
+    if (K.still) {
+      // One frame, from the roadway of E 45th Street: he hangs a few metres over it with the dark lying flat on
+      // the asphalt under him and the people it took left as shadows on the road and the wall; the crane is
+      // coming down across the street behind him and the Watchtower stands over the block.
+      S.still = 6.1; S.stillFrom = 5; S.maxPolar = Math.PI * .72; S.swing = 0;
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? H.cam(C3(-202.5, 1.7, 62.9), C3(-191.5, 5.6, 60.5), 80) : H.cam(C3(-201, 1.7, 62.7), C3(-190, 5.06, 60.8), 70);
+      S.orbit = { az: [-.35, .35], dist: [.6, 1.25], polar: [1.25, 2.1] };
+      if (window.STK) { await H.pause(); stillStreet(S, { P2, F, ix, silM, flatG, wallG }); dark(S.scene, true); }
+    }
   };
+
+  // E 45th Street at the frozen moment. Street frame: e east, u uptown (metres from the tower).
+  function stillStreet(S, c) {
+    const k = STK.kit(S, { seed: 2025 }), rnd = k.rnd, U0 = 60.3, E0 = -195.2;
+    const side = sg => { let u = U0; while (Math.abs(u - U0) < 20 && !c.ix.inside(...c.P2(E0, u), .2)) u += sg * .2; return u; };
+    const uS = side(-1), uN = side(1), kS = uS + 3.6, kN = uN - 3.6;   // building lines, kerbs
+    const q0 = c.P2(E0, U0);
+    k.push(q0[0], .25, q0[1], GRID);   // x east, z downtown
+    const Z = u => -(u - U0), X = e => e - E0;
+    // the roadway: patches, sealed cracks, covers, what people let go of when they ran
+    for (let i = 0; i < 30; i++) k.slab(k.pick(['#3b3d41', '#4a4c50', '#414347', '#35373a']), rnd(-22, 22), rnd(Z(kN) + 1, Z(kS) - 1), rnd(1, 4.5), rnd(.8, 2.2), rnd(-.04, .04), .012);
+    for (let i = 0; i < 18; i++) k.crack(rnd(-20, 20), rnd(Z(kN) + 1, Z(kS) - 1), rnd(2, 6), Math.PI / 2 + rnd(-.5, .5), '#232427');
+    k.manhole(-6.2, -1.2, 1); k.manhole(3.5, 2.4); k.manhole(11, -2.2); k.grate(-4.4, Z(kS) - .5); k.grate(8, Z(kN) + .5);
+    k.papers(-5, 0, 7, 30); k.papers(4, 1, 8, 22);
+    for (let e = -24; e < 24; e += 6) for (const u of [-1.7, 1.7]) k.slab('#c9c7bd', e, u, 3, .13, 0, .014);   // lane lines
+    for (let i = 0; i < 7; i++) k.slab('#c9c7bd', 13, Z(kN) + 1.2 + i * 1.25, 3.2, .6, 0, .014);              // the crossing at the west end
+    // what the wreck beyond him has thrown up: pale dust low over the road, drifting this way
+    k.dust(19, -2, 7, 30, { y: .8, h: 7, size: 4.5, shade: .82, alpha: .3 }); k.dust(11, 0, 5, 14, { y: .5, h: 3, size: 3.5, shade: .8, alpha: .2 });
+    for (const [e, u, t] of [[-7.4, 1.6, 0], [-6.6, -1.9, 1], [-3.2, 2.6, 2], [-5.2, -.4, 3], [-8.1, -.3, 2], [1.5, 3.2, 0], [-2.4, -2.6, 1]]) {
+      if (t === 0) { k.box('matte', '#2a2f3a', e, 0, Z(U0 + u), .42, .3, .2, rnd(3)); k.rod('matte', '#1c1f26', [e - .1, .3, Z(U0 + u)], [e + .25, .02, Z(U0 + u) + .35], .012, 4); }   // a bag
+      else if (t === 1) { k.cyl('matte', '#e8e4da', e, .04, Z(U0 + u), .04, .12, 8, Math.PI / 2, rnd(3)); k.disc('#3a2a1c', e + .15, Z(U0 + u) + .1, .22, .02); }   // a coffee, spilt
+      else if (t === 2) k.box('glass', '#15171a', e, 0, Z(U0 + u), .075, .012, .15, rnd(3));   // a phone
+      else { k.box('matte', '#7a1f1f', e, 0, Z(U0 + u), .3, .1, .11, rnd(3)); k.box('matte', '#7a1f1f', e + .5, 0, Z(U0 + u) + .3, .3, .1, .11, rnd(3)); }   // shoes
+    }
+    // kerbs and pavements: lamps, signs, hydrant, bins, a food cart left standing, bikes, scaffolding on the north side
+    for (const sg of [-1, 1]) { const zk = Z(sg < 0 ? kS : kN) - sg * -.7;
+      for (let e = 12; e <= 24; e += 12) k.lamp(e + (sg < 0 ? 3 : -2), zk, sg < 0 ? Math.PI : 0, 7.5, '#2b3a33');   // none near the camera: seen from under, a lamp arm crosses the whole frame
+      k.signpost(6.5, zk, sg * Math.PI / 2, '#b3261e'); k.bin(13.5, zk);
+    }
+    k.hydrant(-1.5, Z(kS) + .7); k.newsbox(2.2, Z(kS) + .8, Math.PI, '#24427c'); k.newsbox(2.9, Z(kS) + .8, Math.PI, '#b3261e'); k.bikeRack(9, Z(kS) + .9, Math.PI / 2, 3);
+    k.bike(-12.5, Z(kS) + .9, .3, '#8a2f1c', 1.35); k.sandwich(-3.8, Z(kS) + 1.6, .4); k.planter(15.5, Z(kS) + 1.7); k.planter(-17.5, Z(kS) + 1.7);
+    k.trafficCone(-3.4, Z(kN) + 1.2); k.trafficCone(-1.2, Z(kN) + 1.4, 1); k.barrier(1.5, Z(kN) + 1.3, .3, 'steel'); k.bags(12, Z(kN) - .8, 5);
+    // traffic left where it stopped, doors open: a cab and a van this side of him, a car beyond
+    k.car(-13.5, Z(kN) + 3.2, Math.PI / 2 + .12, { type: 'taxi' }); k.car(13, Z(kS) - 3, -Math.PI / 2 - .2, { type: 'van', col: '#e8e6e0' }); k.car(21, Z(kN) + 3.4, Math.PI / 2, { type: 'sedan' });
+    k.pop();
+    k.finish('E 45th Street, still').children.forEach(m => { if (m.material) { m.material = m.material.clone(); } });   // their own copies: the dark patches what it draws on
+    // the people the dark has reached: shadows on the road under him and up the wall on the downtown side
+    const O = new T.Object3D(), fl = [[-2.6, 1.2, 1], [1.8, -2.1, 1.05], [-.6, 3.4, .95], [3.4, 1.9, 1], [-3.9, -1.7, .9], [.9, .6, 1.1], [4.6, -.6, .62], [-1.5, -3.6, 1]], wl = [-7.5, -5.9, -2.2, 1.4, 2.3, 6.8, 9.5];
+    const gI = new T.InstancedMesh(c.flatG, c.silM, fl.length), wI = new T.InstancedMesh(c.wallG, c.silM, wl.length);
+    fl.forEach(([e, u, s2], i) => { const q = c.P2(E0 + e, U0 + u); O.position.set(q[0], .3, q[1]); O.rotation.set(0, Math.atan2(c.F.x - q[0], c.F.z - q[1]), 0); O.scale.set(s2, s2, s2 * 1.7); O.updateMatrix(); gI.setMatrixAt(i, O.matrix); });
+    wl.forEach((e, i) => { const q = c.P2(E0 + e, uS + .06); O.position.set(q[0], .32, q[1]); O.rotation.set(0, GRID + Math.PI, 0); O.scale.setScalar(i === 4 ? .62 : 1 + (i % 3) * .04); O.updateMatrix(); wI.setMatrixAt(i, O.matrix); });
+    for (const m of [gI, wI]) { m.frustumCulled = false; m.userData.noVoid = true; m.renderOrder = 2; S.add(m); }
+    // those still on the street: running out of it at both ends, two stopped against the wall looking up
+    const P = (e, u, ry, o) => { const q = c.P2(E0 + e, U0 + u); return k.person(q[0], q[1], ry, { y: .25, lod: 1, ...o }); };
+    const west = Math.atan2(-K.EAST[0], -K.EAST[1]), east = west + Math.PI;
+    for (const [e, u, d] of [[-10.5, -2.2, west + .2], [-12.5, 1.2, west - .1], [-15.5, -.6, west], [-9.2, 4.9, west - .3], [11.5, 1, east], [14, -2.5, east + .2], [17.5, 2.2, east - .2], [9.5, 4.6, east + .1]]) P(e, u, d, { pose: 'run' });
+    const up = (e, u) => { const q = c.P2(E0 + e, U0 + u); return Math.atan2(c.F.x - q[0], c.F.z - q[1]); };
+    P(-6.4, uS - U0 + 1.1, up(-6.4, uS - U0 + 1.1), { pose: 'watch' }); P(7.6, uS - U0 + 1.3, up(7.6, uS - U0 + 1.3), { pose: 'crouch' });
+  }
 })();

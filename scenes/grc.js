@@ -570,7 +570,7 @@
     { const p = pw(-24, 0, edge - 11); add(person(S, 'civilian', p[0], 0, p[2], pr(1.3), { pose: 'punch', outfit: 'tailored', phase: .4 }, { '#323541': '#1d1f22', '#161922': '#202226', '#513227': '#c58c66', ...Object.fromEntries(SKINS.map(s => [s, '#c58c66'])) }, f => {
       const kk = kit(f.rig.trunk); kk.box(std('#2d3128', .8, .1), [0, .42, .02], [.36, .3, .3]); for (const x of [-.1, 0, .1]) kk.box(std('#23261f', .8, .1), [x, .36, .17], [.08, .1, .04]); kk.finish(false);
       const hk = kit(f.rig.head); hk.oval(std('#3a2a20', .9, 0), [0, -.1, .105], [.06, .04, .04]); hk.finish(false);
-    })); S.label('Batroc', p[0], 3, p[2]); }
+    })); if (!K.still) S.label('Batroc', p[0], 3, p[2]); }
     await SC._h.pause();
     // the freed GRC delegates: light suits, white shirts, out of the burning truck and running
     const SUITS = ['#666a71', '#857a66', '#4e5a67', '#75695f'];
@@ -589,10 +589,30 @@
     await SC._h.pause();
     // on the bridge: the two pilots out of the helicopter, officers, drivers out of their cars
     [[-132, -8, 'gesture', .3], [-134, -5.5, 'stand', 2.6], [-128, 2, 'watch', -1.2], [-150, 4, 'stand', 1.4], [-120, -9, 'watch', 2], [-158, -6, 'gesture', .8]].forEach(([u, w, pose, r], i) => { const c = MB.at(u, MB.deckY + .25, w); add(person(S, 'civilian', c[0], c[1], c[2], MB.ry + r, { pose, phase: i, outfit: i < 2 ? 'crew' : i < 4 ? 'uniform' : '' }, i < 4 ? cop : null, i >= 2 && i < 4 ? nypd : null)); });
+    if (K.still && window.STK) {
+      // The still: seen from down in the pit as Sam takes the truck's weight. Up on the street the fence is down
+      // and the police and a few of the freed delegates are at the broken edge, looking over.
+      const sk = STK.kit(S, { seed: 2024 }), rnd = sk.rnd;
+      [[-5.4, .5, 'watch', 'cop'], [-4.2, .7, 'gesture', 'cop'], [-3.1, .45, 'crouch', ''], [1.6, .5, 'gesture', 'cop'], [2.7, .8, 'watch', ''], [3.8, .5, 'watch', 'cop'], [5.2, .9, 'gesture', '']].forEach(([x, back, pose, role], i) => {
+        const q = pw(x, 0, edge - back); add(sk.person(q[0], q[2], pr((i % 3 - 1) * .25), { pose, role, outfit: role ? undefined : 'tailored', phase: i }));
+      });
+      sk.push(C[0], 0, C[1], ryP);
+      // the edge the truck went over: kerb broken away, fence boards and posts going down with it, the wall scraped
+      for (let i = 0; i < 9; i++) { sk.push(-4.5 + i * .95 + rnd(-.3, .3), -1 - rnd(7), edge + .6 + rnd(2.6), rnd(6), 1, rnd(-1.2, 1.2), rnd(-1.2, 1.2)); i % 3 ? sk.box('paint', '#2f5f9a', 0, 0, 0, rnd(.5, 1.3), .04, rnd(.3, .7)) : sk.rock('matte', '#7d7a74', 0, 0, 0, rnd(.25, .6), rnd(.2, .4), rnd(.25, .5)); sk.pop(); }
+      for (let i = 0; i < 14; i++) sk.rock('matte', sk.pick(['#7d7a74', '#5f5c57', '#8f8a80']), -3.4 + rnd(5), -rnd(.5), edge + rnd(.1, .5), rnd(.2, .7), rnd(.15, .4), rnd(.2, .5), rnd(6));
+      // what has already hit the floor under it
+      sk.push(0, -P0.Dp, 0); sk.rubble(-1, edge + 2.6, 3.2, 46, ['#7d7a74', '#5f5c57', '#8f8a80', '#6d5a48'], { dust: false, heap: .25, big: .5 });
+      for (let i = 0; i < 7; i++) sk.box('paint', '#2f5f9a', -4 + rnd(6), .05 + i * .02, edge + 1 + rnd(4), rnd(.8, 2.2), .04, rnd(.5, 1.1), rnd(6), rnd(-.1, .1), rnd(-.1, .1));
+      sk.shards(-1, edge + 3, 3.5, 60); sk.pop();
+      sk.pop();
+      const d0 = pw(-1, 0, edge + 1.2); sk.dust(d0[0], d0[2], 3, 10, { y: -5, h: 4.5, size: 2.4, shade: .5, alpha: .13 });
+      const d1 = pw(-1, 0, edge + 2.5); sk.dust(d1[0], d1[2], 3.5, 8, { y: -P0.Dp + .4, h: 1.5, size: 3, shade: .5, alpha: .14 });
+      sk.finish('GRC pit, still');
+    }
     { let fr = 0; S.up(() => { if (++fr === 3) bake(S, crowd); }); }
 
     S.label('Global Repatriation Council', H[0], 128, H[1]);
-    S.label('Sam Wilson, first flight as Captain America', ...pw(-1.3, 6, edge + 1));
+    S.label('Sam Wilson, first flight as Captain America', ...pw(-1.3, K.still ? samY - 1.3 : 6, edge + (K.still ? 5 : 1)));
     S.label('Construction pit', ...pw(0, 2, 8));
     S.label('Hostage helicopter', ...v(0, 6, 0).applyMatrix4(h1).toArray());
     S.label('NYPD helicopter set down on the Manhattan Bridge', hb[0], hb[1] + 9, hb[2]);
@@ -607,6 +627,15 @@
       { p: hq(58, -40, 12), t: hq(14, 0, 16) },
       { p: MB.at(-95, MB.deckY + 16, 30), t: MB.at(-140, MB.deckY + 2, -3) },
     ];
+    S.frameAt = pw;
+    if (K.still) {
+      S.still = 2; S.near = .3; S.swing = 0;
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? cam(pw(8.5, -10, 1.5), pw(-1, -2.6, -11), 64) : cam(pw(5.6, -9.3, -2.6), pw(-1, -2.9, -10.5), 50);
+      S.maxPolar = pi * .8; S.camFloor = -P0.Dp + .8; S.solid = () => -P0.Dp;
+      S.orbit = { az: [-.45, .3], dist: [.7, 1.25], polar: [1.75, 2.35] };
+      return;
+    }
     S.cam = cam(beats[0].p, beats[0].t, 42); S.camPlanned = true; S.swing = .5; S.near = .3;
     loop(S, beats);
   };
