@@ -140,6 +140,77 @@
     return { tx, set(k) { if (k !== shown) { shown = k; draw(k); } } };
   }
 
+  // The still's bulletin: a made-up station ("Hudson 5"), a studio desk with an empty chair graphic, a picture-in-picture
+  // of shaky phone footage (a red blur against sky) and the lower third. Nothing is copied from a real channel.
+  function stillScreen(tx) {
+    const c = tx.image, g = c.getContext('2d'), R = rng(5);
+    const bg = g.createLinearGradient(0, 0, 1024, 576); bg.addColorStop(0, '#0d2a4f'); bg.addColorStop(.6, '#123d6e'); bg.addColorStop(1, '#0a1a33'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 576);
+    for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(120,190,255,${.05 + R() * .08})`; g.fillRect(0, 30 + i * 44, 1024, 2); }
+    g.fillStyle = 'rgba(160,210,255,.12)'; for (let i = 0; i < 14; i++) g.fillRect(40 + i * 72, 60, 3, 330);
+    // phone footage panel: sky, roofline, a red-and-black smear swinging through
+    g.save(); g.translate(96, 70); g.fillStyle = '#0b0d10'; g.fillRect(-8, -8, 596, 346);
+    const sk = g.createLinearGradient(0, 0, 0, 330); sk.addColorStop(0, '#ef9a5a'); sk.addColorStop(.6, '#c9788a'); sk.addColorStop(1, '#3a3f66'); g.fillStyle = sk; g.fillRect(0, 0, 580, 330);
+    g.fillStyle = '#1a1c24'; let x = 0; while (x < 580) { const w = 30 + R() * 60, h = 60 + R() * 150; g.fillRect(x, 330 - h, w, h); g.fillStyle = '#f4d58a'; for (let j = 0; j < 6; j++) g.fillRect(x + 4 + R() * (w - 10), 330 - h + 8 + R() * (h - 16), 4, 6); g.fillStyle = '#1a1c24'; x += w + 2; }
+    g.strokeStyle = 'rgba(240,244,248,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(520, 0); g.lineTo(318, 150); g.stroke();
+    g.translate(300, 168); g.rotate(-.5); for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(${200 - i * 12},${30 + i * 4},${34 + i * 4},${.5 - i * .06})`; g.beginPath(); g.ellipse(-i * 9, i * 3, 34 - i * 2, 16, 0, 0, pi * 2); g.fill(); }
+    g.restore();
+    g.fillStyle = '#d21f26'; g.fillRect(96, 70, 150, 34); g.fillStyle = '#fff'; g.font = '700 22px Arial, sans-serif'; g.fillText('VIEWER VIDEO', 106, 95);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 20px Arial, sans-serif'; g.fillText('REC  00:14', 560, 96); g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(545, 88, 7, 0, pi * 2); g.fill();
+    // right column: the station bug, the clock, a column of plain headlines
+    g.fillStyle = '#f4c21c'; g.fillRect(730, 70, 230, 64); g.fillStyle = '#0d1a2e'; g.font = '900 44px Arial Black, Arial, sans-serif'; g.fillText('HUDSON 5', 742, 118);
+    g.fillStyle = '#fff'; g.font = '700 26px Arial, sans-serif'; g.fillText('LIVE  7:42 PM', 732, 172);
+    g.font = '400 24px Arial, sans-serif'; ['Midtown crowds gather', 'Video shared 4M times', 'City Hall: no comment', 'Garden event delayed'].forEach((l, i) => { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(730, 196 + i * 50, 250, 40); g.fillStyle = '#e8eef6'; g.fillText(l, 740, 224 + i * 50); });
+    // lower third
+    g.fillStyle = '#f2f3f5'; g.fillRect(0, 424, 1024, 110); g.fillStyle = '#d21f26'; g.fillRect(0, 424, 250, 110);
+    g.fillStyle = '#fff'; g.font = '900 40px Arial Black, Arial, sans-serif'; g.fillText('BREAKING', 18, 474); g.font = '700 30px Arial, sans-serif'; g.fillText('NEWS', 18, 516);
+    g.fillStyle = '#0d1a2e'; g.font = '900 46px Arial Black, Arial, sans-serif'; g.fillText('MASKED HERO UNMASKED', 272, 478); g.font = '400 28px Arial, sans-serif'; g.fillText('Online video names a Queens teenager', 274, 518);
+    g.fillStyle = '#0d1a2e'; g.fillRect(0, 534, 1024, 42); g.fillStyle = '#f4c21c'; g.font = '700 24px Arial, sans-serif'; g.fillText('TRAFFIC  8 Av slow at W 33 St   ·   WEATHER  Clear, 81°   ·   TRANSIT  A C E running with delays', 16, 563);
+    for (let y = 0; y < 576; y += 3) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, y, 1024, 1); }
+    tx.needsUpdate = true;
+  }
+  // The corner at the frozen moment: the people nearest the lamp post have turned from the screen to it, and the
+  // ordinary furniture of an Eighth Avenue corner by the Garden. a: metres uptown of 33rd St, s: east of the centre line.
+  function stillCorner(S, { P, AV, ST, curbW, curbE, perchP, mjP, lampBase, sub, B, crowd }) {
+    const k = STK.kit(S, { seed: 833 }), R = k.R, rn = k.rnd, ryUp = Math.atan2(AV.x, AV.z);
+    const at = (a, s) => { const p = P(a, s); return [p.x, p.z]; }, camP = innerWidth < 760 ? P(-8.5, -1.5) : P(-7.4, -8.1);
+    const face = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
+    // whoever of the standing crowd is in the camera's lap or across its view of the corner steps out of the frame; the
+    // ones within a few metres of the lamp turn to it
+    const open = p => { if (p.distanceTo(camP) < 4.5) return false; const d = p.clone().sub(camP).setY(0), u = mjP.clone().sub(camP).setY(0), tt = d.dot(u) / u.lengthSq(); return !(tt > 0 && tt < 1.15 && d.sub(u.multiplyScalar(tt)).length() < 1.3); };
+    for (const f of crowd) { if (!open(f.position) || f.position.distanceTo(mjP) < 3.6) { f.visible = false; continue; } if (f.position.distanceTo(lampBase) < 9 && R() < .7) f.rotation.y = face(f.position, perchP) + rn(-.2, .2); }
+    // the ring round the lamp post and MJ: phones up at him, a few at her, some backing off
+    let n = 0;
+    for (let i = 0; i < 90 && n < 26; i++) {
+      const a = rn(-24, 6), s = i % 4 === 0 ? rn(curbW + .4, curbW + 4.5) : rn(curbW - 5.2, curbW - .5), p = P(a, s);
+      if (B.ix.inside(p.x, p.z, .6) || !open(p) || p.distanceTo(mjP) < 3.6 || p.distanceTo(lampBase) < 1.2 || p.distanceTo(sub) < 3) continue;
+      const toHim = R() < .72, tgt = toHim ? perchP : mjP;
+      k.person(p.x, p.z, face(p, tgt) + rn(-.2, .2), { pose: R() < .8 ? 'watch' : R() < .5 ? 'gesture' : 'stand' }); n++;
+    }
+    // two officers coming across from the Garden side, a third at the car
+    for (const [a, s] of [[-9, -3.5], [-6.5, -1.2]]) { const p = P(a, s); k.person(p.x, p.z, face(p, perchP), { role: 'cop', pose: a < -8 ? 'gesture' : 'run' }); }
+    k.car(...at(-16, 7.4), ryUp + .5, { type: 'police' });
+    // kerb furniture
+    k.hydrant(...at(-2.5, curbW - .5)); k.newsbox(...at(-15.5, curbW - .6), ryUp + pi / 2, '#b3261e'); k.newsbox(...at(-16.3, curbW - .6), ryUp + pi / 2, '#24427c'); k.newsbox(...at(-17.1, curbW - .6), ryUp + pi / 2, '#d9a21c');
+    k.bin(...at(-9.5, curbW - .7)); k.bin(...at(-28, curbW - .7)); k.mailbox(...at(-19.5, curbW - .8), ryUp - pi / 2);
+    k.signpost(...at(-3.2, curbW - .45), ryUp, '#1f6a3a', 3.1); k.signpost(...at(-21, curbW - .45), ryUp + pi, '#b3261e', 2.7);
+    for (const a of [-31, -34.5, -38]) k.meter(...at(a, curbW - .5));
+    k.bikeRack(...at(-13.5, curbW - 3.9), ryUp, 3); k.bike(...at(-13.3, curbW - 3.6), ryUp + .1, '#8a2a2a'); k.bike(...at(-14.2, curbW - 4.1), ryUp - .1, '#2f5d8a', -.1);
+    k.sandwich(...at(-8.2, curbW - 4.6), ryUp + 1.2); k.planter(...at(-17.5, curbW - 4.4), 1.1); k.planter(...at(-26, curbW - 4.4), 1.1);
+    k.scaffold(...at(-38, curbW - 5.6), ryUp, 22, 3.6, 2.4);
+    k.barrier(...at(-1.8, curbW + 1.2), ryUp + pi / 2 + .15, 'saw'); k.trafficCone(...at(1.2, curbW + 1.6)); k.trafficCone(...at(-.3, curbW + 3.1), 1);
+    // the crosswalk the camera stands in, a manhole steaming, the day's litter, what she dropped
+    for (let i = 0; i < 9; i++) { const p = P(5.2, curbW + 1 + i * 1.9); k.slab('#d9d6cc', p.x, p.z, .6, 3.2, ryUp, .03); }
+    for (let i = 0; i < 7; i++) { const p = P(1.5 - i * 1.3, curbW - 3.2 - i * .1); k.slab('#cfccc2', p.x, p.z, 2.6, .5, ryUp, .03); }
+    k.manhole(...at(-1, -4.2), 1); k.manhole(...at(-14, 2.5)); k.grate(...at(-4.5, curbW + .35), ryUp);
+    k.papers(...at(0, curbW - 1.5), 5, 26); k.papers(...at(-10, curbW + 2), 6, 18); k.leaves(...at(-6, curbW + .5), 3.5, 40, ['#5a5c4a', '#7a6a48', '#48483e']);
+    k.crack(...at(1, -7), 5, ryUp + .5); k.crack(...at(4, curbW - 2), 3.2, ryUp - 1);
+    k.bags(...at(-10.6, curbW - .9), 5); k.crate(...at(-11.4, curbW - 4.7), ryUp, .5, '#8a6a44');
+    // parked along the west kerb uptown of the crosswalk, in the foreground's edge
+    k.car(...at(11.5, curbW + 1.25), ryUp, { type: 'taxi' }); k.car(...at(17.5, curbW + 1.25), ryUp + .02, { type: 'van', col: '#e8e6e0' });
+    k.finish('reveal still');
+    STK.hold(S);
+  }
+
   const TOT = 48;
   SC.reveal.build = async function (S, D) {
     const ll = (a, b) => K.ll(D, a, b);
@@ -189,7 +260,7 @@
     const lampL = new T.PointLight('#ffd6a0', 1.4, 24, 1.6); lampL.position.set(arm.x, arm.y - .6, arm.z); S.add(lampL);
     await SC._h.pause();
     // a traffic signal on the corner and a street sign
-    { const sp = P(-7, curbW - .6, 0); k.cyl(Mt.metal, '#2e3532', sp.x, 3, sp.z, .1, 6); const h = P(-6, curbW + 4, 6); k.rod(Mt.metal, '#2e3532', [sp.x, 5.9, sp.z], h.toArray(), .06); k.box(Mt.paint, '#c7a51a', h.x, 5.3, h.z, .4, 1.1, .35, 0, Math.atan2(AV.x, AV.z), 0); k.ball(Mt.hot, '#ff3b2a', h.x - AV.x * .2, 5.65, h.z - AV.z * .2, .12, .12, .05, 0, Math.atan2(AV.x, AV.z), 0); }
+    if (!K.still) { const sp = P(-7, curbW - .6, 0); k.cyl(Mt.metal, '#2e3532', sp.x, 3, sp.z, .1, 6); const h = P(-6, curbW + 4, 6); k.rod(Mt.metal, '#2e3532', [sp.x, 5.9, sp.z], h.toArray(), .06); k.box(Mt.paint, '#c7a51a', h.x, 5.3, h.z, .4, 1.1, .35, 0, Math.atan2(AV.x, AV.z), 0); k.ball(Mt.hot, '#ff3b2a', h.x - AV.x * .2, 5.65, h.z - AV.z * .2, .12, .12, .05, 0, Math.atan2(AV.x, AV.z), 0); }
     await SC._h.pause();
     // the subway entrance at 34th St: stair rails and green globes
     const sub = P(-24, curbW - 3.4, 0);
@@ -209,16 +280,16 @@
     const mjP0 = P(-5, curbW - 2.4), camMJ = P(-1.2, curbW + 2.2, 1.45);   // the drop-off and the camera that holds on MJ
     const segD = p => { const ab = mjP0.clone().sub(camMJ).setY(0), ap = p.clone().sub(camMJ).setY(0), u = Math.max(0, Math.min(1, ap.dot(ab) / ab.lengthSq())); return ap.sub(ab.multiplyScalar(u)).length(); };
     const outfits = ['casual', 'student', 'tailored', 'crew', 'casual', 'student', 'uniform'];
-    let nCrowd = 0;
+    let nCrowd = 0; const crowd = [];
     if (window.CH) for (let i = 0; i < 160 && nCrowd < 54; i++) {
       if ((i & 7) === 7) await SC._h.pause();
       const westSide = R() < .7, a = -46 + R() * 50, s = westSide ? curbW - .6 - R() * 4.2 : curbE + .6 + R() * 4, p = P(a, s);
       if (B.ix.inside(p.x, p.z, .6) || segD(p) < 1.3 || p.distanceTo(sub) < 3 || p.distanceTo(lampBase) < 1 || p.distanceTo(P(-5, curbW - 2.4)) < 2.2) continue;
-      try { CH.figure({ add: o => S.add(o), up: f => S.up(f), scene: S.scene }, 'civilian', p.x, p.z, { ry: look(p) + (R() - .5) * .5, pose: R() < .75 ? 'watch' : 'stand', phase: R(), outfit: outfits[nCrowd % outfits.length] }); nCrowd++; } catch (e) { }
+      try { crowd.push(CH.figure({ add: o => S.add(o), up: f => S.up(f), scene: S.scene }, 'civilian', p.x, p.z, { ry: look(p) + (R() - .5) * .5, pose: R() < .75 ? 'watch' : 'stand', phase: R(), outfit: outfits[nCrowd % outfits.length] })); nCrowd++; } catch (e) { }
     }
     await SC._h.pause();
     // Spider-Man and MJ. The swing in down the avenue (two arcs), the drop on the corner, the hop up to the lamp.
-    const mjP = P(-5, curbW - 2.4);
+    const mjP = K.still ? (innerWidth < 760 ? P(-18, curbW - 1.85) : P(-22, curbW - .25)) : P(-5, curbW - 2.4);   // the still stands her down the pavement, in the open, where the high camera sees her
     const mkFig = (kind, o) => { const h = new T.Group(); S.add(h); let f = null; try { f = CH.figure({ add: x => h.add(x), up: fn => S.up(fn), scene: S.scene }, kind, 0, 0, o); } catch (e) { console.warn('reveal figure', e); } return { h, f }; };
     const swing = mkFig('spiderman-ffh', { pose: 'swing', carry: true, phase: .2 });
     const held = new T.Group(); swing.h.add(held);
@@ -250,6 +321,7 @@
       scr.set(t < 21 ? 0 : t < 29 ? 1 : 2);
     }
     S.up(() => play(clock()));
+    if (K.still) S.up(() => { mj.h.rotation.y = Math.atan2(perchP.x - mjP.x, perchP.z - mjP.z); });   // she looks up at him
     await SC._h.pause();
     // on the lamp post: crouched, watching; when his name comes up, both hands go to his head
     if (perch.f && perch.f.rig && perch.f.rig.arms && perch.f.rig.arms[1] && perch.f.rig.arms[1].reach) S.up(() => {
@@ -288,5 +360,17 @@
     S.label('8th Avenue', ...P(-60, 0, 3).toArray());
     S.cam = cam(P(-80, -2, 20).toArray(), P(4, -2, 8).toArray(), 52); S.camPlanned = true; S.swing = 1e-6;
     S.anchors.screen = sg;
+    if (K.still) {
+      // One frame, half a minute in: the name is out. He is on the lamp arm with both hands at his head, MJ on the
+      // corner under him, the Garden's screen lit behind them and the corner's crowd turned from the screen to the
+      // lamp post with their phones up. From first-floor height a few metres uptown of the lamp, looking downtown past him.
+      S.still = 31; S.stillFrom = 31; S.maxPolar = pi * .72;
+      S.cam = cam(P(-7.4, -8.1, 10.6).toArray(), P(-16.85, -4.83, 6.9).toArray(), 60); S.orbit = { az: [-.3, .3], dist: [.7, 1.5], polar: [.95, pi * .47] };
+      // a phone's upright frame cannot hold him, her and the screen: it looks across from over the avenue, him above and her on the pavement under him
+      if (innerWidth < 760) { S.cam = cam(P(-8.5, -1.5, 11.5).toArray(), P(-14.3, -8.1, 7.1).toArray(), 60); S.orbit = { az: [-.3, .3], dist: [.7, 1.5], polar: [.7, pi * .4] }; }
+      // the screen at that moment: an invented local bulletin, plain type, no face
+      const prev = S.onStill; S.onStill = t => { prev?.(t); idle.visible = false; stillScreen(scr.tx); };
+      if (window.STK) { await SC._h.pause(); stillCorner(S, { P, AV, ST, curbW, curbE, perchP, mjP, lampBase, sub, B, crowd }); }
+    }
   };
 })();

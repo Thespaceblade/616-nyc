@@ -745,6 +745,47 @@
     if (q.get('top')) { const [x, z, h] = q.get('top').split('_').map(Number); S.cam = cam([x, h, z + 1], [x, 0, z], 40); }
     S.camPlanned = true; S.near = .3;
     if (q.get('beat') === 'off' || q.get('cam') || q.get('top')) { S.swing = .5; return; }
+    if (K.still) {
+      // One frame: outside, on the grass by the west seawall level with the lab, eye height. She has walked out of
+      // the broken cell and stands over the river; the campus is behind her, the wave runs out across the west
+      // channel, everyone on the walk is held between two steps, and down the river are the Queensboro Bridge and
+      // the Midtown skyline.
+      S.still = 5; S.swing = 0; S.maxPolar = PI * .6;
+      const land = (x, z) => { const w = toW(x, 0, z); return SC._h.inLand(D, w[0], w[2]) && !B.ix.inside(w[0], w[2], 1.5); };
+      let xs = -40; while (xs > -160 && land(xs - 2, -60)) xs -= 2;          // the west shore at this latitude
+      const jx = Math.min(xs + 12, LAB.x0 - 5), jz = -58, cp = [jx + 3.27, 1.5, jz - 1.51];
+      const j = cast.jean; j.position.set(jx, 0, jz); j.rotation.y = Math.atan2(cp[0] + 1.2 - jx, cp[2] - jz);
+      const tg = [cp[0] - 3.9, 1.62, cp[2] + 2.25];   // the orbit turns about a point beside her, not the far shore
+      S.cam = cam(toW(...cp), toW(...tg), 50); S.orbit = { az: [-.5, .5], dist: [.75, 1.7], polar: [1.25, PI * .53] };
+      // the wave where it is at this moment: a low wall of light running out from her over the lawns and the river
+      { const g = new T.CylinderGeometry(1, 1, 1, 160, 1, true);
+        for (const [r, h, c, o] of [[34, 3.2, '#ff5fd6', .95], [36.5, 7, '#a66bff', .6], [92, 8, '#c66bff', .8], [205, 11, '#8f7bff', .6]]) {
+          const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { col: { value: C(c) }, op: { value: o } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+            vertexShader: 'varying float vY; void main(){ vY = position.y+.5; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+            fragmentShader: 'uniform vec3 col; uniform float op; varying float vY; void main(){ float a = pow(1.-vY, 2.2)*op; gl_FragColor = vec4(col*a, a); }' }));
+          m.scale.set(r, h, r); m.position.set(jx, h / 2 - .8, jz); m.renderOrder = 6; site.add(m);
+        } }
+      if (window.STK) {
+        await SC._h.pause();
+        const into = { add: o => site.add(o), up: () => {}, scene: S.scene }, kk = STK.kit(into, { seed: 5757 }), Rk = kk.R, rn = kk.rnd;
+        const far = (x, z, r) => Math.hypot(x - cp[0], z - cp[2]) > r && Math.hypot(x - jx, z - jz) > 2.2 && Math.hypot(x - tg[0], z - tg[2]) > r + 4.5;
+        // people on the grass and the seawall walk, each stopped between two steps
+        let n = 0; for (let i = 0; i < 140 && n < 22; i++) { const x = xs + rn(1.5, 26), z = rn(-80, -8); if (!land(x, z) || !far(x, z, 4)) continue; kk.person(x, z, rn(6.3), { into, pose: Rk() < .65 ? 'run' : Rk() < .5 ? 'watch' : 'stand', phase: rn(3) }); n++; }
+        // the walk: benches, lamps, a bin, a dropped bicycle, a pushchair's worth of bags
+        for (const z of [-74, -50, -34, -18]) { if (land(xs + 2.6, z)) { kk.bench(xs + 2.6, z, PI / 2); kk.lamp(xs + 1.6, z + 4, PI / 2, 5.5, '#2b3a33', 1); } }
+        if (land(xs + 3, -44)) { kk.bin(xs + 3, -44); kk.bike(xs + 4.5, -46.5, 1.2, '#2f5d8a', 1.35); kk.bags(xs + 5.5, -52, 3); }
+        // paper off the lab's desks, leaves and a flock of gulls, all held in the air
+        kk.small();
+        for (let i = 0; i < 140; i++) { const x = xs + rn(0, 24), z = rn(-72, -30), y = .3 + Rk() * 9; if (far(x, z, 2.5)) kk.add('paint', 'quad', kk.pick(['#f2efe6', '#e8e4d8', '#dfe6ee']), x, y, z, .21, 1, .3, rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+        for (let i = 0; i < 90; i++) { const x = xs + rn(0, 20), z = rn(-70, -30), s2 = rn(.08, .14); if (far(x, z, 2.5)) kk.add('paint', 'tri', kk.pick(['#5a6a3a', '#7a7a44', '#8a6a3a']), x, .2 + Rk() * 6, z, s2, 1, s2, rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+        for (let i = 0; i < 26; i++) { const x = xs + rn(-30, 14), z = rn(-50, 10), y = rn(5, 22), ry = rn(6.3), fl = rn(.2, .7); kk.push(x, y, z, ry); for (const sd of [-1, 1]) kk.add('matte', 'tri', i % 4 ? '#e9ebee' : '#6f7479', sd * .28, 0, 0, .62, 1, .3, 0, sd * PI / 2, sd * fl); kk.add('matte', 'ball', '#e9ebee', 0, -.05, 0, .12, .1, .34); kk.pop(); }
+        kk.big();
+        kk.leaves(jx, jz, 9, 120, ['#5a6a3a', '#7a7a44', '#8a6a3a', '#4a5a34']); kk.papers(jx + 3, jz - 2, 7, 26);
+        kk.finish('roosevelt still', site);
+        STK.hold(S);
+      }
+      return;
+    }
     await SC._h.pause();
     // Way in and out of the wing through the gap left by the cut west roof slope; into the lab from above its open trusses.
     const ENTRY = [toW(-14, 30, -125), toW(0, 8, -118), 48], LAB_UP = [toW(-12, 24, -50), toW(-1.5, 2, -57.6), 46];

@@ -1144,6 +1144,52 @@
     S.cam = cam(toW(SHOTS[0].p), toW(SHOTS[0].t), SHOTS[0].fov); S.camPlanned = true; S.swing = 1e-6;
     loop(S, toW, () => clock, () => thrown.position, () => spA.visible ? spA.position : spC.position);
     S.anchors.bridge = root; if (ock) S.anchors.ock = og; if (peterA) S.anchors.spidey = spA;
+    if (K.still) {
+      // One frame from the scene's own clock, a few seconds after he has the car over his head: from the empty lane on
+      // the Bronx-bound side at knee height, the white SUV and the figure on its roof a few metres off, the arms and
+      // the lifted car beyond over the torn deck, drivers coming past between the stopped cars.
+      S.still = 27; S.stillFrom = 24; S.maxPolar = pi * .7;
+      const SPS = V(3.8, DY, 12.3);   // the still brings him down off the SUV onto the open deck, squared up to Ock
+      S.cam = cam(toW([-.6, DY + .8, 13.2]), toW([10.7, DY + 3.4, 9.1]), 52); S.orbit = { az: [-.25, .3], dist: [.6, 1], polar: [1.2, 1.82] };   // no lower: the far end of the orbit would go under the deck
+      // a phone's upright frame: from behind his shoulder, Ock and the car straight over him
+      if (innerWidth < 760) S.cam = cam(toW([2.5, DY + .9, 16.1]), toW([7.7, DY + 3.5, 6.4]), 60);
+      { const prev = S.onStill; S.onStill = t => { prev?.(t); spA.position.copy(SPS); spA.rotation.y = Math.atan2(OCK.x - SPS.x, OCK.z - SPS.z); }; }
+      if (window.STK) {
+        await SC._h.pause();
+        const into = { add: o => root.add(o), up: f => S.up(f), scene: S.scene }, kk = STK.kit(into, { seed: 181 }), Rk = kk.R, rn = kk.rnd;
+        const cams = [V(-.6, 0, 13.2), V(2.5, 0, 16.1)], clear = (x, z) => { for (const camL of cams) { const d = V(x - camL.x, 0, z - camL.z); if (d.length() < 4.6) return false; for (const q of [SPS, OCK]) { const u = V(q.x - camL.x, 0, q.z - camL.z), tt = d.dot(u) / u.lengthSq(); if (tt > 0 && tt < 1 && d.clone().sub(u.multiplyScalar(tt)).length() < 1.2) return false; } } return true; };
+        // drivers and passengers on foot between the lanes, making for the Manhattan end; a few stopped, looking back
+        const gaps = [4.65, 8.3, 11.95, 15.2, 17.6, -4.65, -8.3, -11.95, -17.2]; let n = 0;
+        for (let i = 0; i < 120 && n < 30; i++) {
+          const z = gaps[i % gaps.length] + rn(-.25, .25), x = z > 11 ? rn(1, 30) : z < 0 ? rn(-6, 30) : rn(23, 36);
+          if (!clear(x, z) || Math.hypot(x - SPS.x, z - SPS.z) < 2.4) continue;
+          const back = Rk() < .22;
+          kk.person(x, z, back ? Math.atan2(OCK.x - x, OCK.z - z) + rn(-.2, .2) : -pi / 2 + rn(-.35, .35), { y: DY, into, pose: back ? (Rk() < .5 ? 'crouch' : 'watch') : 'run' }); n++;
+        }
+        // an officer waving them on from the shoulder
+        kk.person(-20, 17.9, pi / 2 - .5, { y: DY, into, role: 'cop', pose: 'gesture' });
+        kk.push(0, DY, 0);
+        // what the deck is covered in: glass and grit from the thrown cars, concrete from the hole, things dropped
+        kk.shards(-9, 12.6, 3.5, 70); kk.shards(-2, 8.2, 3, 50); kk.shards(3, 13, 4, 60);
+        kk.rubble(8.5, 9.6, 3.2, 46, ['#8a8680', '#9b968c', '#6f6b66', '#55524e', '#3a3a3c'], { big: 1.1, bars: 5, heap: .4 });
+        kk.rubble(2.5, 12.2, 2.2, 22, ['#8a8680', '#6f6b66', '#3a3a3c'], { dust: false });
+        kk.rubble(-6.5, 14.2, 1.6, 14, ['#8a8680', '#6f6b66', '#3a3a3c'], { dust: false });
+        kk.crack(4, 11, 7, pi / 2 + .3); kk.crack(5, 14, 6, pi / 2 - .2); kk.crack(-3, 12.6, 5, pi / 2 + .1);
+        for (const [x, z, r] of [[-11, 13.2, .3], [-7.5, 15.8, -.2], [-17, 12.4, .1]]) { kk.slab('#1a1a1c', x, z, .22, 7, pi / 2 + r, .027); kk.slab('#1a1a1c', x, z + 1.5, .22, 7, pi / 2 + r, .027); }
+        kk.papers(-10, 14, 5, 22); kk.papers(-22, 9, 6, 16);
+        kk.bags(-12.4, 16.4, 2, '#5a3a2a'); kk.bags(-16.2, 12.9, 1, '#27324a'); kk.bags(-8.6, 16.9, 1, '#7a2a2a');
+        kk.trafficCone(-12, 12.2, 1); kk.trafficCone(-17.5, 16.3, 0); kk.trafficCone(-9.2, 17.6, 1);
+        // a hubcap, a bumper and a wing mirror torn off on the way
+        kk.cyl('metal', '#b9bdc1', -11.2, .02, 15.6, .24, .03, 12); kk.box('paint', '#22344f', -6.8, .0, 13.1, 1.7, .16, .3, .5, 0, .08); kk.box('matte', '#17181a', -13.4, 0, 13.2, .22, .12, .14, 1.1);
+        // a motorbike dropped on its side and a courier's bicycle against the barrier
+        kk.bike(-19.5, 18.2, .1, '#b3261e', .1); kk.bike(-24, 13.2, 1.4, '#2e2e2e', 1.35);
+        // low dust drifting off the broken deck
+        kk.dust(8, 9, 5, 9, { y: .6, h: 2, size: 3.5, shade: .7, alpha: .16 });
+        kk.pop();
+        kk.finish('bridge still', root);
+        STK.hold(S);
+      }
+    }
   };
 
   // A loop through SHOTS: hold (with a slow drift, or tracking the thrown car), then a spline move to the next.
