@@ -140,8 +140,8 @@ if (flag('--update')) {
 if (flag('--keep')) process.exit(0);
 let bad = 0;
 for (const r of results) {
-  // CI without its own budget yet: triangles and calls against the Mac's (software GL gets the same or a lower
-  // tier of the look, so never more); seconds are not checked. Seed one with --ci --update from a run's perf.json machine.
+  // CI without its own budget yet: triangles and calls against the Mac's (software GL mostly gets the same or a lower
+  // tier of the look, but may be measured before all batching is done); seconds are not checked. Seed one with --ci --update from a run's perf.json machine.
   const own = (budget.scenes[r.key] || {})[ENV], mac = (budget.scenes[r.key] || {}).local;
   const b = own || (CI && mac ? { tris: mac.tris, calls: mac.calls, secs: Infinity } : null), why = [];
   if (r.fail) why.push(r.fail);
