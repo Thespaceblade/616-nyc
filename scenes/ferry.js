@@ -669,7 +669,7 @@
       pose(S.still); ferry.updateMatrixWorld(true);
       const hs = halves.find(h => h.s < 0).root, hp = halves.find(h => h.s > 0).root;
       const wS = (x, y, z) => hs.localToWorld(V(x, y, z)).toArray(), wP = (x, y, z) => hp.localToWorld(V(x, y, z)).toArray();
-      S.cam = cam(wS(1.0, 6.6, 44.2), wP(-1.6, 7.9, 30), 62); S.orbit = { az: [-.35, .4], dist: [.6, 1.5], polar: [1.0, pi * .62] };
+      S.cam = cam(wS(1.0, 6.6, 44.2), wP(-1.6, 7.9, 30), 62); S.orbit = { az: [-.2, .4], dist: [.6, 1.15], polar: [1.0, pi * .62] };
       if (window.STK) { await SC._h.pause(); stillDeck(S, halves); }
     }
   };

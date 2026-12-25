@@ -931,7 +931,7 @@
       // One frame from the scene's own clock, inside its bus beat: from the roadway at knee height a few metres behind
       // the caster, looking east up Spring Street at the bus coming apart and the creature over it.
       S.still = 9.7; S.stillFrom = 6; S.maxPolar = Math.PI * .74; S.swing = 0;
-      S.cam = H.cam(W(-18.6, 1.0, 3.5), W(-4.5, 6.4, -.6), 62); S.orbit = { az: [-.4, .4], dist: [.5, 1.8], polar: [.95, Math.PI * .7] };
+      S.cam = H.cam(W(-18.6, 1.0, 3.5), W(-4.5, 6.4, -.6), 62); S.orbit = { az: [-.4, .4], dist: [.6, 1.1], polar: [.95, Math.PI * .7] };
       if (window.STK) { await SC._h.pause(); stillSpring(S, root, B, toW); }
     }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -190,7 +190,7 @@ window.LOOK = (() => {
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
     village: [11.5, 'overcast'],                                         // they arrive in the daytime: late morning, flat grey light and dust
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
-    ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
+    ferry: [13.5, 'clear'],                                            // ferry.md: the film's scene is in daylight
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
     grc: [N, 'clear'],                                                 // grc.md and scenes/grc.js: night
     reveal: [18.5, 'clear'],
