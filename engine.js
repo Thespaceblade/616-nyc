@@ -46,7 +46,8 @@
   // Every event is one frozen moment. A scene is built as before, its updates are run in small fixed steps up to
   // S.still seconds of its own clock (so whatever grows over time: smoke, debris, particles, is where the loop
   // would have it), S.onStill composes the frame, and then the updates stop: the clock holds, nothing runs per
-  // frame, the camera rests on the scene's hero shot until the viewer orbits or zooms. ?still=0 runs the loop.
+  // frame, the camera rests on the scene's hero shot until the viewer orbits or zooms. ?still=0 runs the loop,
+  // as does a scene whose still has not been composed yet (no S.still).
   const STILL = !/[?&]still=0/.test(location.search), STEP = 1 / 30;
   if (window.K) K.still = STILL;
   async function freeze(S) {
@@ -227,7 +228,7 @@
   function progress(key, text) { for (const v of views) if (v.key === key && v.load && v.state !== 'ready') v.load.textContent = text; }
   function produce(key) {
     if (!building.has(key)) building.set(key, (key === 'today' ? buildToday() : buildScene(key))
-      .then(async S => { S.key = key; S.org = new T.Vector3(...ground(key, S.at)); if (STILL && key !== 'today') await freeze(S); built.set(key, S); evict(key); redraw(); return S; })
+      .then(async S => { S.key = key; S.org = new T.Vector3(...ground(key, S.at)); if (STILL && key !== 'today' && (S.still ?? SC[key].still) != null) await freeze(S); built.set(key, S); evict(key); redraw(); return S; })
       .finally(() => building.delete(key)));
     return building.get(key);
   }
@@ -688,6 +689,13 @@
     if (post) { renderer.setRenderTarget(null); renderer.toneMapping = post.tone; }
     for (const [p, vis] of chain) p.visible = vis; for (const o of others) o.visible = true;
     if (w.i >= w.list.length) { end(); w.group.visible = true; w.done && w.done(); }
+  }
+  // Late models of a scene prepared for later wait until it is shown: they are no reason to draw. Brings one that
+  // can be worked on now to the front, and says whether there is any.
+  function stageable() {
+    const i = staging.findIndex(w => !w.group.parent || w.S.dropped || w.S.drawn && views.some(v => v.S === w.S || v.trip && v.trip.S === w.S));
+    if (i > 0) staging.unshift(staging.splice(i, 1)[0]);
+    return i >= 0;
   }
   // Updates registered after a scene froze (a city tile or district that streamed in): run once, at the held moment.
   function late(S) {
@@ -1183,14 +1191,15 @@
     if (scrolls && scrollY !== shiftY) { shiftY = scrollY; canvas.style.transform = `translate3d(0,${shiftY}px,0)`; }
     // The governor (look.js) lowers quality for a machine that cannot hold the frame rate. It judges the steady
     // picture only: frames spent flying, building or drawing a new scene out of sight are not the machine's pace.
-    let busy = staging.some(w => w.kick) || views.some(v => v.trip || v.state === 'loading');
+    let busy = staging.some(w => w.kick && views.some(v => v.S === w.S)) || views.some(v => v.trip || v.state === 'loading');
     queue();
     const Se = eager && !views.some(v => v.trip) ? built.get(eager) : null;
     if (Se && (Se.drawn || Se.costly && guessed)) eager = null;
     const priming = !!Se && !Se.drawn && !!eager;
     const top = overlay || !header ? 0 : header.getBoundingClientRect().bottom;
     // First, move everything to this frame's state and see whether any view's picture changed.
-    let live = busy || priming || staging.length > 0 || ALWAYS;
+    const late1 = stageable();
+    let live = busy || priming || late1 || ALWAYS;
     for (const v of views) {
       const r = v.r = v.el.getBoundingClientRect(); v.on = false;
       const near = r.bottom > -H * 1.2 && r.top < H * 2.2;
@@ -1230,7 +1239,7 @@
     if (dirty <= 0) { drewLast = false; return; }
     dirty--;
     renderer.setScissor(0, 0, W, H); renderer.setClearColor(0, 0); renderer.clear();
-    if (staging.length) stage(6);
+    if (late1) stage(6);
     if (priming) { prime(Se, 8); busy = true; }
     // Only on a frame that follows a drawn frame: the gap after frames that drew nothing is not a slow frame.
     if (busy || !drewLast) govOK = false;
