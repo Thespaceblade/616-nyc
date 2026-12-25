@@ -12,7 +12,7 @@
 // what the GPU offers; seconds get a wide margin and the worst frame is only reported. Frame rate is never checked.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -44,8 +44,19 @@ const chromePath = opt('--chrome') || process.env.CHROME || [
 if (!chromePath) { console.error('No Chrome found (set CHROME=...)'); process.exit(2); }
 const gl = CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 const W = 1600, H = 1000, dport = 9300 + Math.floor(Math.random() * 500);
+const prof = mkdtempSync(join(tmpdir(), 'perf-')); // Chrome's throwaway profile: deleted on exit
 const chrome = spawn(chromePath, ['--headless=new', ...gl, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', ...(CI ? ['--no-sandbox'] : []),
-  `--window-size=${W},${H}`, `--remote-debugging-port=${dport}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'perf-'))}`, 'about:blank'], { stdio: 'ignore' });
+  `--window-size=${W},${H}`, `--remote-debugging-port=${dport}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
+process.on('exit', () => {
+  try { chrome.kill('SIGKILL'); } catch {}
+  // Chrome's helper processes can still be writing for a moment, which makes the delete fail: try for up to 3 s.
+  for (let i = 0; i < 30; i++) {
+    try { rmSync(prof, { recursive: true, force: true }); } catch {}
+    if (!existsSync(prof)) break;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+});
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(1));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let tabs; for (let i = 0; i < 100 && !tabs; i++) { await sleep(200); try { tabs = await (await fetch(`http://127.0.0.1:${dport}/json`)).json(); } catch {} }
 if (!tabs) { console.error('Chrome did not start'); chrome.kill(); process.exit(2); }
