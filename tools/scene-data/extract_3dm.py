@@ -1,6 +1,6 @@
 """Extract building footprint, roof and facade polylines from the NYC DCP 3D model (.3dm per
 community district) into compact pickles of lon/lat/z(metres).
-Usage: python3 -I tools/extract_3dm.py <dir with nyc_3dmodel_*.zip>"""
+Usage: python3 -I tools/scene-data/extract_3dm.py <dir with nyc_3dmodel_*.zip>"""
 import sys, os, glob, zipfile, pickle, numpy as np, rhino3dm
 from pyproj import Transformer
 D = sys.argv[1]

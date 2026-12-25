@@ -1,9 +1,9 @@
 """Add NYC Parks street trees (Forestry Tree Points, hn5i-inap) to each scene file as
 D.tr = flat [x_dm, z_dm, dbh_in, genus_index, ...] and D.trg = genus names.
-Usage: python3 -I tools/fetch_trees.py [scene ...]"""
+Usage: python3 -I tools/scene-data/fetch_trees.py [scene ...]"""
 import json, math, os, sys, urllib.parse, urllib.request, glob
 KZ = 110574.0
-HERE = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(HERE, '..', 'data', 's')
+HERE = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(HERE, '..', '..', 'data', 's')
 want = set(sys.argv[1:])
 for f in sorted(glob.glob(os.path.join(S, '*.json'))):
     sid = os.path.basename(f)[:-5]

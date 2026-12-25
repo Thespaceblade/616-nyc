@@ -16,9 +16,9 @@
   // own files, and the figure kit every scene builder uses, are loaded here first, in this order. A scene
   // file must be listed in NEED (with any scene file it borrows from) or it is never loaded; a key only its
   // own file registers (SC.key = {...}) is listed in OWN so the pages know it before the file arrives.
-  const KIT = ['characters.js', 'chitauri.js', 'stillkit.js'];
+  const KIT = ['core/characters.js', 'core/chitauri.js', 'core/stillkit.js'];
   const NEED = {
-    rebirth: ['rebirth43.js'], liberty: ['liberty2024.js'], expo: ['expo2010.js'],
+    rebirth: ['scenes/rebirth43.js'], liberty: ['scenes/liberty2024.js'], expo: ['scenes/expo2010.js'],
     sanctum: ['scenes/sanctum.js'], village: ['scenes/village.js'], ferry: ['scenes/ferry.js'], coney: ['scenes/coney.js'],
     reveal: ['scenes/reveal.js'], bridge: ['scenes/bridge.js'], times: ['scenes/times.js'], harlem: ['scenes/times.js', 'scenes/harlem.js'],
     rockefeller: ['scenes/rockefeller.js'], gargantos: ['scenes/gargantos.js'], ultron: ['scenes/ultron.js'], void: ['scenes/void.js'],

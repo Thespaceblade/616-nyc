@@ -6,7 +6,7 @@
   * 2014 buildings missing from today's footprints (demolished since) are added with year -1.
   * Roadbed and sidewalk polygons from the NYC Planimetric Database.
 
-Usage: python3 -I tools/enrich_scenes.py <nyc3d dir with *.pkl> <roads dir> [scene,ids]
+Usage: python3 -I tools/scene-data/enrich_scenes.py <nyc3d dir with *.pkl> <roads dir> [scene,ids]
 Run it after build_city.py (which rewrites data/s/*.json from scratch).
 Output per scene, added to data/s/<id>.json:
   m     list aligned with b: null, or [roofs, facades]; each polygon is a flat list of
@@ -21,7 +21,7 @@ from shapely.geometry import Polygon, Point, shape
 from shapely.strtree import STRtree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'data', 's')
+OUT = os.path.join(HERE, '..', '..', 'data', 's')
 src = open(os.path.join(HERE, 'build_city.py')).read()
 SCENES = eval(src[src.index('SCENES = {') + 9: src.index('\n}\n', src.index('SCENES = {')) + 2])
 KZ = 110574.0

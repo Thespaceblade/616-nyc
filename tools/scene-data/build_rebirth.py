@@ -1,7 +1,7 @@
 """Build data/s/rebirth43.json from build_city.py's input folder.
 
-Usage: python tools/build_rebirth.py PATH_TO_NYC   full rebuild (drops tr/trg/m: rerun the tree and scan steps)
-       python tools/build_rebirth.py --fill        refit the foreground and the 1943 lots in the existing file
+Usage: python tools/scene-data/build_rebirth.py PATH_TO_NYC   full rebuild (drops tr/trg/m: rerun the tree and scan steps)
+       python tools/scene-data/build_rebirth.py --fill        refit the foreground and the 1943 lots in the existing file
 Requires shapely 2 and numpy. Coordinates remain east/south in decimetres.
 The local wharf axes used for the fictional foreground are shared with rebirth43.js:
 +x inland, +z along the bulkhead. FOREGROUND is the hand-built diorama (three short
@@ -19,7 +19,7 @@ from shapely.geometry import Polygon, box, shape
 FOREGROUND = (-13, -165, 196.5, 156)  # wharf x0, z0, x1, z1
 fill_only = sys.argv[1] == '--fill'
 src = Path(sys.argv[1])
-out = Path(__file__).resolve().parents[1] / 'data/s/rebirth43.json'
+out = Path(__file__).resolve().parents[2] / 'data/s/rebirth43.json'
 lat = 40.67650 + 435 / 110574
 lon = -74.01300 - 376 / (111320 * math.cos(math.radians(40.67650)))
 kx = 111320 * math.cos(math.radians(lat))
