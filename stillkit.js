@@ -267,20 +267,27 @@ window.STK = (() => {
   // A figure is a few hundred small meshes over a rig, one material a colour. In a still nothing moves, so once the
   // scene is frozen every figure is baked where it stands into a few meshes, one per finish, with the colours in the
   // vertices; the parts stay in the graph (labels and anchors still find them) and are only hidden.
-  // STK.hold(S) at the end of a builder: keeps the figures out of the animated batcher and bakes them at the still.
+  // STK.hold(S) at the end of a builder: keeps the figures' plain parts out of the animated batcher and bakes them at
+  // the still. Parts bake() cannot take (skin and armour with their own shader) stay with the batcher (lib.js rigs),
+  // or a figure like the Hulk would be drawn part by part.
   function hold(S) {
     if (!K.still) return;
-    S.scene.traverse(o => { if (o.rig) o.userData.keep = true; });
+    S.scene.traverse(o => { if (o.rig) { o.userData.still = true; o.traverse(x => { if (plain(x)) x.userData.keep = true; }); } });
     const prev = S.onStill; S.onStill = t => { if (prev) prev(t); bake(S); };
   }
   const PLAIN = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'aoMap', 'bumpMap', 'displacementMap', 'envMap', 'lightMap'];
+  // What bake() can take: an opaque mesh with an unpatched standard material.
+  const plain = x => {
+    const m = x.material, g = x.geometry;
+    return !!(x.isMesh && !x.isSkinnedMesh && !x.isInstancedMesh && !Array.isArray(m) && m && m.type === 'MeshStandardMaterial' && !m.transparent && m.opacity >= 1 && !m.wireframe && g && g.attributes.position && g.attributes.normal && !g.morphAttributes.position && m.onBeforeCompile === T.Material.prototype.onBeforeCompile);
+  };
   function bake(S) {
     S.scene.updateMatrixWorld(true);
     const buckets = new Map(), v = new T.Vector3(), n3 = new T.Matrix3(), c = new T.Color();
     const shown = x => { for (let p = x; p; p = p.parent) if (!p.visible) return false; return true; };
     const take = x => {
       const m = x.material, g = x.geometry;
-      if (!x.isMesh || x.isSkinnedMesh || x.isInstancedMesh || Array.isArray(m) || !m || m.type !== 'MeshStandardMaterial' || m.transparent || m.opacity < 1 || m.wireframe || !g || !g.attributes.position || !g.attributes.normal || g.morphAttributes.position || m.onBeforeCompile !== T.Material.prototype.onBeforeCompile || x.layers.mask === 0 || !shown(x)) return;
+      if (!plain(x) || x.layers.mask === 0 || !shown(x)) return;
       const key = [m.roughness.toFixed(3), m.metalness.toFixed(3), m.emissive.getHexString(), m.emissiveIntensity, m.side, +m.flatShading, +x.castShadow, +x.receiveShadow, m.envMapIntensity, m.bumpScale, m.normalScale.x, ...PLAIN.map(k => m[k] ? m[k].uuid : '')].join('|');
       let b = buckets.get(key); if (!b) buckets.set(key, b = { m, x, p: [], n: [], c: [], u: [], uv: PLAIN.some(k => m[k]) });
       const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = m.vertexColors && g.attributes.color, I = g.index, E = x.matrixWorld, flip = E.determinant() < 0, cnt = I ? I.count : P.count;
@@ -295,7 +302,7 @@ window.STK = (() => {
       }
       x.visible = false; x.userData.baked = true;
     };
-    S.scene.traverse(o => { if (o.rig && o.userData.keep) o.traverse(take); });
+    S.scene.traverse(o => { if (o.rig && o.userData.still) o.traverse(take); });
     if (!buckets.size) return null;
     const G0 = new T.Group(); G0.name = 'Figures (still)'; G0.userData.keep = true;
     for (const b of buckets.values()) {

@@ -162,7 +162,7 @@
       sk.material.defines.ENV_SKY = 1;
       env.add(sk);
       environments.set(S.skyKey, pmrem.fromScene(env, 0, .1, 5000));
-      sk.material.dispose();
+      setTimeout(() => sk.material.dispose(), 10000);   // not at once: a program deleted while the driver still links it is a GL error
     }
     S.scene.environment = environments.get(S.skyKey).texture;
     steady(S);
