@@ -338,6 +338,42 @@
       { p: Wp(22.15, 11.95, 10.35), t: Wp(19.3, 1.0, -8), fov: 42, hold: 7, move: 6, arc: 2 }, // from the nest across the street
     ];
     S.cam = { p: keys[0].p, t: keys[0].t, fov: keys[0].fov };
+    if (K.still) {
+      // One frame (the scene is already held on its moment): from the wet roadway of 48th Street at knee height,
+      // looking across at the pavement under the bar's neon where she holds him, and up the brick front to the
+      // parapet. The street has stopped: people back against the cars, two officers coming over from the cruiser.
+      S.camPlanned = true; S.maxPolar = PI * .72; S.still = 4;
+      S.cam = { p: Wp(14, .55, -3.1), t: Wp(18.1, 1.05, -8.7), fov: 52 }; S.orbit = { az: [-.35, .35], dist: [.75, 1.7], polar: [1.25, PI * .6] };
+      if (innerWidth < 760) S.cam = { p: Wp(12.6, .6, -1.6), t: Wp(17.6, 1.1, -7.6), fov: 52 };   // a phone's upright frame: a step further back so both of them fit across it
+      if (window.STK) {
+        await SC._h.pause();
+        const kk = STK.kit(S, { seed: 4811 }), Rk = kk.R, rn = kk.rnd, at = (x, z) => { const q = w(x, 0, z); return [q.x, q.z]; }, eye = [14, -3.1];
+        const toward = (x, z, tx, tz) => F.ry(Math.atan2(tx - x, tz - z));
+        // bystanders: kept well back from the two on the pavement, none between them and the camera
+        const spots = [[12.2, -9.2, 'watch'], [20.6, -9.3, 'watch'], [22.6, -5.7, 'watch'], [24.2, -6.6, 'stand'], [25.6, -8.4, 'watch'], [23.4, -9.2, 'crouch'], [27.5, -5.9, 'watch'],
+          [10.4, -9.4, 'watch'], [9.6, -7.3, 'stand'], [29.5, -7.6, 'run'], [15.6, 5.9, 'watch'], [18.2, 6.3, 'stand'], [26.5, 5.8, 'watch'], [6.2, -5.6, 'watch'], [20.9, 2.6, 'crouch']];
+        for (const [x, z, pose] of spots) { const q = at(x, z); kk.person(q[0], q[1], pose === 'run' ? toward(x, z, 40, z) : toward(x, z, 17.4, -7.5) + rn(-.15, .15), { y: z < -5.2 || z > 5.2 ? .18 : 0, pose }); }
+        // two officers from the cruiser at the corner, one on the radio by its door
+        for (const [x, z, pose] of [[9.2, -3.9, 'run'], [7.3, -1.4, 'gesture']]) { const q = at(x, z); kk.person(q[0], q[1], toward(x, z, 17.4, -7.5), { role: 'cop', pose }); }
+        // umbrellas dropped in the road and on the pavement, a spilled bag, a phone lit face-up
+        const brolly = (x, z, c, tip) => { const q = at(x, z); kk.push(q[0], 0, q[1], rn(6.3), 1, tip, 0); kk.small(); kk.cone('paint', c, 0, .55, 0, .55, .3, 10); kk.cyl('metal', '#2a2c2e', 0, 0, 0, .012, .86, 5); kk.big(); kk.pop(); };
+        brolly(12.6, -6.4, '#16181c', 1.9); brolly(22.2, -4.4, '#7a1f2a', 2.3); brolly(19.6, 1.4, '#1f3a5a', 1.7);
+        { const q = at(11.2, -8.9); kk.bags(q[0], q[1], 2, '#5a3a2a'); const q2 = at(19.9, -5.9); kk.glow('#cfe2ff', q2[0], .2, q2[1], .08, .012, .15, 2.2, F.ry(.6)); }
+        // the kerb in rain: puddles in the gutter and the road's hollows, litter stuck down wet, a storm grate
+        for (const [x, z, a, b] of [[14, -4.6, 2.6, .7], [20.5, -4.4, 3.2, .8], [26, -4.7, 2, .6], [16.5, -1.2, 2.2, 1.4], [12.8, 2.2, 1.8, 1.2], [22, .6, 2.6, 1.5], [9.2, -1.2, 1.6, 1.1], [18.4, 3.4, 2, .9]]) { const q = at(x, z); kk.puddle(q[0], q[1], a, b, F.ry(0)); }
+        { const q = at(17, -3); kk.papers(q[0], q[1], 5, 16); const q2 = at(24.5, -4.9); kk.grate(q2[0], q2[1], F.ry(half)); const q3 = at(13.5, -.6); kk.manhole(q3[0], q3[1], 1); const q4 = at(21, -2.2); kk.crack(q4[0], q4[1], 5, F.ry(half + .3)); const q5 = at(11.5, -5); kk.leaves(q5[0], q5[1], 4, 40, ['#3a3426', '#4a3a24', '#2e2a20']); }
+        // a sawhorse and cones the officers have dragged out, a bin, a cafe chair knocked over by the door
+        { const q = at(28.5, -3.6); kk.barrier(q[0], q[1], F.ry(.2), 'saw'); const c1 = at(26.6, -3.2), c2 = at(30.2, -2.9); kk.trafficCone(c1[0], c1[1]); kk.trafficCone(c2[0], c2[1], 1); const b = at(11.6, -5.8); kk.bin(b[0], b[1]); const cf = at(20.6, -9.4); kk.cafe(cf[0], cf[1], F.ry(1), 1); }
+        // rain: fine streaks through the lamps' light between the camera and the bar
+        kk.small();
+        for (let i = 0; i < 420; i++) { const x = rn(4, 32), z = rn(-10, 6), y = rn(.2, 13); if (Math.hypot(x - eye[0], z - eye[1]) < 1.2) continue; const q = w(x, y, z); kk.add('lit', 'box', '#8fa0b8', q.x, q.y, q.z, .006, rn(.25, .5), .006, .05, 0, .12, .55); }
+        for (let i = 0; i < 160; i++) { const x = rn(6, 30), z = rn(-9.5, 5), q = at(x, z); kk.disc('#aab6c8', q[0], q[1], rn(.03, .07), (z < -5.2 ? .2 : .03), 'lit'); }
+        kk.big();
+        kk.finish('josie still');
+        STK.hold(S);
+      }
+      return;
+    }
     HK.loop(S, keys);
   };
 })();
