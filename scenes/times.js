@@ -341,7 +341,8 @@
     cast.push(steve);
     await SC._h.pause();
     // Nick Fury: long black leather coat, black turtleneck, eyepatch, shaved head; walking up through the cars.
-    const FU = at2(HE + 2, HU - 16.5), fury = CH.figure(S, 'civilian', FU[0], FU[1], { ry: head(H[0] - FU[0], H[1] - FU[1]), outfit: 'tailored' });
+    const FU = K.still ? at2(HE + 2.4, HU - 1.3) : at2(HE + 2, HU - 16.5);   // the still has him already through the cars, a few steps from Steve
+    const fury = CH.figure(S, 'civilian', FU[0], FU[1], { ry: head(H[0] - FU[0], H[1] - FU[1]), outfit: 'tailored' });
     const fs = '#4b2f22';
     recolor(fury, (h, o) => isSkin(h) ? fs : h === '513227' ? fs : h === '323541' ? '#0d0d0f' : h === '161922' ? '#0c0c0e' : null);
     legs(fury, [-.3, .1, .25, .05], .03);
@@ -434,7 +435,52 @@
     const p1 = at2(HE + 2, HU - 32), pushP = new T.Vector3(p1[0], 4.5, p1[1]);
     const fv = new T.Vector3(FU[0], 1.6, FU[1]);
     beats(S, { wideP, wideT, pushP, H: Hv, fury: fv, furyFig: fury });
+    // the still's frame: x east across the avenue from Steve, z uptown
+    S.frameAt = (le, y, lu) => { const q = at2(HE + le, HU + lu); return [q[0], y, q[1]]; };
+    if (K.still) {
+      // One frame: Steve stopped in the avenue, head turned to the man walking up, the SUVs either side and the
+      // signs standing over all of it. From knee height, a few steps downtown of him, looking uptown.
+      S.still = 2.2; S.maxPolar = PI * .7;
+      S.cam = { p: S.frameAt(-1.5, 1, -5.8), t: S.frameAt(2.3, 4.2, 12), fov: 64 }; S.orbit = { az: [-.7, .7], dist: [.4, 2.2], polar: [.7, PI * .64] };
+      if (window.STK) { await SC._h.pause(); dress(S, { H, HE, HU, ST, open, suvs }); }
+    }
   };
+
+  // The avenue at the frozen moment: what a stopped Seventh Avenue has on it at this distance, and the precinct
+  // holding the kerbs. Local frame: x east of Steve, z downtown (metres).
+  function dress(S, c) {
+    const k = STK.kit(S, { seed: 2011 }), rnd = k.rnd, on = (e, u) => { const q = at2(c.HE + e, c.HU + u); return c.ST.road(q[0], q[1]); };
+    const kerb = (u, sg) => { let e = 0; while (Math.abs(e) < 30 && on(e, u)) e += sg * .25; return e; };
+    k.push(c.H[0], 0, c.H[1], GRID);
+    // the roadway: utility patches, sealed cracks, covers, a steaming one uptown, tyre marks where the SUVs stopped hard
+    for (let i = 0; i < 34; i++) { const e = rnd(-7, 8), u = rnd(-30, 34); if (!on(e, u) || !on(e + 1.5, u) || !on(e - 1.5, u)) continue; k.slab(k.pick(['#3b3d41', '#4a4c50', '#414347', '#35373a']), e, -u, rnd(.8, 2.6), rnd(1.2, 5), rnd(-.04, .04), .012); }
+    for (let i = 0; i < 26; i++) { const e = rnd(-7, 8), u = rnd(-28, 30); if (on(e, u)) k.crack(e, -u, rnd(2, 7), rnd(-.5, .5) + (i % 3 ? 0 : 1.5), '#232427'); }
+    for (const [e, u, st] of [[-2.6, -2.8, 0], [3.4, 5.5, 0], [.8, -13.5, 0], [1.6, 10.5, 1], [-4.5, 15, 0], [4.8, -21, 1], [-1.5, 24, 0]]) if (on(e, u)) k.manhole(e, -u, st);
+    for (const [e, u] of [[-3.6, 2.2], [4.4, -1.2], [5.6, 12]]) if (on(e, u)) k.grate(e, -u);
+    for (const s of c.suvs) { const [e0, u0] = toEU(s.x - c.H[0], s.z - c.H[1]), dx = Math.sin(s.ry), dz = Math.cos(s.ry), [de, du] = toEU(dx, dz), a = Math.atan2(de, -du);
+      for (const w of [-.8, .8]) { const L = rnd(5, 9), be = e0 - de * (2.6 + L / 2) + du * w, bu = u0 - du * (2.6 + L / 2) - de * w; k.slab('#17181a', be, -bu, .24, L, a, .016); } }
+    k.papers(0, 0, 9, 22); k.papers(3, 10, 8, 14);
+    // both kerbs: sawhorses, officers keeping people on the pavement, and the furniture of the square
+    for (const sg of [-1, 1]) for (let u = -26; u <= 30; u += 3.4) {
+      const e = kerb(u, sg); if (Math.abs(e) > 28 || Math.abs(kerb(u + 1.5, sg) - e) > 1.2) continue;
+      const i = Math.round((u + 26) / 3.4);
+      if (Math.abs(u) < 22) k.barrier(e - sg * .45, -u, rnd(-.08, .08) + (i % 5 === 4 ? .5 : 0));
+      const w = e + sg * .9;
+      if (i % 4 === 0) k.signpost(w, -u, sg * PI / 2, k.pick(['#1f6a3a', '#b3261e', '#24427c']));
+      else if (i % 4 === 1) k.bin(w, -u);
+      else if (i % 7 === 2) k.newsbox(w, -u - .5, -sg * PI / 2, '#b3261e'), k.newsbox(w, -u + .1, -sg * PI / 2, '#24427c'), k.newsbox(w, -u + .7, -sg * PI / 2, '#d9a520');
+      else if (i % 7 === 5) k.hydrant(w, -u);
+    }
+    k.trafficCone(-5.2, 4.4); k.trafficCone(5.9, -3.6); k.trafficCone(6.4, 3.1, 1);
+    k.pop();
+    const P = (e, u, face, o) => { const q = at2(c.HE + e, c.HU + u); return k.person(q[0], q[1], face == null ? head(c.H[0] - q[0], c.H[1] - q[1]) : face, o); };
+    for (const [sg, u, pose] of [[-1, -9, 'gesture'], [-1, 2.5, 'stand'], [-1, 13, 'watch'], [1, -12, 'stand'], [1, -1.5, 'gesture'], [1, 9.5, 'watch']]) {
+      const e = kerb(u, sg); if (Math.abs(e) > 28) continue; const q = at2(c.HE + e + sg * .2, c.HU + u);
+      P(e - sg * 1.1, u, pose === 'gesture' ? head(q[0] - at2(c.HE + e - sg * 1.1, c.HU + u)[0], q[1] - at2(c.HE + e - sg * 1.1, c.HU + u)[1]) : null, { role: 'cop', pose, lod: 1 });
+    }
+    k.finish('Seventh Avenue, still');
+    STK.hold(S);
+  }
 
   // Planned loop: wide down the bowtie (16 s) -> push in along Seventh Avenue (8 s) -> low circle round Steve,
   // looking up past him at the signs (16 s) -> over his shoulder to Fury walking in (6 s) -> rise back to the wide (8 s).

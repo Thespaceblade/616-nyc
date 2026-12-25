@@ -757,6 +757,43 @@
     return scr;
   }
 
+  // The corner at the frozen moment: a wet avenue with what a closed-down block leaves on it, the checkpoint's
+  // own clutter, and the neighbours who have not gone in. Local metres: x across the avenue (west -), z down it.
+  function stillDress(S, F, face) {
+    const k = STK.kit(S, { seed: 2026 }), rnd = k.rnd;
+    k.push(F.I0[0], 0, F.I0[1], GRID);
+    // roadway: patches, cracks, covers, standing water in the gutters and the low spots
+    for (let i = 0; i < 22; i++) k.slab(k.pick(['#1b1d20', '#24262a', '#16181a', '#2a2c30']), rnd(-7.5, 7.5), rnd(5, 40), rnd(.8, 2.6), rnd(1.2, 5), rnd(-.05, .05), .012);
+    for (let i = 0; i < 18; i++) k.crack(rnd(-8, 8), rnd(4, 38), rnd(2, 6), rnd(-.5, .5) + (i % 3 ? 0 : 1.5), '#08090a');
+    for (const [x, z] of [[-5.2, 7.8], [-1, 9.5], [.5, 20], [4, 14.5], [-3, 30]]) k.manhole(x, z);
+    k.grate(-8.3, 6.4, PI / 2); k.grate(-8.3, 24.5, PI / 2); k.grate(8.1, 16, PI / 2);
+    for (const [x, z, w, d] of [[-6.6, 6.6, 1.5, 1], [-1.8, 14.5, 2.2, 1.3], [2.2, 7, 1.5, 1], [4.6, 22, 1.9, 1.1], [-3.4, 21.5, 1.4, 1.8], [-8.2, 10, .5, 2.6], [-8.2, 17, .55, 3.2], [-8.25, 23, .5, 2], [8.1, 11, .5, 3], [8.1, 21, .5, 2.4], [-5, -1, 2, 1.2], [1, 1.5, 1.6, 1]]) k.puddle(x, z, w, d);
+    k.papers(-5.5, 11, 5.5, 26); k.papers(-11.5, 14, 3, 12); k.papers(3, 24, 5, 14);
+    // the checkpoint: cones, a spike strip, flares burning on the wet road, crates of the task force's kit
+    for (const [x, z, tip] of [[-6.4, 24.6, 0], [-3.6, 24.9, 0], [-.8, 24.5, 1], [2.2, 24.8, 0], [5.2, 24.6, 0], [7.6, 25.2, 0], [-7.6, 22, 0]]) k.trafficCone(x, z, tip);
+    k.slab('#0a0a0b', -.5, 23.3, 11, .22, 0, .03); for (let x = -5.8; x < 5; x += .35) k.box('metal', '#8f949a', x, .03, 23.3, .03, .06, .03);
+    for (const [x, z] of [[-4.6, 21.6], [1.4, 21.9], [5.8, 20.6]]) { k.box('paint', '#b3261e', x, .02, z, .3, .05, .05, rnd(3)); k.glow('#ff3a22', x + .16, .09, z, .14, .1, .14, 6); }
+    k.crate(6.6, 27, .2, .6, '#2b2f2a'); k.crate(7.1, 26.2, 1.1, .5, '#2b2f2a'); k.crate(6.7, 27, .5, .45, '#3a3f38', .6);
+    k.jersey(9.6, 27.4, 0); k.jersey(-9.9, 27.4, 0);
+    // west pavement, under the fire escape: the tailor's and the grocer's leavings, bikes, boxes, bins
+    k.bags(-9.7, 9.4, 6); k.bags(-9.6, 15.4, 8); k.bags(-9.7, 21.4, 5); k.bags(-14.6, 17.2, 4); k.bags(-9.8, 33, 7);
+    k.bin(-9.8, 12.2); k.bin(-9.8, 18.6);
+    k.newsbox(-9.9, 16.6, PI / 2, '#b3261e'); k.newsbox(-9.9, 17.2, PI / 2, '#24427c');
+    k.bikeRack(-10.1, 13.6, PI / 2, 3); k.bike(-10.2, 13.2, .1, '#2f5d8a'); k.bike(-10.15, 14.4, -.05, '#8a2f2f', -.3);
+    k.sandwich(-13.2, 8.6, PI / 2 + .3); k.signpost(-9.6, 19.6, PI / 2, '#b3261e'); k.signpost(-9.6, 8.2, PI / 2);
+    k.crate(-14.7, 21.6, 0, .5); k.crate(-14.7, 22.4, .1, .5); k.crate(-14.6, 21.9, .2, .45, '#7a8a5a', .5); k.crate(-14.2, 23.2, .6, .4, '#9a6a3a');
+    k.planter(-14.6, 12.6, .9); k.planter(-14.6, 10.4, .9);
+    // east pavement
+    k.bags(9.5, 12.5, 6); k.bags(9.4, 20.4, 5); k.bin(9.5, 16.8); k.signpost(9.4, 8.4, -PI / 2, '#b3261e'); k.newsbox(9.7, 23, -PI / 2, '#d9a520');
+    k.pop();
+    // neighbours out past curfew, keeping to the walls and the doorways
+    const P = (x, z, tx, tz, pose, outfit) => { const q = F.w(x, 0, z); return k.person(q.x, q.z, F.ry(face(x, z, tx, tz)), { y: .17, pose, outfit, lod: 1 }); };
+    P(-14.6, 14.2, -6, 11, 'watch', 'casual'); P(-14.2, 15.3, -6, 11, 'hold', 'student'); P(-14.7, 24.6, -11.5, 20, 'watch', 'crew');
+    P(12.6, 13.4, -12, 11, 'watch', 'casual');
+    k.finish('Tenth Avenue, still');
+    STK.hold(S);
+  }
+
   SC.kitchen.data = 'kitchen';
   SC.kitchen.build = async function (S, D) {
     const { base } = SC._h;
@@ -806,7 +843,7 @@
     hydrant(A, -9.9, 23.5); hydrant(A, 9.6, -20);
     mailbox(A, -10, -7.8, half);
     trash(A, -14.3, 26, 8, R); trash(A, -14.3, 6.6, 5, R); trash(A, 13.6, 24, 6, R);
-    steamStack(A, S, k, -3, 12, R);
+    steamStack(A, S, k, K.still ? -4.4 : -3, K.still ? 13.2 : 12, R);
     k.steam(S, w(3, 0, -3), 1.1);
     await SC._h.pause();
     // parked cars; the curfew has emptied the traffic lanes
@@ -866,6 +903,16 @@
       { p: W(30, 32, -30), t: W(-6, 2, 12), fov: 46, hold: 8, move: 6, arc: 4 },      // over the rooftops
     ];
     S.cam = { p: keys[0].p, t: keys[0].t, fov: keys[0].fov };
+    S.frameAt = W;
+    if (K.still) {
+      // One frame: from the crosswalk at 47th Street, knee height, looking down Tenth Avenue. Daredevil is in the
+      // air off the fire escape under the light tower's beam, the Task Force has its guns up at him, the
+      // curfew-breaker is on his knees at the kerb and the mayor is on the screen behind the barriers.
+      S.camPlanned = true; S.maxPolar = PI * .72; S.still = 6;
+      S.cam = { p: W(-6.3, 1.15, 4.2), t: W(-10.6, 4.7, 15), fov: 66 }; S.orbit = { az: [-.75, .45], dist: [.5, 2.4], polar: [.8, PI * .66] };
+      if (window.STK) { await SC._h.pause(); stillDress(S, F, face); }
+      return;
+    }
     loop(S, keys);
   };
 })();

@@ -307,7 +307,7 @@
     lots(P, W, SH, true);
 
     // ================================================================ Washington Square Park
-    const PAVE = '#b5afa3', LAWN = ctx.season === 'winter' ? '#8a8a6a' : '#5f8a45', LEAF = ctx.season === 'winter' ? null : ctx.season === 'autumn' ? ['#b8742e', '#c99a3a', '#8a5a2a'] : ['#4f7a3a', '#5a8a42', '#456e34'];
+    const PAVE = '#b5afa3', LAWN = ctx.season === 'winter' ? '#8a8a6a' : '#5f8a45', LEAF = ctx.season === 'winter' ? null : ctx.season === 'autumn' || ctx.season === 'fall' ? ['#b8742e', '#c99a3a', '#8a5a2a'] : ['#4f7a3a', '#5a8a42', '#456e34'];
     function trees(list, scale = 1) {
       list.forEach(([x, z], i) => {
         if (!near && i % 3) return; if (near && !some()) return;

@@ -426,7 +426,8 @@ window.K = (() => {
       R.nodes.forEach((x, i) => { if (!R.moved[i] && !sameM(x.matrix.elements, R.snap, i * 16)) R.moved[i] = 1; });
       R.ims.forEach((x, i) => { if (imSig(x) !== R.isnap[i]) R.imoved.add(x); });
     }
-    return S.t - R.t0 >= OBS_T && R.n >= OBS_EVERY * 4 || R.n > 600;
+    // a still (engine.js freeze) holds its clock: nothing moves, a few looks are enough
+    return (S.frozen ? R.n >= OBS_EVERY * 2 : S.t - R.t0 >= OBS_T && R.n >= OBS_EVERY * 4) || R.n > 600;
   }
   // Group what held still by frame (nearest moving ancestor, else the root's top-level node) and material.
   function plan(S, R) {
