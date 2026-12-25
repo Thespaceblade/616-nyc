@@ -186,7 +186,7 @@
     // the burning wrecks, the searchlight and the street lamps are the only local lights.
     // 125th Street: the roadway centre runs at u = -31 in this frame; the Apollo's front is the north building line.
     const UC = -31, EAST = K.GRID + PI / 2, WEST = K.GRID - PI / 2, NORTH = K.GRID + PI, SOUTH = K.GRID;
-    const FE = 26;                     // the fight, just east of the Apollo marquee
+    const FE = K.still ? 6 : 26;       // the fight, just east of the Apollo marquee (the still stands them under it)
     const F = at2(FE, UC), CR = at2(64, UC + 2);   // fight centre, Banner's crater
     S.streetCut = [[F[0], F[1], 16], [CR[0], CR[1], 10]];
     await SC._h.pause();
@@ -311,6 +311,7 @@
     for (let i = 0; i < 170; i++) {
       const e = FE - 70 + R() * 150, u = UC - 9 + R() * 18, [x, z] = at2(e, u); if (ix.inside(x, z, .3)) continue;
       const s = .15 + Math.pow(R(), 2.5) * 1.3, W = e > FE - 15 && e < FE + 50 ? A : Far;
+      if (K.still && s > .45 && Math.abs(e - FE) < 12 && u < UC + 3) continue;   // nothing big between the still's camera and the two of them
       W.at(x, s * .3, z, R() * 6.28, () => W.box(R() < .5 ? '#3a3734' : R() < .5 ? '#8b8277' : '#5d5246', 0, 0, 0, s * (1 + R()), s * .6, s, W.M.matte), (R() - .5) * 1.2, (R() - .5) * 1.2);
     }
     await SC._h.pause();
@@ -325,7 +326,7 @@
     };
     wreck('bus', FE + 46, UC + 3.5, EAST + .25, { flip: 2, fire: 1.35 });
     wreck('nypd', FE - 13, UC - 4.5, NORTH + .9, { flip: 1, fire: .9 });
-    wreck('taxi', FE + 14, UC + 6, WEST + 2.4, { col: charred, fire: 1 });
+    wreck('taxi', FE + (K.still ? 9.5 : 14), UC + (K.still ? 6.6 : 6), WEST + 2.4, { col: charred, fire: 1 });
     wreck('taxi', FE - 34, UC - 2, EAST - .6, { flip: 1 });
     wreck('sedan', FE + 28, UC - 6.5, SOUTH + .4, { col: charred, fire: .8 });
     wreck('nypd', FE + 82, UC + 1, WEST - .3, { col: '#5a5c5e', fire: .9 });
@@ -411,15 +412,17 @@
     await SC._h.pause();
     // ---------------------------------------------------------------- Hulk vs Abomination
     // Film heights: Hulk 9 ft (2.74 m), Abomination 11 ft (3.35 m); characters.js builds them at 2.62 and 2.93 m.
-    const hp = at2(FE - 2.1, UC + .6), bp = at2(FE + 2.2, UC - .5);
+    const hp = K.still ? at2(FE - 1.05, UC + .4) : at2(FE - 2.1, UC + .6), bp = K.still ? at2(FE + 1.1, UC - .3) : at2(FE + 2.2, UC - .5);
+    const ups0 = S.ups.length;
     const hulk = CH.figure(S, 'hulk', hp[0], hp[1], { ry: head(bp[0] - hp[0], bp[1] - hp[1]), scale: 1.046, pose: 'punch' });
     const abom = CH.figure(S, 'abomination', bp[0], bp[1], { ry: head(hp[0] - bp[0], hp[1] - bp[1]) + .25, scale: 1.145, pose: 'stand' });
+    if (K.still) S.ups.length = ups0;   // the still poses the two of them itself: their own motion must not run over it
     dressHulk(hulk); dressAbomination(abom, S);
     await SC._h.pause();
     // the two halves of the squad car crushed round his fists; each follows its forearm every frame
     const gloves = [0, 1].map(i => { const c = crushedHalf(i === 1, 900 + i); S.add(c); return c; });
     const E = new T.Vector3(), W = new T.Vector3(), Dz = new T.Vector3(), Xa = new T.Vector3(), Ya = new T.Vector3(), Mb = new T.Matrix4(), Yup = new T.Vector3(0, 1, 0);
-    S.up(() => {
+    const glove = () => {
       hulk.updateMatrixWorld(true);
       gloves.forEach((c, i) => {
         const s = i ? 1 : -1, f = hulk.rig.arms[i].fore;
@@ -428,7 +431,8 @@
         Mb.makeBasis(Xa, Ya, Dz); c.quaternion.setFromRotationMatrix(Mb); c.rotateZ(s * .35);
         c.position.copy(W).addScaledVector(Dz, -.24);
       });
-    });
+    };
+    S.up(glove);
     S.labelObj('Hulk', hulk, 3.3);
     S.labelObj('Abomination', abom, 3.9);
     S.label('Banner\'s impact crater', CR[0], 2.5, CR[1]);
@@ -470,7 +474,72 @@
     const p1 = at2(FE + 15, UC - 4), pushP = new T.Vector3(p1[0], 2.6, p1[1]);
     const ap2 = at2(apC, apU - 2), apollo = new T.Vector3(ap2[0], 6, ap2[1]);
     beats(S, { wideP, wideT, pushP, F: Fc, apollo, hulk: new T.Vector3(hp[0], 0, hp[1]) });
+    // the still's frame: x east along 125th Street from the fight, z uptown
+    S.frameAt = (e, y, u) => { const q = at2(FE + e, UC + u); return [q[0], y, q[1]]; };
+    if (K.still) {
+      // One frame: the two of them locked chest to chest in the middle of 125th Street, the Hulk's car-door fist
+      // coming up under the Abomination's jaw, the Apollo's marquee and blade sign lit over their shoulders.
+      // From the gutter on the downtown side, a car's length east of them.
+      S.still = 3; S.maxPolar = PI * .7; S.swing = 0; S.scene.onBeforeRender = () => {};
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? { p: S.frameAt(-.9, .8, -9.4), t: S.frameAt(.1, 2.3, .2), fov: 70 } : { p: S.frameAt(-1.3, .8, -6.8), t: S.frameAt(.35, 2.2, .2), fov: 52 };
+      S.orbit = { az: [-.5, .55], dist: [.55, 1.8], polar: [.9, PI * .64] };
+      S.onStill = () => {
+        const h = hulk.rig, a = abom.rig;
+        legs(hulk, [-.7, .55, .5, .25], .1); h.trunk.rotation.x = .3; h.trunk.rotation.y = .1; h.arms[0].reach(-.3, 1.04, .22); h.arms[1].reach(.44, .26, -.2); h.head.rotation.x = -.12; h.head.rotation.y = .1;
+        legs(abom, [.45, .3, -.55, .5], .09); a.trunk.rotation.x = .2; a.trunk.rotation.y = .2; a.arms[0].reach(-.16, .5, .58); a.arms[1].reach(.42, 1.02, .12); a.head.rotation.x = .28; a.head.rotation.y = -.15;
+        glove();
+      };
+      if (window.STK) { await SC._h.pause(); dress(S, { F, FE, UC, at2, ix, GRID: K.GRID }); }
+    }
   };
+
+  // 125th Street at the frozen moment: what the two of them have done to it, and who is still on it.
+  // Local frame: x east of the fight, z downtown (metres).
+  function dress(S, c) {
+    const k = STK.kit(S, { seed: 2008 }), rnd = k.rnd, PIh = PI / 2;
+    k.push(c.F[0], 0, c.F[1], c.GRID);
+    const y0 = .2;   // the roadway of this scene lies a hand above zero
+    k.push(0, y0, 0);
+    // the roadway broken under them: cracks out from their feet, heaved slabs, patches, covers
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rnd(-.15, .15); k.crack(Math.sin(a) * 1.2, Math.cos(a) * 1.2, rnd(3, 7.5), a, '#0e0e10'); }
+    for (let i = 0; i < 26; i++) { const a = rnd(6.3), d = rnd(1.6, 6.5); k.rock('matte', k.pick(['#2c2b2a', '#3a3734', '#262524']), Math.sin(a) * d, -.04, Math.cos(a) * d, rnd(.4, 1.1), rnd(.1, .22), rnd(.3, .8), rnd(6.3), rnd(-.2, .2), rnd(-.2, .2)); }
+    for (let i = 0; i < 22; i++) { const e = rnd(-16, 16), u = rnd(-6.5, 6.5); k.slab(k.pick(['#35363a', '#2c2d30', '#3d3e42']), e, u, rnd(.8, 2.4), rnd(1.2, 4.5), PIh + rnd(-.04, .04), .012); }
+    for (const [e, u, st] of [[7.5, 2.4, 1], [-6, -3, 0], [12.5, -3.5, 0]]) k.manhole(e, u, st);
+    const rb = { dust: false, heap: 0, big: .55 };
+    k.rubble(4.5, 4.6, 3.2, 46, ['#2c2b2a', '#3a3734', '#4a4743', '#8b8277', '#5d5246'], rb); k.rubble(-3.5, -3, 3, 30, ['#2c2b2a', '#3a3734', '#8a8680'], rb);
+    k.rubble(-3.5, 6.2, 2.4, 30, ['#3a3734', '#4a4743', '#6f6b66'], rb); k.rubble(0, 1.5, 4, 40, ['#2c2b2a', '#3a3734', '#262524'], { ...rb, big: .4 });
+    k.shards(3.6, 5.2, 2.6, 90); k.shards(-2.5, 2, 3, 60); k.shards(7.5, 6.5, 1.6, 50, '#d9e4ea');
+    // what is left of the squad car between them and the camera: a door, the light bar, a wheel, the hood
+    k.box('paint', '#eef0f1', 2.9, .02, 5.3, 1.1, .06, .9, .5, .05, .12); k.box('paint', '#2b4c8c', 2.9, .09, 5.3, 1.12, .012, .2, .5, .05, .12);
+    k.box('matte', '#15171a', 4.9, .02, 3.6, 1.2, .08, .26, -.7); k.glow('#ff2a2a', 4.62, .1, 3.37, .46, .09, .2, 3, -.7); k.glow('#2a5cff', 5.18, .1, 3.83, .46, .09, .2, 1, -.7);
+    k.cyl('matte', '#151516', 1.2, 0, 6.3, .33, .24, 12); k.cyl('metal', '#8f9499', 1.2, .2, 6.3, .2, .06, 10);
+    k.box('paint', '#b9bcc0', 3.8, .02, 3, 1.4, .05, 1.1, 2.2, -.12, 0);
+    // the kerbs: a hydrant sheared off and running, a lamp post brought down across the road, signs, boxes, a bus shelter's glass
+    k.pop();
+    k.hydrant(8.8, 8.6); for (let i = 0; i < 9; i++) k.puddle(7.5 - i * .9 + rnd(-.4, .4), 7.6 - i * .28 + rnd(-.5, .5), rnd(1.2, 2.6), rnd(.8, 1.6), rnd(3));
+    k.puddle(3.2, 6.6, 2.4, 1.4); k.puddle(-.5, 5.4, 1.8, 1.2);
+    k.push(-10.5, .2, 2.5, 1.7, 1, PIh * .97); k.cyl('metal', '#2b3a33', 0, 0, 0, .09, 7.4, 8); k.box('metal', '#2b3a33', 0, 7.4, .5, .3, .14, 1.1); k.pop();
+    k.signpost(-9.6, 8.6, PIh, '#1f6a3a'); k.bin(-11.5, 8.8); k.newsbox(11.2, 8.7, PI, '#b3261e'); k.newsbox(11.9, 8.75, PI + .2, '#24427c');
+    k.push(10.4, .22, 7.3, .6, 1, PIh, 0); k.newsbox(0, 0, 0, '#d9a520'); k.pop();
+    k.papers(4, 7, 6, 26); k.papers(-6, -8, 7, 20);
+    for (const [e, u, ry] of [[-13, -8.8, 0], [-4.5, -8.9, 0], [9, -8.8, 0]]) k.lamp(e, u, ry, 7.5, '#2b3a33', 1);
+    k.bikeRack(13.5, -8.9, PIh, 3); k.bin(5.6, -9); k.signpost(1.5, -8.8, -PIh, '#24427c'); k.hydrant(-8.5, -8.7);
+    k.barrier(-10.5, -7.4, .25); k.barrier(-13.2, -7.6, -.5); k.trafficCone(-8.9, -6.6, 1); k.trafficCone(-11.8, -6.2);
+    // the block's own wrecks, near enough to read: a cab on its roof behind them, a squad car nosed into the kerb
+    k.car(-9.5, 3.4, 2.5, { type: 'taxi', wreck: .8 }); k.car(12.5, 6.2, -.7, { type: 'police', wreck: .35, lit: 1 });
+    k.car(-16, -5.5, PIh + .2, { type: 'sedan', wreck: .5, col: '#211d1a' });
+    k.plume(-9.5, 1.4, 3.4, 22, { size: 2.2, wind: [.25, -.3], shade: .1, alpha: .5 }); k.plume(-16, 1.2, -5.5, 26, { size: 2.6, wind: [.25, -.3], shade: .08, alpha: .55 });
+    k.dust(0, 0, 9, 26, { y: .4, h: 1.6, size: 3.2, shade: .5, alpha: .12 });
+    k.pop();
+    // who is left: two officers down behind the squad car, people going flat under the marquee or running west
+    const P = (e, u, face, o) => { const q = c.at2(c.FE + e, c.UC + u); const t = face == null ? Math.atan2(c.F[0] - q[0], c.F[1] - q[1]) : face; return k.person(q[0], q[1], t, { y: Math.abs(u) > 8.2 ? .32 : .2, ...o }); };
+    P(13.9, -7.6, null, { role: 'cop', pose: 'crouch' }); P(14.9, -6.4, null, { role: 'cop', pose: 'crouch' });
+    const west = c.GRID - PI / 2, east = c.GRID + PI / 2;
+    for (const [e, u, t, pose] of [[-6.5, 10.8, west - .3, 'run'], [-9, 9.6, west, 'run'], [-3, 11.6, null, 'crouch'], [2.2, 11.9, null, 'watch'], [4.4, 10.9, null, 'crouch'], [9.5, 10.4, east + .2, 'run'], [12.2, 11.2, east, 'run'], [-12.5, 10.5, west + .2, 'run'], [-15, 9.4, west, 'run'], [16.5, 9.8, east - .2, 'run'], [-7.5, -9.8, west, 'run'], [10.5, -10.4, null, 'crouch']]) P(e, u, t, { pose, lod: 1 });
+    k.finish('125th Street, still');
+    STK.hold(S);
+  }
 
   // Planned loop: wide down 125th Street from the east, the fighters already large (10 s) -> push in to them (6 s)
   // -> low circle round the two of them (16 s) -> from behind the Abomination over to the Hulk and the Apollo marquee (7 s)
