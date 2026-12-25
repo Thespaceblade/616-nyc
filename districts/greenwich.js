@@ -27,6 +27,7 @@
   const GEO = {
     box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 10), cyl6: new T.CylinderGeometry(1, 1, 1, 6), disc: new T.CylinderGeometry(1, 1, 1, 20),
     blob: new T.IcosahedronGeometry(1, 0), ball: new T.IcosahedronGeometry(1, 1), cone: new T.CylinderGeometry(0, 1, 1, 10),
+    get leaf() { return K.leaves.clump(false); }, get crown() { return K.leaves.clump(true); },
   };
   function kit() {
     const groups = new Map(); let parent = new T.Matrix4();
@@ -62,6 +63,20 @@
     function mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return new T.Mesh(g, mat); }
     return { tri, quad, cap, wall, mesh, get n() { return P.length / 9; } };
   }
+
+  // walls that wear the city's own facades (facades.js): uv in bays and storeys, the wall colour, and
+  // per wall [storey height, storeys (0: a blank lot-line wall), seed, top storey]
+  function fsurf() {
+    const P = [], Cc = [], N = [], U = [], Dd = [], c = new T.Color();
+    function quad(a, b, d, e, col, uv, dist) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; c.set(col);
+      [[a, 0], [b, 1], [d, 2], [a, 0], [d, 2], [e, 3]].forEach(([p, k]) => { P.push(p[0], p[1], p[2]); Cc.push(c.r, c.g, c.b); N.push(nx, ny, nz); U.push(uv[k][0], uv[k][1]); Dd.push(dist[0], dist[1], dist[2], dist[3]); });
+    }
+    function mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(Cc, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('district', new T.Float32BufferAttribute(Dd, 4)); return new T.Mesh(g, mat); }
+    return { quad, mesh, get n() { return P.length / 9; } };
+  }
+  const FAC = K.facades && K.facades.material ? K.facades : null, BAY = 2.05, STOREY = 3.3;
 
   // ------------------------------------------------------------------ atlases (drawn once, shared by every build)
   const cache = {}, once = (k, f) => cache[k] || (cache[k] = f());
@@ -108,15 +123,40 @@
   ];
   const TRADE = { 1: [0, 1], 2: [2, 3], 3: [4, 5], 4: [6, 7], 5: [8, 9, 10, 11, 12, 13, 14] };
   function shopAtlas(emit) {
-    return once('shop' + (emit ? 'e' : ''), () => keep(tex(cv(1024, 512, g => {
-      const R = rng(177);
+    return once('shop' + (emit ? 'e' : ''), () => keep(tex(cv(emit ? 1024 : 2048, emit ? 512 : 1024, g => {
+      const R = rng(177), Q = rng(2177);                  // Q: the fine joinery and wear, drawn at twice the size
+      if (!emit) g.scale(2, 2);
       g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512);
       SHOPS.forEach(([name, col, kind], i) => {
         const X = (i % 4) * 256, Y = Math.floor(i / 4) * 128, warm = emit ? (kind === 'bar' ? '#c9843a' : kind === 'home' ? '#3a2c1c' : '#f0cf92') : null;
         if (kind === 'home') {           // a house door between two parlour windows
-          if (!emit) { g.fillStyle = '#7a4a3c'; g.fillRect(X, Y, 256, 128); g.fillStyle = 'rgba(0,0,0,.13)'; for (let y = 0; y < 128; y += 5) g.fillRect(X, Y + y, 256, 1); }
-          for (const wx of [26, 176]) { g.fillStyle = emit ? (R() < .5 ? '#ffd9a0' : '#000') : '#1f2830'; g.fillRect(X + wx, Y + 30, 54, 70); if (!emit) { g.fillStyle = '#ece6d8'; g.fillRect(X + wx - 4, Y + 22, 62, 8); g.fillRect(X + wx - 3, Y + 100, 60, 5); g.fillRect(X + wx + 26, Y + 30, 2, 70); g.fillRect(X + wx, Y + 64, 54, 2); } }
-          if (!emit) { g.fillStyle = '#ece6d8'; g.fillRect(X + 100, Y + 14, 56, 114); g.fillStyle = '#1f3a2c'; g.fillRect(X + 108, Y + 34, 40, 94); g.fillStyle = '#1f2830'; g.fillRect(X + 108, Y + 20, 40, 11); g.fillStyle = '#c9a24a'; g.fillRect(X + 140, Y + 84, 4, 4); }
+          if (!emit) {
+            g.fillStyle = '#7a4a3c'; g.fillRect(X, Y, 256, 128);
+            // brickwork: courses, a stretcher bond, bricks that differ
+            for (let y = 0, j = 0; y < 128; y += 2.5, j++) { g.fillStyle = 'rgba(205,190,170,.2)'; g.fillRect(X, Y + y, 256, .5); for (let x = (j % 2) * 3.7 - 4; x < 256; x += 7.4) { g.fillStyle = Q() < .5 ? `rgba(0,0,0,${.03 + .16 * Q()})` : `rgba(255,220,190,${.02 + .1 * Q()})`; g.fillRect(X + x, Y + y + .5, 6.9, 2); } }
+            g.fillStyle = '#6f675c'; g.fillRect(X, Y + 112, 256, 16); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(X, Y + 112, 256, .8); for (let x = 0; x < 256; x += 32) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + x, Y + 112, .8, 16); }   // the stone base course
+          }
+          for (const wx of [26, 176]) {
+            g.fillStyle = emit ? (R() < .5 ? '#ffd9a0' : '#000') : '#141b21'; g.fillRect(X + wx, Y + 30, 54, 70);
+            if (!emit) {
+              const rf = g.createLinearGradient(X + wx, Y + 30, X + wx + 40, Y + 100); rf.addColorStop(0, 'rgba(170,198,220,.34)'); rf.addColorStop(.5, 'rgba(170,198,220,.05)'); rf.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = rf; g.fillRect(X + wx, Y + 30, 54, 70);
+              g.fillStyle = 'rgba(214,206,190,.5)'; g.fillRect(X + wx + 2, Y + 32, 9 + Q() * 8, 66); g.fillRect(X + wx + 54 - 11 - Q() * 8, Y + 32, 10, 66);        // curtains drawn back
+              g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(X + wx, Y + 30, 54, 3); g.fillRect(X + wx, Y + 30, 2, 70);                                                     // the reveal's shadow
+              g.fillStyle = '#b9ae98'; g.fillRect(X + wx - 5, Y + 21, 64, 9); g.fillRect(X + wx - 4, Y + 100, 62, 5);                                                   // stone lintel and sill
+              g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X + wx - 5, Y + 21, 64, .8); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + wx - 5, Y + 29.2, 64, .8); g.fillRect(X + wx - 4, Y + 104.4, 62, 1.2);
+              g.fillStyle = '#c4bba8'; for (const fx of [0, 26, 52]) g.fillRect(X + wx + fx, Y + 30, 2, 70); g.fillRect(X + wx, Y + 30, 54, 2); g.fillRect(X + wx, Y + 63, 54, 3); g.fillRect(X + wx, Y + 98, 54, 2);   // the sashes
+              g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + wx, Y + 66, 54, 1.2);
+              for (let q = 0; q < 5; q++) { const st = g.createLinearGradient(0, Y + 105, 0, Y + 124); st.addColorStop(0, 'rgba(15,10,8,.3)'); st.addColorStop(1, 'rgba(15,10,8,0)'); g.fillStyle = st; g.fillRect(X + wx - 4 + (q < 2 ? q * 2 : q > 2 ? 58 + q : Q() * 56), Y + 105, 1.6, 10 + Q() * 9); }
+              // a window box
+              g.fillStyle = '#2b3a30'; g.fillRect(X + wx + 2, Y + 95, 50, 5); for (let q = 0; q < 46; q++) { const v = 60 + Q() * 80; g.fillStyle = `rgb(${v * .45 | 0},${v | 0},${v * .3 | 0})`; g.beginPath(); g.arc(X + wx + 4 + Q() * 46, Y + 94 - Q() * 5, 1 + Q() * 1.8, 0, 6.283); g.fill(); }
+            }
+          }
+          if (!emit) {
+            g.fillStyle = '#b9ae98'; g.fillRect(X + 100, Y + 14, 56, 114); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + 104, Y + 17, 48, 1); g.fillRect(X + 100, Y + 14, 1, 114); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(X + 100, Y + 14, 56, .8);
+            g.fillStyle = '#1b2f25'; g.fillRect(X + 108, Y + 34, 40, 94); g.fillStyle = '#141b21'; g.fillRect(X + 108, Y + 20, 40, 11); g.fillStyle = 'rgba(170,198,220,.3)'; g.fillRect(X + 108, Y + 20, 40, 4);
+            g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = .8; for (const [dx, dy, dw, dh] of [[4, 5, 14, 34], [22, 5, 14, 34], [4, 44, 14, 40], [22, 44, 14, 40]]) { g.strokeRect(X + 108 + dx, Y + 34 + dy, dw, dh); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(X + 108 + dx, Y + 34 + dy, dw, .8); }
+            g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X + 127.5, Y + 34, 1, 94); g.fillStyle = '#c9a24a'; g.fillRect(X + 130, Y + 82, 2, 6); g.fillRect(X + 124, Y + 82, 2, 6); g.fillStyle = '#8a7a52'; g.fillRect(X + 109, Y + 120, 38, 6);
+          }
           else { g.fillStyle = '#6b5a3c'; g.fillRect(X + 108, Y + 20, 40, 11); }
           return;
         }
@@ -130,8 +170,29 @@
         for (const [x0, x1] of [[10, door - 6], [door + 46, 246]]) { if (x1 - x0 < 12) continue; g.fillStyle = emit ? warm : '#1a2329'; g.fillRect(X + x0, Y + 40, x1 - x0, 70); if (!emit) { g.fillStyle = 'rgba(170,195,210,.2)'; g.fillRect(X + x0, Y + 40, x1 - x0, 26); g.fillStyle = 'rgba(240,220,170,.16)'; for (let k = 0; k < 5; k++) g.fillRect(X + x0 + 4 + R() * (x1 - x0 - 16), Y + 80 + R() * 18, 10, 10); } else { g.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 4; k++) g.fillRect(X + x0 + R() * (x1 - x0 - 14), Y + 70 + R() * 24, 12, 16); } }
         g.fillStyle = emit ? warm : '#141a1e'; g.fillRect(X + door, Y + 40, 40, 88);
         if (!emit) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.strokeRect(X + door + 3, Y + 43, 34, 82); g.fillStyle = '#c9a24a'; g.fillRect(X + door + 31, Y + 86, 3, 8); }
+        if (!emit) {
+          // joinery: pilasters, a panelled stall riser, the fascia moulding
+          g.fillStyle = 'rgba(0,0,0,.24)'; g.fillRect(X, Y, 6, 128); g.fillRect(X + 250, Y, 6, 128); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(X + 6, Y + 34, .8, 94); g.fillRect(X + 249.2, Y + 34, .8, 94);
+          for (let k = 0; k < 6; k++) { const px = X + 11 + k * 40; if (px + 34 > X + door - 2 && px < X + door + 42) continue; g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = .8; g.strokeRect(px + .5, Y + 115.5, 33, 9); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(px + 1, Y + 116, 32, .8); }
+          g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X, Y + 33, 256, 1.2); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(X, Y + 36, 256, .7); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X, Y + 38.5, 256, 1.5);
+          // shelves and stock behind the glass, a lamp over each window, a notice, stickers
+          for (const [x0, x1] of [[10, door - 6], [door + 46, 246]]) {
+            if (x1 - x0 < 12) continue;
+            const lg = g.createRadialGradient(X + (x0 + x1) / 2, Y + 50, 1, X + (x0 + x1) / 2, Y + 50, 30); lg.addColorStop(0, 'rgba(255,225,170,.5)'); lg.addColorStop(1, 'rgba(255,225,170,0)'); g.fillStyle = lg; g.fillRect(X + x0, Y + 40, x1 - x0, 50);
+            for (let q = 0; q < 3; q++) { const sy = Y + 60 + q * 15; g.fillStyle = 'rgba(8,6,5,.55)'; g.fillRect(X + x0 + 2, sy + 12, x1 - x0 - 4, 1.2); for (let x = X + x0 + 4; x < X + x1 - 6;) { const w = 1.5 + Q() * 5, h = 3 + Q() * 8, v = 80 + Q() * 90; g.fillStyle = `rgba(${v | 0},${v * (.75 + .2 * Q()) | 0},${v * (.5 + .3 * Q()) | 0},.5)`; g.fillRect(x, sy + 12 - h, w, h); x += w + .8 + Q() * (Q() < .1 ? 12 : 2.5); } }
+            if (x1 - x0 > 40) { g.fillStyle = '#e4dece'; g.fillRect(X + x1 - 17, Y + 70, 11, 15); g.fillStyle = 'rgba(30,30,30,.6)'; for (let q = 0; q < 5; q++) g.fillRect(X + x1 - 15.5, Y + 72.5 + q * 2.4, 4 + Q() * 4, .7); }
+            const rf = g.createLinearGradient(X + x0, Y + 40, X + x0 + (x1 - x0) * .7, Y + 110); rf.addColorStop(0, 'rgba(180,205,225,.2)'); rf.addColorStop(.5, 'rgba(180,205,225,.02)'); rf.addColorStop(1, 'rgba(0,0,0,.15)'); g.fillStyle = rf; g.fillRect(X + x0, Y + 40, x1 - x0, 70);
+            g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X + x0, Y + 40, x1 - x0, 2); g.fillRect(X + x0, Y + 40, 1.2, 70);
+          }
+          for (let q = 0; q < 3; q++) { g.fillStyle = ['rgba(200,70,60,.7)', 'rgba(220,205,120,.7)', 'rgba(225,225,220,.7)'][q]; g.fillRect(X + door + 6 + Q() * 24, Y + 60 + Q() * 16, 4, 3); }
+          g.fillStyle = '#8a7a52'; g.fillRect(X + door + 4, Y + 118, 32, 6);                                     // the door's kick plate
+          // weather: streaks down the fascia, chipped paint, dirt thrown up from the pavement
+          for (let q = 0; q < 14; q++) { const x = X + Q() * 256, l = 8 + Q() * 22, st = g.createLinearGradient(0, Y, 0, Y + l); st.addColorStop(0, `rgba(10,8,6,${.12 + .2 * Q()})`); st.addColorStop(1, 'rgba(10,8,6,0)'); g.fillStyle = st; g.fillRect(x, Y, 1 + Q() * 2.5, l); }
+          for (let q = 0; q < 90; q++) { g.fillStyle = Q() < .6 ? 'rgba(0,0,0,.22)' : 'rgba(255,240,215,.13)'; g.fillRect(X + Q() * 256, Y + Q() * 128, .6 + Q() * 2, .6 + Q() * 1.2); }
+          const dg = g.createLinearGradient(0, Y + 104, 0, Y + 128); dg.addColorStop(0, 'rgba(30,24,18,0)'); dg.addColorStop(1, 'rgba(30,24,18,.4)'); g.fillStyle = dg; g.fillRect(X, Y + 104, 256, 24);
+        }
         // the sign band
-        g.fillStyle = emit ? 'rgba(255,240,210,.55)' : '#f1e9d6'; g.font = `700 ${name.length > 10 ? 19 : 23}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, X + 128, Y + 17);
+        g.fillStyle = emit ? 'rgba(255,240,210,.55)' : '#eadfc8'; g.font = `700 ${name.length > 10 ? 19 : 23}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, X + 128, Y + 17);
       });
     }))));
   }
@@ -145,7 +206,8 @@
     const gy = ctx.groundY, anchors = { labels: [], sanctum: [SAN[0], 0, SAN[1]], bleecker: BLEECKER };
     const M = { stone: std('#fff', .86), metal: std('#fff', .45, .6), paint: std('#fff', .55, .1), lit: new T.MeshBasicMaterial({ color: '#fff' }), water: std('#fff', .12, .2) };
     M.lit.userData.flat = true;
-    const A = kit(), Af = kit(), P = surf(), W = surf(), SH = surf();       // masses; wall atlas; shop atlas
+    const wsurf = () => { const w = FAC ? fsurf() : surf(); w.fac = !!FAC; return w; };
+    const A = kit(), Af = kit(), P = surf(), W = wsurf(), SH = surf();      // masses; fronts (the city's facades); shop atlas
     const free = (x, z) => !ctx.clear(x, z) && Math.hypot(x - SAN[0], z - SAN[1]) > 10;
     const AWN = ['#7d1d18', '#1d4a33', '#20323f', '#2b2b30', '#b8862e', '#5a2a1e', '#e8e2d2', '#3d1f4a'];
     const trade = []; for (let i = 0; i < DATA.trade.length; i += 3) trade.push({ k: DATA.trade[i], p: [DATA.trade[i + 1] / 10, DATA.trade[i + 2] / 10], used: false });
@@ -169,7 +231,13 @@
       for (let i = 0; i < n; i++) {
         const a = ring[i], b = ring[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         P.wall(a, b, h, h + .55, col);                                                      // parapet
-        if (!faces.includes(i)) { P.wall(a, b, 0, h, r() < .5 ? col : '#7a6a60'); continue; }
+        if (!faces.includes(i)) {
+          const side = r() < .5 ? col : '#7a6a60';
+          // a lot-line wall: brick, render, an old painted sign, pipes and vents (the facade shader's blank wall)
+          if (FAC && W.fac) W.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], side, [[i * 7, 0], [i * 7 + L / BAY, 0], [i * 7 + L / BAY, h / STOREY], [i * 7, h / STOREY]], [STOREY, 0, (pid % 9973) / 52 + i * 3, h / STOREY]);
+          else P.wall(a, b, 0, h, side);
+          continue;
+        }
         // the front's own frame: s along it, o out into the street
         let ex = (b[0] - a[0]) / L, ez = (b[1] - a[1]) / L, nx = area > 0 ? ez : -ez, nz = area > 0 ? -ex : ex, p0 = a;
         if (ex * nz - ez * nx < 0) { p0 = b; ex = -ex; ez = -ez; }
@@ -177,7 +245,11 @@
         const mid = at(L / 2, 0, 0), main = lineD(mid, BLEECKER) < 16;
         // upper floors from the wall atlas, in chunks of up to four bays by four floors
         const bays = Math.max(1, Math.round(L / 1.95)), bw = L / bays, [u0, v0, u1, v1] = cell(wi, 4, 4), du = (u1 - u0) / 4, dv = (v1 - v0) / 4;
-        for (let b0 = 0; b0 < bays; b0 += 4) for (let f0 = 0; f0 < floors; f0 += 4) {
+        if (FAC && W.fac) {
+          // the city's facades: one quad a front, storeys counted from above the shop, no painted crown (the cornice is built)
+          const nb = Math.max(1, Math.round(L / BAY)), u0 = (pid % 37) + i * 5;
+          W.quad(at(0, shopH, 0), at(L, shopH, 0), at(L, h - .5, 0), at(0, h - .5, 0), col, [[u0, 1], [u0 + nb, 1], [u0 + nb, 1 + floors], [u0, 1 + floors]], [(h - .5 - shopH) / floors, floors + 1, (pid % 9973) / 52, 99]);
+        } else for (let b0 = 0; b0 < bays; b0 += 4) for (let f0 = 0; f0 < floors; f0 += 4) {
           const nb = Math.min(4, bays - b0), nf = Math.min(4, floors - f0), s0 = b0 * bw, s1 = s0 + nb * bw, y0 = shopH + f0 * fh, y1 = y0 + nf * fh;
           W.quad(at(s0, y0, 0), at(s1, y0, 0), at(s1, y1, 0), at(s0, y1, 0), '#ffffff', [[u0, v1 - nf * dv], [u0 + nb * du, v1 - nf * dv], [u0 + nb * du, v1], [u0, v1]]);
         }
@@ -210,7 +282,8 @@
             const fx = L * (r() < .5 ? .3 : .7), fw = Math.min(4.2, L - 1.5), IRON = r() < .7 ? '#1a1c1e' : '#3a2a26';
             for (let f = 1; f < floors; f++) {
               const y = shopH + f * fh + .12, dir = f % 2 ? 1 : -1;
-              Af.box(M.metal, IRON, fx, y, .56, fw, .05, 1.0);
+              for (let q = 0; q < 6; q++) Af.box(M.metal, IRON, fx, y, .1 + q * .18, fw, .045, .05);                      // a grating of flat bars
+              for (const sx of [-.5, 0, .5]) Af.box(M.metal, IRON, fx + sx * fw, y - .02, .56, .05, .06, 1.0);
               for (const ry2 of [.5, .98]) Af.box(M.metal, IRON, fx, y + ry2, 1.05, fw, .035, .035);
               for (const sx of [-1, 1]) Af.box(M.metal, IRON, fx + sx * fw / 2, y + .5, .56, .035, 1.0, .035, 0, 0, 0);
               if (f < floors - 1) Af.rod(M.metal, IRON, [fx - dir * fw * .32, y, .75], [fx + dir * fw * .12, y + fh, .75], .09);
@@ -241,8 +314,8 @@
         const q = rng(i * 7 + 3), hgt = (7 + q() * 6) * scale, rr = (2.6 + q() * 1.8) * scale;
         A.cyl(M.stone, '#4a3a2c', x, hgt * .3, z, .2 * scale, hgt * .6, 'cyl6');
         if (!LEAF) { for (let k = 0; k < 3; k++) Af.rod(M.stone, '#4a3a2c', [x, hgt * .55, z], [x + (q() - .5) * rr * 1.6, hgt * (.85 + q() * .2), z + (q() - .5) * rr * 1.6], .1); return; }
-        A.ball(M.stone, LEAF[i % 3], x, hgt * .75, z, rr, rr * .8, rr, 'blob');
-        if (near) A.ball(M.stone, LEAF[(i + 1) % 3], x + (q() - .5) * rr, hgt * .95, z + (q() - .5) * rr, rr * .7, rr * .6, rr * .7, 'blob');
+        A.put('crown', K.leaves.mat, LEAF[i % 3], x, hgt * .75, z, rr, rr * .8, rr, 0, q() * 6.28);
+        if (near) A.put('leaf', K.leaves.mat, LEAF[(i + 1) % 3], x + (q() - .5) * rr, hgt * .95, z + (q() - .5) * rr, rr * .7, rr * .6, rr * .7, 0, q() * 6.28);
       });
     }
     function benches(f) {
@@ -355,16 +428,19 @@
     }
 
     // ---- meshes
-    const MP = std('#fff', .88, 0, { vertexColors: true, side: T.DoubleSide }), MW = std('#fff', .85, 0, { map: wallAtlas(false), emissiveMap: wallAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? .9 : 0 });
+    const MP = std('#fff', .88, 0, { vertexColors: true, side: T.DoubleSide }), MW = FAC ? FAC.material('brownstone', 0, { batched: true, uvScale: [1, 1], bay: BAY, lit: night ? Math.max(1.2, ctx.lit) : Math.min(.8, ctx.lit) }) : std('#fff', .85, 0, { map: wallAtlas(false), emissiveMap: wallAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? .9 : 0 });
+    if (FAC) { FAC.weather(M.stone, { grain: .4 }); FAC.weather(M.paint, { grain: .25 }); FAC.weather(M.metal, { grain: .2, dirt: .8, rust: 1 }); FAC.weather(MP, { grain: .35 }); }
     const MS = std('#fff', .6, 0, { map: shopAtlas(false), emissiveMap: shopAtlas(true), emissive: '#ffffff', emissiveIntensity: night ? 1.15 : .1 });
-    const meshes = (into, P, W, SH, shadow) => {
+    if (FAC) FAC.weather(MS, { grain: .2, dirt: .5 });
+    let MWL = null;                                   // the fronts of far copies (the folded city): no bricks or rooms to work out
+    const meshes = (into, P, W, SH, shadow, far) => {
       { const m = P.mesh(MP); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village masses'; into.add(m); }
-      if (W.n) { const m = W.mesh(MW); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village fronts'; into.add(m); }
+      if (W.n) { const m = W.mesh(far && FAC ? MWL || (MWL = FAC.material('brownstone', 0, { batched: true, uvScale: [1, 1], bay: BAY, lite: true, lit: night ? Math.max(1.2, ctx.lit) : Math.min(.8, ctx.lit) })) : MW); m.castShadow = shadow; m.receiveShadow = true; m.name = 'Greenwich Village fronts'; into.add(m); }
       if (SH.n) { const m = SH.mesh(MS); m.receiveShadow = true; m.name = 'Greenwich Village shopfronts'; into.add(m); }
     };
     meshes(G, P, W, SH, true);
     // the street wall alone, for the lots whose first corner passes keep(x, z) (district metres): a scene that folds or copies the street
-    if (near) anchors.streetWall = keep => { const g = new T.Group(), p = surf(), w = surf(), s = surf(); g.name = 'Greenwich Village street wall (copy)'; lots(p, w, s, false, keep); meshes(g, p, w, s, false); return g; };
+    if (near) anchors.streetWall = keep => { const g = new T.Group(), p = surf(), w = wsurf(), s = surf(); g.name = 'Greenwich Village street wall (copy)'; lots(p, w, s, false, keep); meshes(g, p, w, s, false, true); return g; };
     A.finish(G, 'Greenwich Village', true); Af.finish(G, 'Greenwich Village details', false);
     anchors.labels.push(['Bleecker Street', SAN[0] + 60, 26, SAN[1] + 30]);
     return anchors;

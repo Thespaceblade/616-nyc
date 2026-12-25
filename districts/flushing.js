@@ -31,7 +31,7 @@
   const TOWER = [[-8, 0, 69, 10], [5, -9, 46, 9], [6, 9, 18, 8]].map(([dx, dz, h, r]) => [TOWERS[0] + dx, TOWERS[1] + dz, h, r]);
 
   // ------------------------------------------------------------------ instanced parts and coloured surfaces
-  const GEO = { box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 12), cyl6: new T.CylinderGeometry(1, 1, 1, 6), disc: new T.CylinderGeometry(1, 1, 1, 28), ball: new T.IcosahedronGeometry(1, 1), ball0: new T.IcosahedronGeometry(1, 0), cone: new T.CylinderGeometry(0, 1, 1, 8) };
+  const GEO = { box: new T.BoxGeometry(), cyl: new T.CylinderGeometry(1, 1, 1, 12), cyl6: new T.CylinderGeometry(1, 1, 1, 6), disc: new T.CylinderGeometry(1, 1, 1, 28), ball: new T.IcosahedronGeometry(1, 1), get crown() { return K.leaves.clump(true); }, ball0: new T.IcosahedronGeometry(1, 0), cone: new T.CylinderGeometry(0, 1, 1, 8) };
   function kit() {
     const groups = new Map();
     const mat = (x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz, 'YXZ')).scale(new T.Vector3(w, h, d)).setPosition(x, y, z);
@@ -239,7 +239,7 @@
       for (const [x, z] of pts(DATA.flags)) { if (!free(x, z)) continue; Af.cyl(M.metal, '#c9ccd0', x, gy + 6, z, .07, 12, 'cyl6'); if (some()) Af.box(M.paint, ['#b23a3a', '#2f4f9a', '#e6e1d4'][Math.floor(R() * 3)], x + 1, gy + 11, z, 1.9, 1.2, .04); }
       if (ctx.has('trees')) {                                                  // the park's trees (the city's own survey has only street trees)
         const LEAF = ctx.season === 'winter' ? null : ctx.season === 'autumn' ? ['#b8742e', '#c99a3a', '#8a5a2a'] : ['#4f7a3a', '#5a8a42', '#456e34'];
-        pts(DATA.trees).forEach(([x, z], i) => { if (!free(x, z) || !some()) return; const q = rng(i * 7 + 3), h = 8 + q() * 7, r = 3 + q() * 2.2; A.box(M.stone, '#4a3a2c', x, h * .3, z, .45, h * .6, .45); if (LEAF) A.put('ball0', M.stone, LEAF[i % 3], x, h * .78, z, r, r * .85, r); });
+        pts(DATA.trees).forEach(([x, z], i) => { if (!free(x, z) || !some()) return; const q = rng(i * 7 + 3), h = 8 + q() * 7, r = 3 + q() * 2.2; A.box(M.stone, '#4a3a2c', x, h * .3, z, .45, h * .6, .45); if (LEAF) A.put('crown', K.leaves.mat, LEAF[i % 3], x, h * .78, z, r, r * .85, r, 0, q() * 6.28); });
       }
       const life = K.districts.life;
       if (life && ctx.has('traffic')) life.traffic(G, ctx, { lines: DATA.motor.map(([lanes, f]) => ({ pts: pts(f), lanes: Math.min(3, lanes || 3), cls: 1, speed: 24, half: 5 })), cars: 56, taxi: .25, buses: 0, parked: [], y: ctx.map ? .6 : .05 });

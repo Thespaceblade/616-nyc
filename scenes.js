@@ -140,13 +140,13 @@ window.SC = (() => {
     const { B, gct, met, chr, mid } = await midtownCore(S, D, { pre: heist ? 'day' : 'day', sign: 'STARK' });
     // As in the film: the Tesseract beam fires straight up from the roof into a flat portal directly overhead.
     const top = 268, pc = [met[0], 560, met[1]];
-    L.portal(S, pc[0], pc[1], pc[2], 150, { rx: Math.PI / 2 });
-    const beam = new T.Mesh(new T.CylinderGeometry(1.6, 1.6, pc[1] - top, 12, 1, true), new T.MeshBasicMaterial({ color: '#cfeeff', transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
+    L.portal(S, pc[0], pc[1], pc[2], 175, { rx: Math.PI / 2 });
+    const beam = new T.Mesh(new T.CylinderGeometry(1.6, 1.6, pc[1] - top, 12, 1, true), new T.MeshBasicMaterial({ color: '#bfe2ff', transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false }));
     beam.position.set(met[0], (pc[1] + top) / 2, met[1]); S.add(beam);
     const halo = new T.Mesh(new T.CylinderGeometry(5, 5, pc[1] - top, 16, 1, true), new T.MeshBasicMaterial({ color: '#7fc4ff', transparent: true, opacity: .18, blending: T.AdditiveBlending, depthWrite: false }));
     halo.position.copy(beam.position); S.add(halo);
     S.up(t => { beam.material.opacity = .7 + Math.sin(t * 13) * .15; halo.scale.x = halo.scale.z = 1 + Math.sin(t * 7) * .15; });
-    glow(S, '#aee0ff', 40, met[0], top, met[1], 1); glow(S, '#aee0ff', 160, pc[0], pc[1] - 8, pc[2], .5);
+    glow(S, '#aee0ff', 40, met[0], top, met[1], 1);
     await pause();
     // Leviathans, skiff swarm and foot soldiers: chitauri.js
     // Real scale: the Avengers stand on the viaduct deck in front of Grand Central, 1.8 m tall among 2 m soldiers.

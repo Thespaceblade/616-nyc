@@ -606,9 +606,11 @@
         const m = new T.Mesh(new T.PlaneGeometry(wid, len), new T.MeshBasicMaterial({ map: streakMap(), color: col, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
         m.rotation.order = 'YXZ'; m.rotation.set(-half, Math.atan2(d.x, d.z), 0); m.position.copy(p).addScaledVector(d, len / 2 - .3); m.renderOrder = 3; S.add(m); return m;
       },
-      flash(list) { list.forEach(f => { const m = K.glow(S, f.col, 2.2, f.p.x, f.p.y, f.p.z, .95); const l = flashers.length < 6 ? new T.PointLight(f.col, 0, 22, 1.8) : null; if (l) { l.position.copy(f.p); S.add(l); } flashers.push({ m, l, ph: flashers.length }); }); },
+// Police light bars, given in the scene's own street frame. A bar's red and blue are never lit together,
+      // so each pair shares one lamp that changes colour with them.
+      flash(list) { list.forEach((f, i) => { const p = F.w(f.p.x, f.p.y, f.p.z), m = K.glow(S, f.col, 2.2, p.x, p.y, p.z, .95), n = flashers.length; let l = n % 2 ? flashers[n - 1].l : n < 6 ? new T.PointLight(f.col, 5, 22, 1.8) : null; if (l && !(n % 2)) { l.position.copy(p); S.add(l); } flashers.push({ m, l, col: C(f.col).clone(), ph: n }); }); },
     };
-    S.up(t => flashers.forEach((f, i) => { const on = Math.sin(t * 9 + (i % 2) * PI + (i >> 1) * .7) > 0; f.m.material.opacity = on ? .95 : .06; if (f.l) f.l.intensity = on ? 5 : 0; }));
+    S.up(t => flashers.forEach((f, i) => { const on = Math.sin(t * 9 + (i % 2) * PI + (i >> 1) * .7) > 0; f.m.material.opacity = on ? .95 : .06; if (f.l && on) f.l.color.copy(f.col); }));
     return k;
   }
   function puddleMap() {
@@ -883,7 +885,6 @@
     k.mist([[-6, .6, 16], [-1, .5, 22], [4, .6, 10], [-10, .6, 28], [0, .6, -10], [-30, .6, 1], [20, .6, 1]], '#7d889a', 16, .16);
     await SC._h.pause();
     // the rain itself comes with the look's weather (sky.js)
-    k.wet([[-9, 8.7, -70, -4.5, .055], [-9, 8.7, 4.3, 70, .055], [-70, 60, -4.5, 4.3, .055]]);
     { const eye = w(14, 15, 0).toArray(); for (const [x, z, c, o] of [[-6.95, 5, '#ffa24a', .5], [6.85, -5.4, '#ffa24a', .5], [-6.95, 31, '#ffa24a', .4], [6.85, 30, '#ffa24a', .4], [3.6, 18.5, '#ff2a3a', .5], [-2.5, 33.5, '#3a6aff', .45], [2, 36.5, '#d8e4ff', .4]]) k.streak(c, x, z, .07, 12, 2.2, eye, o); }
 
     S.label('Daredevil', ...w(DD[0], 8.4, DD[2]).toArray());

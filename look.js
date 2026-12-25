@@ -140,23 +140,26 @@ window.LOOK = (() => {
   const NUM = { hemi: [.3, .6, .8, .95], exp: [1.1, 1, 1, 1], key: [0, 1.7, 2.4, 2.9] };
   const GREY = { top: '#7c858c', mid: '#b9bec1', bot: '#7e8488', fog: '#b0b5b8', sky: '#c2cfde', ground: '#57534c', sun: '#f3f0e8' };
   // Colours are made on first use: lib.js switches three's colour management on after this file has loaded.
+  const BROOD = { top: '#283140', mid: '#5c646d', bot: '#262b33', fog: '#70757a', sky: '#8796ad', ground: '#3a3531', sun: '#ffc581' };
   const tc = {}; let SMOKE, SNOWSKY, SNOWFOG, RAINFOG, BLACK;
   function colours() {
     for (const k in TABLE) tc[k] = TABLE[k].map(h => new T.Color(h)); for (const k in GREY) GREY[k] = new T.Color(GREY[k]);
-    SMOKE = new T.Color('#bfb19b'); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
+    SMOKE = new T.Color('#bfb19b'); for (const k in BROOD) BROOD[k] = new T.Color(BROOD[k]); SNOWSKY = new T.Color('#7f97c9'); SNOWFOG = new T.Color('#27324a'); RAINFOG = new T.Color('#161d2a'); BLACK = new T.Color(0);
   }
   function keyAt(e, K = KEYS) { let i = 0; while (i < K.length - 2 && e > K[i + 1]) i++; return [i, ss(K[i], K[i + 1], e)]; }
   const SUNLIT = { sun: 1, disc: 1 };
-  const WEATHER = { clear: {}, overcast: { overcast: 1 }, rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
+  const WEATHER = { clear: {}, overcast: { overcast: 1 }, broken: { overcast: .5 },
+    brooding: { overcast: .3, brood: 1 },   // a broken storm sky: slate to near black away from the sun, gold low toward it (the village's ship)
+    rain: { rain: 1 }, snow: { snow: 1 }, smoke: { smoke: 1 } };
   function world(t, wx, out) {
     if (!BLACK) colours();
     const w = out || { sunDir: new T.Vector3(), keyDir: new T.Vector3(), sun: new T.Color(), sky: new T.Color(), ground: new T.Color(),
       top: new T.Color(), mid: new T.Color(), bot: new T.Color(), fog: new T.Color(), disc: new T.Color() };
-    const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0;
+    const x = typeof wx === 'string' ? WEATHER[wx] || {} : wx || {}, oc = x.overcast || 0, rain = x.rain || 0, snow = x.snow || 0, smoke = x.smoke || 0, brood = x.brood || 0;
     sunDir(t, w.sunDir);
     const e = Math.asin(w.sunDir.y) * 180 / Math.PI, [si, sk] = keyAt(e), [i, k] = keyAt(e, AIR), day = ss(-6, 6, e);
     for (const n in tc) { if (SUNLIT[n]) w[n].copy(tc[n][si]).lerp(tc[n][si + 1], sk); else w[n].copy(tc[n][i]).lerp(tc[n][i + 1], k); }
-    w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; w.elevation = e; w.day = day;
+    w.t = t; w.weather = { overcast: oc, rain, snow, smoke }; if (brood) w.weather.brood = brood; w.elevation = e; w.day = day;
     w.hemi = NUM.hemi[i] + (NUM.hemi[i + 1] - NUM.hemi[i]) * k; w.exposure = NUM.exp[i] + (NUM.exp[i + 1] - NUM.exp[i]) * k;
     const sunI = (NUM.key[si] + (NUM.key[si + 1] - NUM.key[si]) * sk) * ss(-1.5, 3, e), moonI = .95 * ss(-2, -8, e);
     w.moon = moonI >= sunI; w.keyDir.copy(w.moon ? MOON : w.sunDir); w.key = Math.max(sunI, moonI);
@@ -165,6 +168,7 @@ window.LOOK = (() => {
     // Weather lies over the same sky.
     if (oc) { const g = oc * day; for (const n of ['top', 'mid', 'bot', 'fog', 'sky', 'ground', 'sun']) w[n].lerp(GREY[n], g * (n === 'sun' ? .8 : 1));
       w.key *= 1 - .42 * oc * day; w.hemi *= 1 + .3 * oc * day; w.disc.lerp(BLACK, oc); }
+    if (brood) { const g = brood * day; for (const n in BROOD) w[n].lerp(BROOD[n], g * (n === 'sun' ? .7 : .85)); w.key *= 1 + .18 * g; w.hemi *= 1 - .2 * g; }
     if (smoke) { w.fog.lerp(SMOKE, .8 * smoke * day); w.mid.lerp(SMOKE, .6 * smoke * day); w.key *= 1 - .15 * smoke; }
     if (rain) { w.fog.lerp(RAINFOG, rain * (1 - day)); w.exposure *= 1 + .04 * rain; }
     if (snow) { w.sky.lerp(SNOWSKY, snow * (1 - day)); w.fog.lerp(SNOWFOG, snow * (1 - day)); w.hemi *= 1 + .75 * snow * (1 - day); }
@@ -184,7 +188,7 @@ window.LOOK = (() => {
     times: [14, 'overcast'],                                           // times.md: daytime, bright overcast, dry
     battle: [14.6, 'clear'], heist: [14.6, 'clear'], centralpark: [12.2, 'clear'], damage: [14.5, 'smoke'],
     sanctum: [13, 'overcast'],                                         // sanctum.md: daytime, grey overcast autumn light
-    village: [11, 'overcast'],                                         // owner's film frame (Infinity War arrival): grey overcast, dust
+    village: [11.5, 'overcast'],                                         // they arrive in the daytime: late morning, flat grey light and dust
     thor: [13, 'clear'], gargantos: [12, 'clear'], queens: [11, 'clear'],
     ferry: [N, 'clear'],                                               // the scene is built for night (scenes/ferry.js); ferry.md line 4 says daytime, sunny: to settle
     bridge: [15.2, 'clear'],                                           // bridge.md: daytime, clear and sunny, afternoon
@@ -284,7 +288,7 @@ window.LOOK = (() => {
     const r = S._w, a = r && r.anim; if (!a) return;
     const k = a.dur ? Math.min(1, (performance.now() - a.start) / a.dur) : 1, e = k * k * (3 - 2 * k);
     r.t = a.t0 + (a.t1 - a.t0) * e;
-    for (const n of ['overcast', 'rain', 'snow', 'smoke']) r.wx[n] = (a.w0[n] || 0) + ((a.w1[n] || 0) - (a.w0[n] || 0)) * e;
+    for (const n of ['overcast', 'rain', 'snow', 'smoke', 'brood']) if (n !== 'brood' || a.w0[n] || a.w1[n]) r.wx[n] = (a.w0[n] || 0) + ((a.w1[n] || 0) - (a.w0[n] || 0)) * e;
     if (k >= 1) r.anim = null;
     applyWorld(S, k >= 1);
   }
@@ -313,6 +317,7 @@ window.LOOK = (() => {
     const g = chunk.indexOf('float getShadow(');
     if (a < 0 || b < a || g < 0 || g > a) return false;
     const helper = `
+	bool nycTurned = false;   // set by the light loop: this surface faces away from the light being worked out
 	float nycCmp( sampler2D m, vec2 uv, float cmp ) { return step( cmp, unpackRGBAToDepth( textureLod( m, uv, 0. ) ) ); }
 	float nycLerp( sampler2D m, vec2 size, vec2 uv, float cmp ) {
 		vec2 t = uv * size - .5, f = fract( t ), e = 1. / size, o = ( floor( t ) + .5 ) * e;
@@ -332,6 +337,8 @@ window.LOOK = (() => {
 			// shadowRadius carries two numbers: the widest penumbra in texels, and its growth per unit of depth.
 			float nycMax = max( floor( shadowRadius / 4096. ), 1.25 ), nycGrow = ( shadowRadius - floor( shadowRadius / 4096. ) * 4096. ) * 16.;
 			float nycRad = 1.25, nycHit = 1.;
+			// Turned away from the light, the surface gets none of it: whatever the filter found would be multiplied by 0.
+			if ( nycTurned ) return 0.;
 			#if ${SEARCH} > 0
 				float nycGap = 0.; nycHit = 0.;
 				for ( int i = 0; i < ${SEARCH}; i ++ ) {
@@ -472,12 +479,22 @@ window.LOOK = (() => {
     T.ShaderChunk.lights_fragment_begin = c;
     return true;
   }
+  // A clear coat has a normal of its own, and toon shading lights surfaces past the terminator: both keep the full filter.
+  function patchTurned() {
+    const at = 'getDirectionalLightInfo( directionalLight, geometry, directLight );', c = T.ShaderChunk.lights_fragment_begin;
+    if (c.split(at).length !== 2) return;
+    T.ShaderChunk.lights_fragment_begin = c.replace(at, at + `
+		#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0 && ! defined( USE_CLEARCOAT ) && ! defined( TOON )
+		nycTurned = dot( geometry.normal, directLight.direction ) <= 0.;
+		#endif`);
+  }
   const physical = () => !!(renderer && renderer.physicallyCorrectLights);
   function init(r) {
     renderer = r;
     const gl = r.getContext(), gl2 = r.capabilities.isWebGL2;
     soft = gl2 && patchShadowChunk();
     if (q.get('lightskip') !== '0') patchLightLoop();
+    if (soft && q.get('turned') !== '0') patchTurned();
     r.shadowMap.type = soft ? T.PCFShadowMap : T.PCFSoftShadowMap;
     maxMap = L.tier === 'full' && r.capabilities.maxTextureSize >= 4096 ? 4096 : innerWidth < 760 ? 1024 : 2048;
     canPost = gl2 && !!gl.getExtension('EXT_color_buffer_float');
@@ -515,6 +532,19 @@ window.LOOK = (() => {
       // Penumbra, in texels per unit of shadow depth: a slope in metres over the texel size.
       sh.radius = soft ? Math.round(T.MathUtils.clamp(fit.pen / texel, 2.5, 22)) * 4096 + Math.min(4095, Math.round(look.soft * (cs.far - cs.near) / texel / 16)) : 1;
     }
+    hold(S, d, texel);
+  }
+  // The city map's buildings do not move, and from high up a shadow texel is wider than anything that does. There the
+  // finished shadow map is kept, and drawn again only when the light's volume or the set of casters changes.
+  function hold(S, d, texel) {
+    const sh = d.shadow;
+    if (S.sunLight || texel < 2) { sh.autoUpdate = true; S._held = null; return; }
+    let n = 0; const mix = v => { n = (Math.imul(n, 31) + v) | 0; };
+    const note = o => mix((o.visible ? 1 : 0) + (o.castShadow ? 2 : 0) + (o.count || 0) * 4 + o.id * 8);
+    for (const o of S.scene.children) { note(o); if (o.visible) for (const c of o.children) note(c); }
+    const a = d.position, b = d.target.position, key = [n, a.x, a.y, a.z, b.x, b.y, b.z, S._fit.r].join();
+    sh.autoUpdate = false;
+    if (key !== S._held || !sh.map) { S._held = key; sh.needsUpdate = true; }
   }
 
   // ---------- contact shadows: a soft dark patch under every small thing that stands on the ground
@@ -859,15 +889,26 @@ window.LOOK = (() => {
 
   // Render targets cover the whole canvas; each view uses the corner it needs.
   const LEVELS = 5, R = { w: 0, h: 0 };
+  const samplesFor = (W, H) => q.get('msaa') != null ? +q.get('msaa') : Math.min(L.maxSamples || 0, W * H > 2.8e6 ? 2 : 4);
+  const sceneTarget = (W, H, samples) => {
+    const depth = new T.DepthTexture(W, H, T.UnsignedIntType); depth.minFilter = depth.magFilter = T.NearestFilter;
+    return new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+  };
+  // A small target of the very kind scenes are drawn into, for drawing them out of sight first (engine.js aside()):
+  // the GPU prepares a program anew for each kind of target. The same one until the kind changes.
+  let small = null;
+  function proxy() {
+    const b = renderer.getDrawingBufferSize(v2()), n = samplesFor(Math.max(R.w, b.x), Math.max(R.h, b.y));
+    if (small && small.samples !== n) { small.depthTexture.dispose(); small.dispose(); small = null; }
+    return small || (small = sceneTarget(16, 16, n));
+  }
   function targets(w, h) {
     const buf = renderer.getDrawingBufferSize(v2());
     const W = Math.max(w, buf.x), H = Math.max(h, buf.y);
     if (R.scene && R.w === W && R.h === H) return;
     dispose();
     R.w = W; R.h = H;
-    const samples = q.get('msaa') != null ? +q.get('msaa') : Math.min(L.maxSamples || 0, W * H > 2.8e6 ? 2 : 4);
-    const depth = new T.DepthTexture(W, H, T.UnsignedIntType); depth.minFilter = depth.magFilter = T.NearestFilter;
-    R.scene = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false });
+    R.scene = sceneTarget(W, H, samplesFor(W, H));
     R.scene.scissorTest = true;
     const mk = (i, type) => { const t = new T.WebGLRenderTarget(Math.ceil(W / (1 << i)), Math.ceil(H / (1 << i)), { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }); t.scissorTest = true; return t; };
     R.ao = mk(1, T.UnsignedByteType);
@@ -922,6 +963,28 @@ window.LOOK = (() => {
     slow = ema > 27 ? slow + 1 : Math.max(0, slow - 2);
     // 1: no occlusion pass. 2: no bloom. 3, 4: fewer pixels (engine.js reads state.scale).
     if (slow > 150) { level++; slow = 0; L.stats.level = level; if (level > 2) L.scale = level > 3 ? .6 : .8; }
+  }
+
+  // The screen passes' programs, started ahead (engine.js passes()): stand-ins with the same source and defines, kept,
+  // so the real passes find their programs built. Without a scene: the passes nearly every scene uses.
+  // compile(scene, cam, toCanvas) starts what is in the scene.
+  const warmed = new Set();
+  function warm(compile, S) {
+    if (L.tier !== 'full') return;
+    const look = S && (S._look || lookOf(S)), screen = !!(S && (look.screen || S.lookScreen));
+    const useAO = L.ao && level < 1 && !screen && (!look || look.ao > 0), useBloom = L.bloom && level < 2 && (!look || look.bloom[0] > 0);
+    const list = [[mOut, outDefines(useAO, useBloom, screen), true]];
+    if (useAO) list.push([mAO, mAO.defines]);
+    if (useBloom) list.push([mBright, screen ? { NYC_SCREEN: 1 } : {}], [mDown, mDown.defines], [mUp, mUp.defines]);
+    for (const [m, defines, canvas] of list) {
+      const key = m.uuid + JSON.stringify(defines); if (warmed.has(key)) continue; warmed.add(key);
+      const twin = new T.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: m.uniforms, defines: { ...defines }, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+      const mesh = new T.Mesh(tri, twin), sc = new T.Scene(); mesh.frustumCulled = false; sc.add(mesh);
+      compile(sc, pCam, !!canvas);
+    }
+  }
+  function outDefines(useAO, useBloom, screen) {
+    const d = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) d.USE_AO = 1; if (useBloom) d.USE_BLOOM = 1; if (screen) d.NYC_SCREEN = 1; return d;
   }
 
   function render(rdr, S, cam, target, rect) {
@@ -980,7 +1043,7 @@ window.LOOK = (() => {
     const u = mOut.uniforms;
     if ((mOut.defines.USE_AO != null) !== useAO || (mOut.defines.USE_BLOOM != null) !== useBloom || (mOut.defines.NYC_SCREEN != null) !== screen || !mOut.userData.set) {
       mOut.userData.set = true;
-      mOut.defines = q.get('raw') ? { NYC_RAW: 1 } : {}; if (useAO) mOut.defines.USE_AO = 1; if (useBloom) mOut.defines.USE_BLOOM = 1; if (screen) mOut.defines.NYC_SCREEN = 1; mOut.needsUpdate = true;
+      mOut.defines = outDefines(useAO, useBloom, screen); mOut.needsUpdate = true;
     }
     u.tColor.value = R.scene.texture; u.tDepth.value = R.scene.depthTexture; setSrc(u, full, u.sDepth, u.mDepth);
     u.logFar.value = logFar; u.zLin.value.set(zn * zf / (zf - zn), zf / (zf - zn));
@@ -1010,7 +1073,7 @@ window.LOOK = (() => {
     return (performance.now() - t0) / n;
   }
 
-  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, govern, wet, GLASS, bench, state: L, get level() { return level; },
+  return { P, SCENES, LEGACY, pick, lookOf, init, finish, render, warm, proxy, govern, wet, GLASS, bench, state: L, get level() { return level; },
     world: (t, weather) => world(t, weather), sunDir, setTime, get now() { return LOOK_world; },
     // engine.js, when it lets a scene go: the clock no longer holds it (it held every scene ever shown).
     forget: S => { rigged.delete(S); } };

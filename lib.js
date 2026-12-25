@@ -845,8 +845,8 @@ window.K = (() => {
   function trees(S, pts, o = {}) {
     const R = rng(o.seed || 11), n = pts.length;
     const tr = new T.CylinderGeometry(.25, .4, 4, 6); tr.translate(0, 2, 0);
-    const cn = new T.IcosahedronGeometry(3.2, 1); cn.translate(0, 6, 0);
-    const mt = new T.InstancedMesh(tr, std('#3b2d22', .9), n), mc = new T.InstancedMesh(cn, std('#fff', .85), n);
+    const cn = window.K.leaves.clump(true).clone(); cn.scale(3.2, 3.2, 3.2); cn.translate(0, 6, 0);
+    const mt = new T.InstancedMesh(tr, std('#3b2d22', .9), n), mc = new T.InstancedMesh(cn, window.K.leaves.mat, n);
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Sc = new T.Vector3();
     const cols = o.cols || ['#3f5b2c', '#4d6a33', '#36502a', '#5a7438'];
     pts.forEach(([x, z, s = 1], i) => {
@@ -874,7 +874,10 @@ window.K = (() => {
         h+=amp*Math.sin((u*x+v*y)*a+phase+.78*Math.sin((2*y-x)*a+phase));
       return h;
     };
-    wn = tex(cv(N, N, g => { const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1); const v = new T.Vector3(-dx * 2.2, -dy * 2.2, 1).normalize(); const i = (y * N + x) * 4; d.data[i] = (v.x * .5 + .5) * 255; d.data[i + 1] = (v.y * .5 + .5) * 255; d.data[i + 2] = (v.z * .5 + .5) * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }), false);
+    // every height once: the slopes read their neighbours, and the pattern repeats at the edges
+    const H=new Float64Array(N*N); for(let y=0;y<N;y++)for(let x=0;x<N;x++)H[y*N+x]=hgt(x,y);
+    const at=(x,y)=>H[(y&N-1)*N+(x&N-1)];
+    wn = tex(cv(N, N, g => { const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = at(x + 1, y) - at(x - 1, y), dy = at(x, y + 1) - at(x, y - 1); const v = new T.Vector3(-dx * 2.2, -dy * 2.2, 1).normalize(); const i = (y * N + x) * 4; d.data[i] = (v.x * .5 + .5) * 255; d.data[i + 1] = (v.y * .5 + .5) * 255; d.data[i + 2] = (v.z * .5 + .5) * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }), false);
     return shared(wn);
   }
   function water(S, o) {
@@ -1220,26 +1223,46 @@ window.K = (() => {
   function streets(S, D, o) { const it = streetsParts(S, D, o); let r; while (!(r = it.next()).done); return r.value; }
   let tarMap, lawnMap;
   function roofSurface() {
-    if (!tarMap) tarMap=shared(tex(cv(512,512,g=>{
-      // Isotropic aggregate and overlapping patches of weathering. Roof
-      // colour varies per lot, independent of this neutral shared texture.
-      const r=rng(812);
-      g.fillStyle='#f1f0ed';g.fillRect(0,0,512,512);
+    if (!tarMap) tarMap=shared(tex(cv(1024,1024,g=>{
+      // One 20 m tile of a built-up roof, neutral so each lot's own colour shows through: laps of
+      // roll roofing, patches cut in over the years, ponding rings, stains, loose aggregate.
+      const r=rng(812), N=1024;
+      g.fillStyle='#f1f0ed';g.fillRect(0,0,N,N);
+      const wrap=(x,y,w,h,f)=>{for(const dx of [-N,0,N])for(const dy of [-N,0,N]){if(x+dx+w<0||x+dx>N||y+dy+h<0||y+dy>N)continue;g.save();g.translate(dx,dy);f();g.restore();}};
+      // the laps: a metre apart, a shadow line and the lighter edge of the sheet above it
+      for(let y=0;y<N;y+=N/20){
+        const wob=(r()-.5)*5;
+        g.fillStyle='rgba(30,26,22,.2)';g.fillRect(0,y+wob,N,1.6);g.fillStyle='rgba(255,255,255,.3)';g.fillRect(0,y+wob+1.6,N,1.2);
+        const band=g.createLinearGradient(0,y+wob,0,y+wob+N/20);band.addColorStop(0,`rgba(40,34,28,${.02+.07*r()})`);band.addColorStop(1,'rgba(40,34,28,0)');g.fillStyle=band;g.fillRect(0,y+wob+2,N,N/20);
+        for(let x=r()*400;x<N;x+=380+r()*500){g.fillStyle='rgba(30,26,22,.16)';g.fillRect(x,y+wob,1.4,N/20);}       // end laps
+      }
       for(let i=0;i<93;i++){
-        const x=r()*512,z=r()*512, radius=8+r()*50;
+        const x=r()*N,z=r()*N, radius=16+r()*100;
         const stain=g.createRadialGradient(x,z,0,x,z,radius);
-        stain.addColorStop(0,'rgba(46,42,38,.09)');
+        stain.addColorStop(0,'rgba(46,42,38,.1)');
         stain.addColorStop(1,'rgba(46,42,38,0)');
         g.fillStyle=stain;
-        for(const dx of [-512,0,512])for(const dz of [-512,0,512]){
-          if(x+dx+radius<0||x+dx-radius>512||z+dz+radius<0||z+dz-radius>512)continue;
-          g.save();g.translate(dx,dz);
-          g.fillRect(x-radius,z-radius,2*radius,2*radius);g.restore();
-        }
+        wrap(x-radius,z-radius,2*radius,2*radius,()=>g.fillRect(x-radius,z-radius,2*radius,2*radius));
       }
-      for(let i=0;i<38000;i++){
+      // patches: newer felt, tarred at the edges; a few silvered with aluminium coating
+      for(let i=0;i<22;i++){
+        const x=r()*N,y=r()*N,w=40+r()*170,h=30+r()*120,k=r();
+        wrap(x,y,w,h,()=>{
+          g.fillStyle=k<.4?'rgba(24,22,20,.16)':k<.75?'rgba(255,255,255,.2)':'rgba(70,60,48,.12)';g.fillRect(x,y,w,h);
+          g.strokeStyle='rgba(20,18,16,.3)';g.lineWidth=2.2;g.strokeRect(x,y,w,h);
+          if(k>=.4&&k<.75){g.fillStyle='rgba(120,125,130,.1)';for(let q=0;q<w;q+=7)g.fillRect(x+q,y,3,h);}
+        });
+      }
+      // ponding: the tide marks where water stands after rain
+      for(let i=0;i<9;i++){
+        const x=r()*N,y=r()*N,a=30+r()*70,b=20+r()*46;
+        wrap(x-a,y-b,2*a,2*b,()=>{g.strokeStyle='rgba(60,52,42,.2)';g.lineWidth=2.5;g.beginPath();g.ellipse(x,y,a,b,r()*3,0,6.283);g.stroke();g.fillStyle='rgba(50,44,36,.07)';g.fill();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1.2;g.beginPath();g.ellipse(x,y,a*.8,b*.8,0,0,6.283);g.stroke();});
+      }
+      // drips of tar round a flashing, tracks worn by feet
+      for(let i=0;i<60;i++){g.fillStyle='rgba(18,16,15,.3)';const x=r()*N,y=r()*N;g.beginPath();g.ellipse(x,y,2+r()*7,1.5+r()*4,r()*3,0,6.283);g.fill();}
+      for(let i=0;i<60000;i++){
         g.fillStyle=r()<.5?'#352f2939':'#ffffffcb';
-        g.fillRect(r()*512,r()*512,.7+r()*1.8,.7+r()*1.6);
+        g.fillRect(r()*N,r()*N,.8+r()*2,.8+r()*1.8);
       }
     })));
     return tarMap;
@@ -1370,11 +1393,11 @@ window.K = (() => {
       for(let i=roofStart;i<roof.p.length;i+=3)colors.push(tint.r,tint.g,tint.b);
       const lot={ x: cx, z: cz, h, y, ring: out, st, lod: !!m };
       lots.push(lot);
-      // Avoid placing procedural equipment on top of scanned roof structures.
+      // Avoid placing procedural equipment on top of scanned roof structures: the loose pieces go by the tiers instead.
       // The painted windows carry their own sills and lintels: street trim keeps cornices, piers and shops.
       const wallHex = fac && '#' + new T.Color().fromArray(fac.rgb).getHexString();
       const trimLook = fac && skin.faces ? { s: { ...STY[st], base: wallHex, ...(STY[st].piers ? { frame: wallHex } : null) }, panes: [] } : null;
-      if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, rings, dist, rand });
+      if (skin.faces) trim.push({ lot, skin, trimLook, roofs: measured ? (m[3] === 'lidar' ? [] : m[0]) : null, planes: measured ? m[0] : null, tiers: measured && m[2] || null, rings, dist, rand });
     };
     for (let idx = 0; idx < D.b.length; idx++) { one(D.b[idx], idx); if ((idx & 15) === 15) yield; }
     const g = new T.Group();
@@ -1625,7 +1648,10 @@ window.K = (() => {
     return mat;
   }
 
-  function landSea(S, D, o = {}) {
+  function landSea(S, D, o) { const it = landSeaParts(S, D, o); while (!it.next().done); }
+  // In steps, as realCityParts.
+  function* landSeaParts(S, D, o = {}) {
+    waterNormals(); yield;
     const wy = o.wy ?? -1.2, size = o.size || 8000;
     // Extend beyond the fully fogged range, preserving the ripple wavelength.
     const width = Math.max(size, (S.scene.fog?.far || 4000) * 6);
@@ -1662,6 +1688,7 @@ window.K = (() => {
     };
     const lt = cv(256, 256, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); const R = rng(9); for (let i = 0; i < 6000; i++) { const v = R() < .5 ? 0 : 255; c.fillStyle = `rgba(${v},${v},${v},.06)`; c.fillRect(R() * 256, R() * 256, 2, 2); } });
     const t = tex(lt); t.repeat.set(.05, .05);
+    yield;
     // A mottled ground plane in the spaces between footprints, with
     // courtyards and verges breaking up otherwise uniform grey blocks.
     const baseMap = o.overview ? terrainMap(512,1180,13,(x,y,n,r)=>{
@@ -1671,6 +1698,7 @@ window.K = (() => {
       return [v-green*30,v,v-green*32];
     }) : t;
     add(D.land, new T.MeshStandardMaterial({ color: o.land || '#3b3c3f', map: baseMap, roughness: o.rough ?? .93, metalness: o.metal || 0 }), 0, true);
+    yield;
     if (shore.i.length) S.add(shore.mesh(edgeMist(new T.MeshLambertMaterial({ color: '#283941', side: T.DoubleSide }),o.overview?null:D), false));
     if (edge.length) lines(S, edge, '#152f3c', .45, false);
     const green = o.park || (S.key==='rockefeller' ? '#665f50' : '#46593a');
@@ -1678,13 +1706,16 @@ window.K = (() => {
       add(D.parks, std(green,.95,0,{map:grassSurface()}), o.py ?? .045);
       return;
     }
-    const trees = canopyMap();
+    yield;
+    const trees = canopyMap(); yield;
     add(D.parks, std(green,.96,0,{map:trees}), o.py ?? .08);
     add(D.cemetery, std('#69775a',.97,0,{map:trees}), .12);
+    yield;
     add(D.wood, std('#455d40',.98,0,{map:trees}), .16);
     add(D.meadow, std('#657553',.96,0,{map:grassSurface()}), .18);
     add(D.beaches, std('#a49a83',.98,0,{map:t}), .22);
     add(D.lakes, std('#263e41',.5,.08,{envMapIntensity:.28}), .29);
+    yield;
     if (D.streets) streetSurface(S,D.streets,o.shade);
   }
   // lat/lon -> scene-local metres
@@ -1693,6 +1724,6 @@ window.K = (() => {
   const GRID = -0.506, UP = [Math.sin(.506), -Math.cos(.506)], EAST = [Math.cos(.506), Math.sin(.506)];
   const mg = (o, east, up) => [o[0] + EAST[0] * east + UP[0] * up, o[1] + EAST[1] * east + UP[1] * up];
 
-  return { realCity, realCityParts, lotLook, streets, streetsParts, lod2, landSea, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
+  return { realCity, realCityParts, lotLook, streets, streetsParts, lod2, landSea, landSeaParts, overviewRoof, ll, mg, GRID, UP, EAST, pickStyle, extrude, polyShape, toPts, area,
     T, rng, cv, tex, C, OUT, shared, batch, facade, facadeMat, Batch, ctx, sky, lights, ground, city, box, cyl, std, emis, glow, cars, traffic, streetlights, trees, water, fire, precip, rain, haze, sign, panel, lines, spell, heli, silhouette, crowd, curve, streak, glowTex, dotTex, smokeTex, TW, TH };
 })();

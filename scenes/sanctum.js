@@ -29,7 +29,7 @@
   }
   function hand(root, i) { let h = null; root.traverse(o => { if (o.name === (i ? 'hand-positive-x' : 'hand-negative-x')) h = o; }); return h; }
   // the zealots' weapons: long clear shards, faintly lit from inside
-  const shardMat = () => new T.MeshPhysicalMaterial({ color: '#d9ecff', roughness: .05, metalness: 0, transmission: .6, transparent: true, opacity: .55, emissive: '#7fb6ff', emissiveIntensity: .25 });
+  const shardMat = () => new T.MeshPhysicalMaterial({ color: '#d9ecff', roughness: .05, metalness: 0, transparent: true, opacity: .42, depthWrite: false, emissive: '#7fb6ff', emissiveIntensity: .25 });   // no transmission: it makes three draw the whole scene a second time
   function shard(parent, len) {
     const g = new T.Mesh(new T.OctahedronGeometry(1, 0), shardMat()); g.scale.set(.025, len / 2, .06); g.position.y = -len / 2 + .05; g.rotation.x = .2;
     const p = new T.Group(); p.add(g); p.rotation.set(half, 0, 0); parent.add(p); return p;
