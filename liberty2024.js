@@ -976,6 +976,13 @@
     if (lot) { const sp = K.cyl(.9, 3, 113, std('#9cacc4', .4, .5), 8); sp.position.set(lot.x, lot.h + 56, lot.z); S.add(sp); K.glow(S, '#ff452c', 60, lot.x, lot.h + 114, lot.z, .9); S.label('Lower Manhattan', lot.x, lot.h + 130, lot.z); }
     S.label('Statue of Liberty, mid-refit', ...toWorld([4, 122, 0]));
     S.cam = cam(toWorld(WIDE), toWorld(WIDE_AIM), 42); S.camPlanned = true; S.swing = .5;
+    if (K.still) {
+      // One frame (the cast is already held on the instant the box goes): off the torch shoulder at the height of the
+      // deck, close in under the fight round the head, looking up past it into the broken sky.
+      S.still = 2; S.maxPolar = pi * .72; S.swing = 0;
+      S.cam = cam(toWorld([-19.5, 83.2, 28.5]), toWorld([-.6, 93, 6]), 58); S.orbit = { az: [-.45, .45], dist: [.6, 2.2], polar: [.95, pi * .68] };
+      return;
+    }
     loop(S, toWorld(WIDE_AIM), toWorld(AIM), v(CAM).distanceTo(v(AIM)) * FIT.s, Math.asin((CAM[1] - AIM[1]) / v(CAM).distanceTo(v(AIM))));
   };
 })();
