@@ -502,6 +502,44 @@
   }
 
   // ------------------------------------------------------------------ BUILD
+  // Spring Street at the frozen moment (street frame: x east, z south, metres): passers-by getting clear, and the
+  // ordinary furniture and litter of a SoHo block. Nothing here is from the film.
+  function stillSpring(S, root, B, toW) {
+    const into = { add: o => root.add(o), up: f => S.up(f), scene: S.scene }, k = STK.kit(into, { seed: 2022 }), R = k.R, rn = k.rnd;
+    const eye = [-18.6, 3.5], keep = [[-11, .6], [-15.5, -2.2], [-14.6, 1.9]];
+    const free = (x, z) => { const w = toW(x, z); if (B.ix && B.ix.inside(w[0], w[1], .5)) return false; if (Math.hypot(x - eye[0], z - eye[1]) < 4.5) return false;
+      for (const [hx, hz] of keep) { if (Math.hypot(x - hx, z - hz) < 1.6) return false; }
+      const dx = x - eye[0], dz = z - eye[1], ux = 14, uz = -4.1, tt = (dx * ux + dz * uz) / (ux * ux + uz * uz); return !(tt > 0 && tt < 1 && Math.hypot(dx - ux * tt, dz - uz * tt) < 1.3 && x < -4); };
+    let n = 0;
+    for (let i = 0; i < 160 && n < 26; i++) {
+      const sideS = i % 2, x = rn(-34, 2), z = sideS ? rn(4.4, 6.6) : rn(-6.6, -4.4);
+      const onRoad = i % 5 === 0, zz = onRoad ? rn(-3.4, 3.6) : z;
+      if (!free(x, zz)) continue;
+      const back = R() < .22;
+      k.person(x, zz, back ? Math.PI / 2 + rn(-.4, .4) : -Math.PI / 2 + rn(-.4, .4), { into, pose: back ? (R() < .5 ? 'crouch' : 'watch') : 'run' }); n++;
+    }
+    // kerbs
+    for (const [s, zk] of [[-1, -4.1], [1, 4.1]]) {
+      k.hydrant(-14 + s * 3, zk - s * .1); k.bin(-13.5 + s * 2, zk + s * .5); k.bin(-28 - s * 2, zk + s * .5); k.signpost(-12.5 + s * 1.5, zk + s * .3, s > 0 ? 0 : Math.PI, '#1f6a3a', 2.8);
+      for (const x of [-31, -26, -9, -4]) k.meter(x + s, zk + s * .35);
+      k.bikeRack(-24 + s * 2, zk + s * 1.6, Math.PI / 2, 3); k.bike(-24 + s * 2, zk + s * 1.9, Math.PI / 2 + .1, s > 0 ? '#2f5d8a' : '#8a2a2a'); k.planter(-7 + s * 2, zk + s * 1.8, 1); k.planter(-30 + s, zk + s * 1.8, 1);
+    }
+    k.cafe(-11.5, 5.9, 0, 1); k.cafe(-9.6, 6.3, .8, 0); k.cafe(-13.2, 6.2, 2, 1); k.sandwich(-8.2, 5.4, 1.2); k.newsbox(-12, -4.5, Math.PI, '#b3261e'); k.newsbox(-11.2, -4.5, Math.PI, '#24427c');
+    k.bags(-26.5, -4.7, 5); k.crate(-27.5, -5.9, .3, .5); k.crate(-27.2, -5.9, .9, .45, '#7a5a3a', .5);
+    // cars left at the kerb and in the road, a cab slewed across the lane
+    k.car(-25.5, -2.6, Math.PI / 2 + .1, { type: 'taxi' }); k.car(-32, 2.4, Math.PI / 2 - .05, { type: 'suv', col: '#1d1f23' }); k.car(-27, 3.1, Math.PI / 2 + .3, { type: 'sedan', col: '#c9ccd1' });
+    k.car(-6.5, -2.9, Math.PI / 2 - .6, { type: 'sedan', col: '#6b0f14', wreck: .5 }); k.car(-2.5, 3.2, -Math.PI / 2 + .3, { type: 'van', col: '#e8e6e0', wreck: .35 });
+    // the road: cobble patches, cracks toward the creature, broken glass and cast-iron fragments, paper
+    k.manhole(-14, .2, 1); k.manhole(-23, -1.2); k.grate(-17, -3.9, Math.PI / 2);
+    k.crack(-9, .6, 8, Math.PI / 2 + .2); k.crack(-8, -1.6, 6, Math.PI / 2 - .3); k.crack(-12, 2.2, 5, Math.PI / 2 + .5); k.crack(-4, .5, 7, Math.PI / 2);
+    k.rubble(-5.5, .8, 3.2, 40, ['#5b5852', '#6f6b66', '#3a3a3c', '#8a8680'], { big: 1, heap: .35 }); k.rubble(-9.5, -3, 1.8, 18, ['#b9b4a8', '#8a8680', '#6f6b66'], { big: .7 }); k.rubble(-13, 3.4, 1.4, 12, ['#b9b4a8', '#8a8680'], { big: .6, dust: false });
+    k.shards(-10, 0, 5, 90); k.shards(-15, -1, 3, 40); k.shards(-7, 3.6, 2.5, 40); k.shards(-12.5, -3.8, 2, 30);
+    k.papers(-16, 0, 6, 30); k.papers(-26, 1, 6, 20); k.leaves(-18, 0, 8, 60, ['#4a6a3a', '#6a7a3a', '#7a6a3a']);
+    k.small(); for (let i = 0; i < 60; i++) { const x = rn(-22, 0), z = rn(-5, 5); if (Math.hypot(x - eye[0], z - eye[1]) > 4) k.add('paint', 'quad', k.pick(['#e8e4d8', '#d9d4c6', '#f2efe6']), x, .4 + R() * R() * 9, z, rn(.2, .3), 1, rn(.26, .4), rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); } k.big();
+    k.dust(-6, .5, 5, 8, { y: .6, h: 2.2, size: 3.6, shade: .72, alpha: .14 });
+    k.finish('gargantos still', root);
+    STK.hold(S);
+  }
   SC.gargantos.build = async function (S, D) {
     const cG = Math.cos(SG), sG = Math.sin(SG);
     const toW = (x, z) => [x * cG + z * sG, -x * sG + z * cG];
@@ -889,6 +927,13 @@
     const k0 = frozen != null && !vc ? tourAt(frozen) : null;
     S.cam = k0 ? H.cam(k0.p.toArray(), k0.q.toArray(), k0.fov) : vc && KEYS[vc] ? H.cam(toWv(KEYS[vc][0]).toArray(), toWv(KEYS[vc][1]).toArray(), KEYS[vc][2]) : H.cam(toWv(KEYS.open[0]).toArray(), toWv(KEYS.open[1]).toArray(), KEYS.open[2]);
     S.swing = .5; S.camPlanned = true; S.near = .1;
+    if (K.still) {
+      // One frame from the scene's own clock, inside its bus beat: from the roadway at knee height a few metres behind
+      // the caster, looking east up Spring Street at the bus coming apart and the creature over it.
+      S.still = 9.7; S.stillFrom = 6; S.maxPolar = Math.PI * .74; S.swing = 0;
+      S.cam = H.cam(W(-18.6, 1.0, 3.5), W(-4.5, 6.4, -.6), 62); S.orbit = { az: [-.4, .4], dist: [.6, 1.1], polar: [.95, Math.PI * .7] };
+      if (window.STK) { await SC._h.pause(); stillSpring(S, root, B, toW); }
+    }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let view = null;
     S.up(t => {

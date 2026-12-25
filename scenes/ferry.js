@@ -275,6 +275,43 @@
     });
   }
 
+  // ------------------------------------------------------------------ the still: the decks at the open end, as people left them
+  // Half-local metres (x from the cut, outward is s). Ordinary passengers and crew only, and what a commuter boat
+  // has on its decks: life rings, bags, a pushchair, bikes, coffee cups, wet planking.
+  function stillDeck(S, halves) {
+    for (const h of halves) {
+      const s = h.s, R = rng(s > 0 ? 301 : 302), rn = (a, b) => a + R() * (b - a);
+      const into = { add: o => h.root.add(o), up: f => S.up(f), scene: S.scene };
+      const k = STK.kit(into, { seed: s > 0 ? 71 : 72 });
+      const who = (x, y, z, ry, pose, o = {}) => k.person(s * x, z, ry, { y, pose, into, ...o });
+      // promenades at the open end: main deck (5.4) and saloon deck (8.85); people back from the cut, hands on the rail
+      for (const [y, z0, z1, a, n] of [[5.4, 43.9, 46.2, 10.3, 9], [8.85, 39.9, 45.0, 10.2, 8]]) {
+        for (let i = 0; i < n; i++) {
+          const z = rn(z0, z1), w = halfW(z, a) - .7, x = rn(Math.min(s < 0 && y < 6 ? 4.2 : 1.6, w), w), near = x < 4;
+          const pose = near ? (R() < .5 ? 'crouch' : 'watch') : R() < .3 ? 'run' : R() < .5 ? 'crouch' : 'watch';
+          who(x, y, z, pose === 'run' ? s * pi / 2 + rn(-.4, .4) : Math.atan2(-s * x, 36 - z) + rn(-.3, .3), pose, { role: i === 0 ? 'crew' : '' });
+        }
+        // what they dropped
+        k.push(0, y + .4, 0);
+        for (let i = 0; i < 7; i++) { const z = rn(z0, z1), x = s * rn(2, halfW(z, a) - 1); k.small(); R() < .5 ? k.bags(x, z, 1, pick(R, ['#5a3a2a', '#27324a', '#7a2a2a', '#2e2e2e'])) : k.cyl('paint', '#f1efe8', x, 0, z, .045, .12, 8, pi / 2 * (R() < .6)); }
+        k.papers(s * 5, (z0 + z1) / 2, 3.2, 14); k.puddle(s * 4, (z0 + z1) / 2, 2.6, 1.6); k.puddle(s * 7, z0 + .8, 1.8, 1.2);
+        k.pop();
+        // life rings on the rail and a locker
+        k.push(0, y + .4, 0); for (const z of [z0 + .4, z1 - .5]) { const x = s * (halfW(z, a) - .25); for (let j = 0; j < 12; j++) { const b = j / 12 * pi * 2, c = (j + 1) / 12 * pi * 2; k.rod('paint', j % 3 ? '#e8601c' : '#f1efe8', [x, .75 + Math.sin(b) * .36, z + Math.cos(b) * .36], [x, .75 + Math.sin(c) * .36, z + Math.cos(c) * .36], .055, 6); } }
+        k.box('paint', '#d27a1e', s * 2.2, 0, z0 + .5, 1.5, .9, .6); k.pop();
+      }
+      // the vehicle deck by the falls: drivers out of their cars, backing away from the edge, ankle deep
+      for (let i = 0; i < 7; i++) { const z = rn(30, 45), x = rn(4.2, 8.4); who(x, 1.52, z, R() < .5 ? s * pi / 2 + rn(-.5, .5) : Math.atan2(-s * x, 36 - z), R() < .45 ? 'run' : R() < .5 ? 'crouch' : 'watch'); }
+      // inside the saloons, seen through the cut: people braced against the pillars and bench ends, well back from the edge
+      for (const y of [5.4, 8.85]) for (let i = 0; i < 9; i++) { const z = rn(22, 42), x = rn(1.7, 5.2); who(x, y, z, Math.atan2(-s * x, 36 - z) + rn(-.4, .4), x < 2.6 ? 'crouch' : R() < .35 ? 'run' : R() < .5 ? 'crouch' : 'watch'); }
+      // hurricane deck: a few at the rail looking down into the gap
+      for (let i = 0; i < 5; i++) { const z = rn(24, 41), x = rn(2.2, 5); who(x, 12.25, z, Math.atan2(-s * x, 36 - z) + rn(-.3, .3), R() < .5 ? 'crouch' : 'watch'); }
+      k.finish('ferry still ' + s, h.root);
+    }
+    STK.hold(S);
+  }
+  const pick = (R, a) => a[(R() * a.length) | 0];
+
   // ------------------------------------------------------------------ small craft: NYPD Harbor launches closing in
   function launch(k, x, z, ry, lights) {
     k.at(x, WL, z, ry, () => {
@@ -624,5 +661,16 @@
     S.cam = cam(toW(home.p), toW(home.t), home.fov); S.camPlanned = true; S.swing = 1e-6;
     loop(S, toW);
     S.anchors.ferry = ferry; S.anchors.halves = halves.map(h => h.root);
+    if (K.still) {
+      // One frame: from the starboard half's main-deck promenade at the open end, eye height among the passengers
+      // holding the rail, looking up the gap: the figure strung between the cut faces, the water going over the
+      // vehicle decks below, the cut decks running away to the closed end and Lower Manhattan beyond.
+      S.still = 4.2; S.maxPolar = pi * .68;
+      pose(S.still); ferry.updateMatrixWorld(true);
+      const hs = halves.find(h => h.s < 0).root, hp = halves.find(h => h.s > 0).root;
+      const wS = (x, y, z) => hs.localToWorld(V(x, y, z)).toArray(), wP = (x, y, z) => hp.localToWorld(V(x, y, z)).toArray();
+      S.cam = cam(wS(1.0, 6.6, 44.2), wP(-1.6, 7.9, 30), 62); S.orbit = { az: [-.2, .4], dist: [.6, 1.15], polar: [1.0, pi * .62] };
+      if (window.STK) { await SC._h.pause(); stillDeck(S, halves); }
+    }
   };
 })();

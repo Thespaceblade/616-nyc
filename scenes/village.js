@@ -776,6 +776,16 @@
     // in the street.
     const eye = V(...st(148, 1.5, -10)), look = V(...st(TU, 30, 62)).sub(eye).normalize();
     S.cam = cam(eye.toArray(), eye.clone().addScaledVector(look, 30).toArray(), 76); S.swing = .06;
+    if (K.still) {
+      // One frame from the scene's own clock (the moment its reduced-motion view already holds): from the Bleecker
+      // corner at waist height, a few steps behind the three of them, looking up Thompson Street at the ring. Grey
+      // late-morning light, wind down the street, paper and dust in the air, the block running past the camera.
+      S.near = .3; S.still = 55; S.stillFrom = 55; S.maxPolar = PI * .8;
+      const e2 = V(...st(148.3, 1.2, -7.4)), l2 = V(...st(151.9, 15, 40)).sub(e2).normalize();
+      S.cam = cam(e2.toArray(), e2.clone().addScaledVector(l2, 30).toArray(), 68); S.swing = 0; S.orbit = { az: [-.3, .3], dist: [.6, 1.4], polar: [1.25, PI * .74] };
+      if (window.STK) { await SC._h.pause(); stillStreet(S, st, B, { TU, FRONT, eye: e2 }); }
+      return;
+    }
     // Beats framed on the ship itself were composed with the ring turned .62 rad; turn them with it.
     const hub = V(...st(TU, 0, RV)), rs = (u, y, v) => V(...st(u, y, v)).sub(hub).applyAxisAngle(V(0, 1, 0), -half - .62).add(hub).toArray();
     SANCTUM.loop(S, [
@@ -794,5 +804,53 @@
     const adopted = new WeakSet();
     S.up(() => { for (const v of (window.NYC && NYC.views) || []) if (v.S === S && v.controls && !adopted.has(v)) { adopted.add(v); v.controls.maxPolarAngle = PI * .8; v.controls.minDistance = Math.min(v.controls.minDistance, 10); if (v.home) v.cam.position.copy(v.home.p); } });
   };
+  // The corner at the frozen moment. Street frame st(u, y, v): u along Bleecker (east is up), v up Thompson from the
+  // corner. Only ordinary people and what a Village corner has on it; everything else is the scene's own.
+  function stillStreet(S, st, B, { TU, FRONT, eye }) {
+    const k = STK.kit(S, { seed: 2018 }), R = k.R, rn = k.rnd, w = (u, v) => { const p = st(u, 0, v); return [p[0], p[2]]; };
+    const dir = (du, dv) => { const a = st(0, 0, 0), b = st(du, 0, dv); return Math.atan2(b[0] - a[0], b[2] - a[2]); };
+    const up = dir(0, 1), dn = dir(0, -1), west = dir(-1, 0), east = dir(1, 0);
+    const heroes = [[FRONT, -1.6], [FRONT - 1.4, 2.6], [151.75, -.9], [FRONT - 4, -5]].map(([u, v]) => V(...st(u, 0, v)));
+    const free = (u, v, r = .5) => { const [x, z] = w(u, v), p = V(x, 0, z); if (B.ix && B.ix.inside(x, z, r)) return false; if (p.distanceTo(V(eye.x, 0, eye.z)) < 3.4) return false;
+      for (const h of heroes) { if (p.distanceTo(h) < 1.8) return false; const d = p.clone().sub(V(eye.x, 0, eye.z)), q = h.clone().sub(V(eye.x, 0, eye.z)), tt = d.dot(q) / q.lengthSq(); if (tt > 0 && tt < 1 && d.sub(q.multiplyScalar(tt)).length() < 1) return false; } return true; };
+    // New Yorkers coming down Thompson past the corner, and west along Bleecker, most at a run, some looking back up
+    let n = 0;
+    for (let i = 0; i < 200 && n < 38; i++) {
+      const onT = i % 3 !== 0, u = onT ? TU + rn(-7, 7) : i % 2 ? rn(141, 149) : rn(128, 162), v = onT ? rn(5, 40) : i % 2 ? rn(-1.5, 8) : (R() < .5 ? -1 : 1) * rn(4.4, 6.6);
+      if (!free(u, v)) continue;
+      const back = R() < .2; const [x, z] = w(u, v);
+      k.person(x, z, back ? (onT ? up : east) + rn(-.3, .3) : (onT ? dn : west) + rn(-.3, .3), { pose: back ? (R() < .5 ? 'watch' : 'crouch') : 'run' }); n++;
+    }
+    // the kerbs: what stands on a Village corner, and what the wind has done to it
+    const side = s => TU + s * 4.9;
+    k.hydrant(...w(side(-1), 6.5)); k.mailbox(...w(side(1), 5.2), west); k.bin(...w(side(1), 7.4)); k.bin(...w(side(-1), 21));
+    k.newsbox(...w(side(-1), 9), east, '#24427c'); k.newsbox(...w(side(-1), 9.8), east, '#d9a21c');
+    k.signpost(...w(side(1), 3.6), dn, '#1f6a3a', 2.9); k.signpost(...w(side(-1), 14), dn, '#b3261e', 2.6);
+    for (const v of [12, 17, 23, 29]) { k.meter(...w(side(1), v)); k.meter(...w(side(-1), v + 2.4)); }
+    k.bikeRack(...w(side(1) + 1.2, 11), up, 3); k.bike(...w(side(1) + 1.2, 11.3), up + .15, '#2f5d8a'); k.bike(...w(side(1) + .6, 14.4), up + 1.3, '#8a2a2a', 1.4);
+    k.cafe(...w(side(-1) - 1.6, 12.4), up, 1); k.cafe(...w(side(-1) - 1.4, 15.2), up + .7, 0); k.cafe(...w(side(-1) - 1.9, 18), up + 2, 1);
+    k.sandwich(...w(side(-1) - 1.2, 8), up + 1.9); k.planter(...w(side(1) + 1.6, 19), 1); k.planter(...w(side(1) + 1.6, 26), 1);
+    k.bags(...w(side(-1) - .4, 25), 5); k.bags(...w(side(1) + .3, 31), 4); k.crate(...w(side(-1) - 1.8, 5.2), up + .4, .5);
+    // cars left where they stopped, doors open, one up the kerb; a delivery van and a cab
+    k.car(...w(TU - 1.9, 16), dn + .12, { type: 'taxi' }); k.car(...w(TU + 1.8, 24), dn - .3, { type: 'sedan', col: '#22344f' });
+    k.car(...w(TU + 2.9, 37), dn + .08, { type: 'van', col: '#e8e6e0' }); k.car(...w(TU - 3.6, 33), dn + .5, { type: 'suv', col: '#3d4246' });
+    k.car(...w(TU - 2.6, 50), dn, { type: 'sedan', col: '#6b0f14' }); k.car(...w(TU + 2.4, 58), dn + .05, { type: 'truck' });
+    // the road: crosswalk bars, manholes, cracks, grit shaken off the cornices, glass from the shopfronts
+    k.manhole(...w(TU + .6, 9)); k.manhole(...w(TU - 1, 27), 1); k.grate(...w(side(-1) + .5, 3.2), up);
+    k.crack(...w(TU - 1, 6), 6, up + .3); k.crack(...w(TU + 2, 13), 5, up - .5); k.crack(...w(TU, 20), 7, up + .1);
+    k.rubble(...w(side(1) + .6, 9), 1.6, 18, ['#8a5644', '#a39d90', '#6f6b66', '#7c4a3a'], { big: .7, dust: true });
+    k.rubble(...w(side(-1) - .5, 17), 1.3, 14, ['#8a5644', '#a39d90', '#6f6b66'], { big: .6 }); k.rubble(...w(TU + 1, 30), 2, 16, ['#a39d90', '#6f6b66', '#5b5852'], { big: .8 });
+    k.shards(...w(side(1) + 1.6, 12), 2, 40); k.shards(...w(side(-1) - 1.6, 22), 2.2, 40); k.shards(...w(TU - 1.9, 14), 1.6, 26);
+    k.papers(...w(TU, 4), 7, 46); k.papers(...w(TU, 18), 8, 40); k.papers(...w(142, 0), 8, 30); k.leaves(...w(TU, 10), 9, 110, ['#7a7a54', '#8a6a3a', '#5a6a44', '#a08a4a']);
+    // paper and leaves in the air on the wind down the street: sheets at every angle between knee and roof height
+    k.small();
+    for (let i = 0; i < 150; i++) { const u = TU + rn(-7, 7), v = rn(-9, 60), [x, z] = w(u, v), y = .3 + R() * R() * 16, sz = rn(.2, .32); if (Math.hypot(x - eye.x, z - eye.z) > 5) k.add('paint', 'quad', k.pick(['#e8e4d8', '#d9d4c6', '#f2efe6', '#cfc8b4', '#e6dcc0']), x, y, z, sz, 1, sz * 1.35, rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+    for (let i = 0; i < 120; i++) { const u = TU + rn(-7, 7), v = rn(-9, 40), [x, z] = w(u, v), s2 = rn(.08, .15); if (Math.hypot(x - eye.x, z - eye.z) > 5) k.add('paint', 'tri', k.pick(['#7a7a54', '#8a6a3a', '#5a6a44', '#a08a4a']), x, .2 + R() * 7, z, s2, 1, s2, rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+    k.big();
+    // dust rolling down the street at head height and thicker toward the ship
+    for (const v of [10, 22, 36, 52, 70]) k.dust(...w(TU + rn(-2, 2), v), 6, 7, { y: .8, h: 3 + v * .05, size: 4 + v * .05, shade: .74, alpha: .13 });
+    k.finish('village still');
+    STK.hold(S);
+  }
   window.BLACKORDER = { maw, cull, qship, beam, banner };
 })();
