@@ -227,7 +227,7 @@
   // in the dark, an atmosphere that only shows where the sun grazes it. Drawn on a card that faces the lens.
   const PLANET_V = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
   const PLANET_F = `
-    varying vec2 vP; uniform vec3 sun; uniform float seed, turn, ember, uT, rim;
+    varying vec2 vP; uniform vec3 sun; uniform float seed, turn, ember, uT, rim, gain;
     float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     float vn(vec3 p){
       vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -275,7 +275,7 @@
       if (ember > .5) col += vec3(.5, .14, .04) * exp(-max(r - 1., 0.) * 16.) * step(.9, r) * smoothstep(.72, 1., dot(dir, normalize(vec2(.6, -.56)))) * .3;
       col *= mix(.55, 1., smoothstep(-1.1, .5, p.y));   // the lower limb sits deeper in the haze
       // written straight in display values: these are a few shades above black and must not be crushed
-      gl_FragColor = vec4(col, 1.);
+      gl_FragColor = vec4(col * gain, 1.);
     }`;
 
   async function build(S, D) {
@@ -544,12 +544,12 @@
     const lib = E(40.68925, -74.0445);
     try {
       L.liberty(S, lib[0], lib[1], 1, { ry: -2.4, copper: true });   // the restored copper statue of the present-day MCU
-      for (const [dx, dz] of [[60, 50], [-60, 50], [0, -75]]) { const pl = new T.PointLight('#fff1dc', 2.4, 260, 1.2); pl.position.set(lib[0] + dx, 30, lib[1] + dz); S.add(pl); }
+      for (const [dx, dz] of [[60, 50], [-60, 50], [0, -75]]) { const pl = new T.PointLight('#fff1dc', 2.4, 260, 1.2); pl.position.set(lib[0] + dx, 30, lib[1] + dz); S.add(pl); (S._floods = S._floods || []).push(pl); }
     } catch (e) { console.warn('liberty', e); }
     light(lib[0], 66, lib[1], [1, .7, .42], 14, .5); light(lib[0], 40, lib[1], [.9, .9, .82], 16, .35);
     light(lib[0] - 4, 93, lib[1] + 2, [1, .8, .4], 5, 3);
     for (let k = 0; k < 14; k++) light(lib[0] + Math.cos(k * .449) * 70, 6, lib[1] + Math.sin(k * .449) * 70, WHITE, 3.5, .35);
-    S.label('Statue of Liberty', lib[0], 100, lib[1]);
+    if (!K.still) S.label('Statue of Liberty', lib[0], 100, lib[1]);
 
     await SC._h.pause();
     // ---------- boats on the harbour
@@ -607,7 +607,7 @@
     const far = 21500, card = new T.PlaneGeometry(2, 2), planets = PLANETS.map(o => {
       const dir = B.f.clone().addScaledVector(B.r, (o.px[0] - SHOT.w / 2) / SHOT.f).addScaledVector(B.u, (SHOT.h / 2 - o.px[1]) / SHOT.f).normalize();
       const m = new T.Mesh(card, new T.ShaderMaterial({
-        uniforms: { sun: { value: new T.Vector3(...o.sun) }, seed: { value: o.seed }, turn: { value: 0 }, ember: { value: o.ember }, uT: { value: 0 }, rim: { value: 1.5 } },
+        uniforms: { sun: { value: new T.Vector3(...o.sun) }, seed: { value: o.seed }, turn: { value: 0 }, ember: { value: o.ember }, uT: { value: 0 }, rim: { value: 1.5 }, gain: { value: 1 } },
         vertexShader: PLANET_V, fragmentShader: PLANET_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
       }));
       m.scale.setScalar(far * o.r / SHOT.f * 1.5); m.frustumCulled = false; m.renderOrder = -5; m.name = 'Another Earth';
@@ -625,13 +625,16 @@
     // ---------- camera: the still's framing, then a slow push toward the tower
     S.cam = { p: cam0.toArray(), t: target.toArray(), fov: 2 * Math.atan(tanV(1.78)) * 180 / Math.PI };
     S.camPlanned = true; S.swing = 1e-6;   // no auto-rotate and no swing: the lens only pushes in
+    { const fh = new T.Vector3(B.f.x, 0, B.f.z).normalize(); S.frameAt = (a2, y, b2) => [W[0] - fh.x * b2 + B.r.x * a2, y, W[1] - fh.z * b2 + B.r.z * a2]; }
     S.maxPolar = Math.PI * .4995;
+    let coverFit = null;
+    if (K.still && window.STK && window.CH) { await SC._h.pause(); coverFit = stillRoof(S, { W, planets, far }); }
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new WeakMap(), vp = new T.Vector4(), fwd = new T.Vector3(), side = new T.Vector3();
     const adopt = v => {
       // The shot looks almost level, flatter than the viewer's usual limit.
       const s = { on: false, t0: 0 }; seen.set(v, s);
-      v.controls.maxPolarAngle = S.maxPolar; v.controls.maxDistance = SHOT.reach * 1.6; v.controls.minDistance = 600;
+      if (!K.still) { v.controls.maxPolarAngle = S.maxPolar; v.controls.maxDistance = SHOT.reach * 1.6; v.controls.minDistance = 600; }
       if (v.swing) v.cam.position.copy(v.home.p);
       return s;
     };
@@ -640,7 +643,7 @@
       const v = window.NYC && NYC.views.find(v => v.cam === cam && v.S === S);
       if (v && v.controls) {
         const s = seen.get(v) || adopt(v);
-        if (v.swing && !v.fly) {
+        if (K.still) { if (coverFit && v.opts && v.opts.passive) coverFit(cam); } else if (v.swing && !v.fly) {
           if (!s.on) { s.on = true; s.t0 = S.t; }
           const u = still ? 0 : S.t - s.t0, push = 1150 * (1 - Math.exp(-u / 110));
           fwd.copy(v.home.t).sub(v.home.p).normalize();
@@ -650,7 +653,7 @@
           cam.position.y += 26 * (1 - Math.cos(u * .027));
           v.controls.target.copy(v.home.t); cam.lookAt(v.home.t);
         } else s.on = false;
-        const f = 2 * Math.atan(tanV(cam.aspect)) * 180 / Math.PI;
+        const f = K.still ? cam.fov : 2 * Math.atan(tanV(cam.aspect)) * 180 / Math.PI;
         if (Math.abs(cam.fov - f) > 1e-4) { cam.fov = f; cam.updateProjectionMatrix(); }
         cam.updateMatrixWorld();
       }
@@ -658,6 +661,98 @@
       pointU.uScale.value = vp.w / (2 * Math.tan(cam.fov * Math.PI / 360));
       pointU.uMin.value = 1.35 * renderer.getPixelRatio();
       for (const p of planets) { p.m.position.copy(cam.position).addScaledVector(p.dir, far); p.m.quaternion.copy(cam.quaternion); p.m.updateMatrixWorld(); }
+    };
+  }
+
+  // ---------- the still: a SoHo roof a mile north of the tower, a few neighbours come up to look
+  // The long-lens shot is the film's; frozen, it has nobody in it and the two worlds are small. From a roof the
+  // tower stands 18 degrees high, the worlds are put either side of it at ten times the width, and the people at
+  // the parapet give them their size. Returns the framing for the front page's wide window.
+  function stillRoof(S, { W, planets, far }) {
+    const PI = Math.PI, RAD = PI / 180, tall = innerWidth < innerHeight * .8, RY = 44.9;
+    const o = S.frameAt(-183, 0, 1490), dl = Math.hypot(W[0] - o[0], W[1] - o[2]), dT = [(W[0] - o[0]) / dl, (W[1] - o[2]) / dl], rt = [-dT[1], dT[0]], ry = Math.atan2(dT[0], dT[1]);
+    // roof frame: x to the right and f forward (toward the tower) of the camera's spot, y above the roof
+    const w = (x, y, f) => [o[0] + rt[0] * x + dT[0] * f, RY + y, o[2] + rt[1] * x + dT[1] * f];
+    const sky = (az, el) => { const a = az * RAD, e = el * RAD, c = Math.cos(e); return new T.Vector3((dT[0] * Math.cos(a) + rt[0] * Math.sin(a)) * c, Math.sin(e), (dT[1] * Math.cos(a) + rt[1] * Math.sin(a)) * c); };
+
+    // the two Earths: one each side of the tower, each wider than the tower is tall is high
+    const SKY = tall ? [[-8.5, 22, 5.5], [9, 27, 6]] : [[-12.5, 14, 7], [12.8, 17, 7.6]];
+    planets.forEach((p, i) => { const [az, el, r] = SKY[i]; p.dir.copy(sky(az, el)); p.m.scale.setScalar(far * Math.tan(r * RAD) * 1.5); p.m.material.uniforms.gain.value = 1.8; });
+    planets.forEach((p, i) => { const [az, el, r] = SKY[i], q = sky(az + r * .15, el + r * .3).multiplyScalar(far * .9); S.label(i ? 'A third Earth' : 'Another Earth', o[0] + q.x, RY + q.y, o[2] + q.z); });
+
+    const k = STK.kit(S, { seed: 2027 }), rnd = k.rnd;
+    k.small();
+    k.push(o[0], RY, o[2], ry + PI);   // x right, z back toward the camera's side (forward is -z)
+    // the building under them, the roof and its deck
+    k.box('matte', '#1d1512', 0, -16, -1, 23.4, 15.6, 19.4);
+    k.box('matte', '#191a1c', 0, -.4, -1, 23, .4, 19);
+    for (let i = 0; i < 9; i++) k.box('matte', i % 2 ? '#1f2023' : '#151618', -10.2 + i * 2.55, 0, -1, .09, .012, 18.6);
+    for (let i = 0; i < 26; i++) k.box('matte', ['#4a3b2c', '#43352a', '#514130'][i % 3], -3.4 + i * .3, 0, -5.1, .27, .07, 6.2);
+    for (let i = 0; i < 40; i++) k.box('matte', '#26272a', rnd(-10, 10), .0, rnd(-8, 8), rnd(.2, .9), .012, rnd(.2, .9), rnd(3));
+    // parapet, coping and a pipe rail
+    k.box('matte', '#2a1f1a', 0, 0, -8.35, 23, .5, .34); k.box('matte', '#55524c', 0, .5, -8.35, 23.2, .07, .46);
+    for (const sx of [-1, 1]) { k.box('matte', '#2a1f1a', sx * 11.35, 0, -1, .34, .9, 19); k.box('matte', '#55524c', sx * 11.35, .9, -1, .46, .07, 19.2); }
+    for (let x = -10.8; x <= 10.9; x += 1.8) k.cyl('metal', '#1b1c1e', x, .57, -8.35, .025, .55, 6);
+    for (const yy of [1.12, .85]) k.rod('metal', '#1b1c1e', [-10.9, yy, -8.35], [10.9, yy, -8.35], .022, 6);
+    // the water tank on its steel frame, at the right corner
+    k.push(5.6, 0, -6.3, .3);
+    for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) k.box('metal', '#1a1b1d', x, 0, z, .14, 3.1, .14);
+    for (const yy of [1.1, 2.2]) for (const a of [0, 1]) for (const sg of [-1, 1]) k.rod('metal', '#1a1b1d', a ? [sg * 1.2, yy, -1.2] : [-1.2, yy, sg * 1.2], a ? [sg * 1.2, yy - 1, 1.2] : [1.2, yy - 1, sg * 1.2], .035, 5);
+    k.box('metal', '#1a1b1d', 0, 3.1, 0, 3, .16, 3);
+    k.cyl('matte', '#3a2b20', 0, 3.26, 0, 1.45, 3.3, 20); for (const yy of [3.5, 4.2, 4.9, 5.6, 6.3]) k.cyl('metal', '#17181a', 0, yy, 0, 1.47, .05, 20);
+    k.cone('matte', '#2a2420', 0, 6.56, 0, 1.6, .9, 20); k.rod('metal', '#1a1b1d', [1.5, 0, .2], [1.5, 6.4, .2], .03, 5); k.rod('metal', '#1a1b1d', [1.5, 0, -.2], [1.5, 6.4, -.2], .03, 5);
+    for (let yy = .4; yy < 6.4; yy += .4) k.rod('metal', '#1a1b1d', [1.5, yy, .2], [1.5, yy, -.2], .02, 4);
+    k.pop();
+    // roof clutter: stacks, a turbine vent, condensers, a skylight glowing from the loft below
+    for (const [x, z, h] of [[-4.6, -7.2, 1.3], [-5.2, -7.2, .9], [8.6, -2.2, 1.6], [-8.2, -3.5, 1.1]]) { k.cyl('metal', '#2b2c2e', x, 0, z, .09, h, 8); k.cone('metal', '#2b2c2e', x, h, z, .16, .14, 8); }
+    k.cyl('metal', '#3a3b3d', -6.6, 0, -6.2, .22, .7, 10); k.ball('metal', '#4a4b4d', -6.6, .7, -6.2, .32, .8);
+    for (const [x, z, a] of [[8.2, -5.2, .1], [9.4, -3.6, 1.6], [-9.2, -6.4, .2]]) { k.push(x, 0, z, a); k.box('metal', '#35373a', 0, .12, 0, 1.2, .8, .8); k.box('matte', '#1a1b1d', 0, .92, 0, 1.0, .02, .6); k.cyl('matte', '#101113', 0, .93, 0, .27, .02, 12); k.box('metal', '#1a1b1d', -.5, 0, 0, .06, .12, .7); k.box('metal', '#1a1b1d', .5, 0, 0, .06, .12, .7); k.pop(); }
+    k.push(-3.8, 0, -1.6, .0); k.box('matte', '#2a2b2d', 0, 0, 0, 2.6, .34, 1.7); k.glow('#ffcf8a', 0, .34, 0, 2.4, .03, 1.5, 1.5); for (const x of [-.6, 0, .6]) k.box('metal', '#1a1b1d', x, .36, 0, .04, .03, 1.5); k.pop();
+    // what they brought up: chairs, a crate for a table, a lantern, a cooler, planters along the parapet
+    const chair = (x, z, a, c) => { k.push(x, 0, z, a); for (const sx of [-1, 1]) { k.rod('metal', '#8a8c8e', [sx * .22, 0, .2], [sx * .22, .86, -.24], .012, 5); k.rod('metal', '#8a8c8e', [sx * .22, 0, -.2], [sx * .22, .46, .22], .012, 5); } k.box('matte', c, 0, .44, 0, .46, .03, .42); k.box('matte', c, 0, .62, -.23, .46, .24, .03, 0, -.18); k.pop(); };
+    chair(2.9, -3.2, -.5, '#2f5d7a'); chair(3.8, -4.1, -1.2, '#7a2f2f'); chair(-2.6, -3.4, .6, '#3d6b45');
+    k.crate(3.5, -3.1, .3); k.glow('#ffd28a', 3.5, .52, -3.1, .1, .16, .1, 3); k.glow('#cfe4ff', 1.02, 1.64, -5.98, .075, .14, .012, 2.2, .3); k.cyl('metal', '#1a1b1d', 3.5, .5, -3.1, .07, .02, 8); k.cyl('metal', '#1a1b1d', 3.5, .68, -3.1, .07, .03, 8);
+    for (const [x, z, c] of [[3.25, -3.0, '#7a2a1c'], [3.7, -3.3, '#2d5a3a'], [3.62, -2.92, '#c8c2b2']]) k.cyl('paint', c, x, .5, z, .035, .12, 8);
+    k.box('paint', '#2a5f8f', 2.2, 0, -2.4, .62, .36, .36, .4); k.box('paint', '#d8d8d2', 2.2, .36, -2.4, .64, .05, .38, .4);
+    for (const [x, c] of [[-2.8, 0], [-.9, 1], [4.3, 0], [-7.4, 1], [9.2, 0]]) { k.box('matte', c ? '#5a3a28' : '#3b3d40', x, 0, -7.85, 1.1, .42, .42); for (let i = 0; i < 9; i++) k.ball('matte', ['#1f3a22', '#27462a', '#1a3020'][i % 3], x - .45 + i * .11 + rnd(-.03, .03), .36 + rnd(.1), -7.85 + rnd(-.1, .1), rnd(.16, .26), rnd(.8, 1.5)); }
+    // a string of bulbs from the tank frame to the corner
+    k.cyl('metal', '#1b1c1e', 10.9, 0, -8.0, .03, 2.9, 6);
+    { const a = [6.6, 3.1, -7.2], b = [10.9, 2.9, -8.0]; let prev = a; for (let i = 1; i <= 16; i++) { const u = i / 16, q = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * PI) * .45, a[2] + (b[2] - a[2]) * u]; k.rod('matte', '#101112', prev, q, .008, 4); if (i < 16) k.glow('#ffc980', q[0], q[1] - .07, q[2], .05, .06, .05, 2.6); prev = q; } }
+    k.pop();
+    k.finish('Roof, still');
+
+    // one of the statue's three floodlights is brought up here as the roof's lamp (the count stays the same)
+    const lamp = S._floods && S._floods[2];
+    if (lamp) { lamp.position.set(...w(3.4, 2.6, -1.4)); lamp.color.set('#ffd9a8'); lamp.intensity = 1.5; lamp.distance = 26; lamp.decay = 1.3; }
+
+    // the neighbours, at the parapet end of the deck, looking up
+    const who = [
+      // x, f, turn to the right (rad), pose, outfit, build, scale, head: up, right, arms [left, right] as reach targets
+      [-.82, 6.14, -.45, 'stand', 'casual', 'slim', .96, -.5, .1, [[-.09, .64, .17], [.09, .64, .17]]],     // hands to her mouth
+      [-.19, 6.95, -.3, 'stand', 'crew', 'average', 1, -.45, 0, [null, [.16, .86, .42]]],                    // pointing at the nearer one
+      [1.14, 6.18, .3, 'stand', 'tailored', 'average', 1.02, -.5, -.1, [null, [.2, .74, .3]]],                // a phone held up
+      [1.54, 5.93, .45, 'stand', 'student', 'slim', .68, -.55, 0, [null, [.2, .9, .36]]],                     // the boy, pointing
+      [2.35, 6.78, .3, 'stand', 'mj', 'slim', .95, -.45, -.25, [[-.2, .3, .2], null]],
+      [2.81, 6.43, .1, 'stand', 'casual', 'heroic', 1.03, -.4, .3, [[-.13, .8, .04], null]],                 // a hand on his head
+      [-1.73, 6.39, -.6, 'stand', 'student', 'average', 1, -.5, 0, [null, null]],
+    ];
+    const figs = who.map(([x, f, turn, pose, outfit, build, scale], i) => { const q = w(x, .07, f); try { return CH.figure(S, 'civilian', q[0], q[2], { y: q[1], ry: ry - turn, pose, outfit, build, scale, phase: i * 1.7 }); } catch (e) { return null; } });
+    const was = S.onStill; S.onStill = t => { was && was(t); figs.forEach((f, i) => { const h = f && f.rig && f.rig.head; if (h) { h.rotation.x = who[i][7]; h.rotation.y = -who[i][8]; } const ar = f && f.rig && f.rig.arms; if (ar) who[i][9].forEach((q, j) => { if (q && ar[j] && ar[j].reach) ar[j].reach(q[0], q[1], q[2]); }); }); };
+    STK.hold(S);
+
+    // ---------- camera: a metre off the roof, behind them
+    const look = (p, az, el, d) => { const v = sky(az, el); return [p[0] + v.x * d, p[1] + v.y * d, p[2] + v.z * d]; };
+    const p = tall ? w(.9, 1.0, -1.2) : w(.6, 1.0, 0), fov = tall ? 62 : 40;
+    S.still = 4; S.cam = { p, t: tall ? look(p, 0, 10, 12) : look(p, -1.5, 6.5, 12), fov };
+    S.maxPolar = PI * .62; S.camFloor = RY + .5;
+    S.orbit = { az: [-.16, .16], dist: [.85, 1.25], polar: [1.5, 1.78] };
+    // the front page's window is a wide strip (or, on a phone, nearly square): the same spot, turned up and opened
+    // out until the tower and both worlds are inside it
+    const box = tall ? { az: 0, el: 15.5, hx: 16, hy: 18.5 } : { az: 0, el: 12.4, hx: 23, hy: 13.4 }, aimV = new T.Vector3();
+    return cam => {
+      const f = 2 * Math.atan(Math.max(Math.tan(box.hy * RAD), Math.tan(box.hx * RAD) / cam.aspect)) / RAD;
+      if (Math.abs(cam.fov - f) > 1e-4) { cam.fov = f; cam.updateProjectionMatrix(); }
+      cam.position.set(p[0], p[1], p[2]); cam.lookAt(aimV.copy(sky(box.az, box.el)).multiplyScalar(100).add(cam.position));
     };
   }
 
