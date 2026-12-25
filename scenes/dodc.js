@@ -569,6 +569,33 @@
     S.hero = cam(...FALL);
     if (q.get('cam')) { const c = q.get('cam').replace(/m/g, '-').split('_').map(Number); S.cam = cam(toW(c[0], c[1], c[2]), toW(c[3], c[4], c[5]), c[6] || 42); }
     S.camPlanned = true; S.near = .2;
+    if (K.still && !q.get('cam')) {
+      // One frame (the fall is already held): in the air a few metres off the stone face and just below them, looking
+      // up along it: the hands dragging down the wall, the slabs on their lines, the figure hauling beside him, the
+      // smoke from the breach above and the stone coming down with them.
+      S.still = 2; S.swing = 0; S.maxPolar = PI * .78;
+      S.cam = cam(toW(FRONT + 10.5, hip.y - 3.8, hz - 4.8), toW(FRONT + 2, hip.y - .4, hz + .3), 52); S.orbit = { az: [-.5, .35], dist: [.6, 2.4], polar: [1.0, PI * .72] };
+      if (window.STK) {
+        await SC._h.pause();
+        const into = { add: o => site.add(o), up: S.up, scene: S.scene }, kk = STK.kit(into, { seed: 2028 }), Rk = kk.R, rn = kk.rnd;
+        const stone = ['#8f8b82', '#a39e93', '#77736b', '#b5b0a4', '#5f5c56'];
+        // stone torn off the face, falling with them: fist to suitcase size, thicker near the wall
+        kk.small();
+        for (let i = 0; i < 170; i++) { const x = FRONT + .3 + Rk() * Rk() * 9, y = hip.y + rn(-16, 14), z = hz + rn(-6, 6), sz = .08 + Rk() * Rk() * .55; if (Math.hypot(x - FRONT - 10.5, z - hz + 4.8) < 3.5) continue;
+          kk.add('matte', Rk() < .6 ? 'rock' : 'tet', kk.pick(stone), x, y, z, sz * rn(.7, 1.5), sz * rn(.5, 1), sz * rn(.7, 1.3), rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+        // office paper and window glass out of the breach
+        for (let i = 0; i < 120; i++) { const x = FRONT + .5 + Rk() * 12, y = hip.y + rn(-14, 22), z = hz + rn(-8, 8); if (Math.hypot(x - FRONT - 10.5, z - hz + 4.8) < 3.5) continue; kk.add('paint', 'quad', kk.pick(['#e8e4d8', '#f2efe6', '#d9d4c6']), x, y, z, .21, 1, .3, rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+        for (let i = 0; i < 90; i++) { const x = FRONT + .4 + Rk() * 6, y = hip.y + rn(-10, 16), z = hz + rn(-5, 5), g = rn(.05, .2); kk.add('glass', 'tri', '#bfd6e2', x, y, z, g, 1, g * rn(.8, 2), rn(-1.5, 1.5), rn(6.3), rn(-1.5, 1.5)); }
+        kk.big();
+        // dust smeared down the face where he has slid, and trailing off the slabs
+        const puffs = []; for (let i = 0; i < 16; i++) puffs.push([FRONT + .8 + Rk() * 1.5, hip.y + 2 + i * 1.6 + rn(-.5, .5), hz + rn(-1.5, 1.5), rn(2.2, 4.5), .7, .16]);
+        for (let i = 0; i < 8; i++) puffs.push([FRONT + rn(2, 6), hip.y - rn(1, 6), hz + rn(-3, 2), rn(1.5, 3), .74, .12]);
+        kk.smoke(puffs);
+        kk.finish('dodc still', site);
+        STK.hold(S);
+      }
+      return;
+    }
     if (q.get('beat') === 'off' || q.get('cam')) { S.swing = .5; return; }
     beats(S, [[0, WIDE], [10, WIDE], [17, BREACH_V], [25, BREACH_V], [31, FALL], [43, FALL_C], [50, STREET], [61, STREET], [70, WIDE]]);
   } };
