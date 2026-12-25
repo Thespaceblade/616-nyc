@@ -573,13 +573,16 @@
     if (kateTop) kateTop.rotation.y = aimAt(7.5, -20.5, TREE[0], TREE[1]);
     const iy = -PD + .06;
     const heroes = new T.Group(); cast.add(heroes);
-    const clintIce = fig(S, heroes, 'hawkeye-2021', 25.6, iy, -1.6, { ry: aimAt(25.6, -1.6, 20, -6), pose: 'shoot-bow', phase: .3 });
-    const kateIce = fig(S, heroes, 'katebishop', 24.6, iy, -.4, { ry: aimAt(24.6, -.4, 30.5, 3.5), pose: 'shoot-bow', phase: 1.4 });
+    // (the still stands them back to back across the rink's axis, so both read in profile with the tree behind)
+    const HC = K.still ? [25.2, AX - .62, 28.6, -8.6] : [25.6, -1.6, 20, -6], HK = K.still ? [25.2, AX + .62, 28.8, 3.4] : [24.6, -.4, 30.5, 3.5];
+    const clintIce = fig(S, heroes, 'hawkeye-2021', HC[0], iy, HC[1], { ry: aimAt(...HC), pose: 'shoot-bow', phase: .3 });
+    const kateIce = fig(S, heroes, 'katebishop', HK[0], iy, HK[1], { ry: aimAt(...HK), pose: 'shoot-bow', phase: 1.4 });
     await SC._h.pause();
     // the Tracksuit Mafia on the ice and round the rink
     const thugs = [];
     const T_ = (x, z, ry, pose, o = {}) => { const f = tracksuit(S, cast, x, o.y ?? iy, z, { ry, pose, phase: R() * 5 }); if (f) thugs.push(f); return f; };
     T_(29.5, -5.5, -.7, 'run'); T_(21.5, 3.5, 2.4, 'punch'); T_(20, -6, .7, 'fight'); T_(30.5, 3.5, -2.2, 'fight');
+    if (K.still) { T_(28.4, -8.4, aimAt(28.4, -8.4, 25.2, -3.1) - AIM, 'run'); T_(28.7, 3.5, aimAt(28.7, 3.5, 25.2, -1.9) - AIM, 'fight'); T_(22.6, -6.2, 1.2, 'fall'); }
     T_(27.5, 9.5, 3.1, 'run'); T_(18.5, -13, .2, 'run'); T_(31.5, -14, -.4, 'fight');
     await SC._h.pause();
     // pepper-spray arrow: an orange cloud and five of them doubled over in it
@@ -598,8 +601,9 @@
     const flung = [T_(31.2, 12.5, 2.6, 'fall', { y: iy + 2.4 }), T_(28.6, 12.8, -2.8, 'fall', { y: iy + 1.6 })];
     await SC._h.pause();
     // flare arrow on the ice
-    const flare = K.glow({ add: o => root.add(o) }, '#ff4a6a', 7, 32.5, iy + .4, -17, .9);
-    const flareL = new T.PointLight('#ff3550', 2.2, 18, 1.8); flareL.position.set(32.5, iy + .6, -17); root.add(flareL);
+    const FL = K.still ? [21.5, -8.5] : [32.5, -17];
+    const flare = K.glow({ add: o => root.add(o) }, '#ff4a6a', 7, FL[0], iy + .4, FL[1], .9);
+    const flareL = new T.PointLight('#ff3550', 2.2, 18, 1.8); flareL.position.set(FL[0], iy + .6, FL[1]); root.add(flareL);
     await SC._h.pause();
     // electricity arrow: an electromagnet strung between two flagpoles; their guns stuck to the poles
     const poleX = i => PIT.x0 + .6 + i * 1.9, magA = [poleX(6), PIT.z0 - .9], magB = [poleX(8), PIT.z0 - .9];
@@ -652,9 +656,9 @@
     void bombed;
     const tipLanding = V(0, 0, 0);
     S.up(t => {
-      const tl = clock(t);
+      const tl = K.still ? 22 : clock(t);
       // fall: a slow tip that speeds up like a felled trunk, then a small bounce
-      const u = sat((tl - Tf0) / (Tf1 - Tf0)), ang = tl < Tf0 ? 0 : FALL_ANGLE * (u < 1 ? Math.pow(u, 2.4) : 1) - (u >= 1 ? .03 * Math.exp(-(tl - Tf1) * 4) * Math.sin((tl - Tf1) * 18) : 0);
+      const u = sat((tl - Tf0) / (Tf1 - Tf0)), ang = tl < Tf0 || K.still ? 0 : FALL_ANGLE * (u < 1 ? Math.pow(u, 2.4) : 1) - (u >= 1 ? .03 * Math.exp(-(tl - Tf1) * 4) * Math.sin((tl - Tf1) * 18) : 0);
       qd.setFromAxisAngle(fallAxis, ang); pivot.quaternion.copy(qd);
       acid.material.opacity = tl > 7.6 && tl < Tf0 + .6 ? .55 + .3 * Math.sin(tl * 30) : 0;
       if (clintTree) clintTree.visible = tl < Tf1 + .4;
@@ -752,6 +756,29 @@
     const k0 = frozen != null && !vc ? tourAt(frozen) : null;
     S.cam = k0 ? H.cam(k0.p.toArray(), k0.q.toArray(), k0.fov) : vc && KEYS[vc] ? H.cam(toWv(KEYS[vc][0]).toArray(), toWv(KEYS[vc][1]).toArray(), KEYS[vc][2]) : H.cam(toWv(KEYS.wide[0]).toArray(), toWv(KEYS.wide[1]).toArray(), KEYS.wide[2]);
     S.swing = .5; S.camPlanned = true; S.near = .1;
+    S.frameAt = W;
+    if (K.still) {
+      // One frame from the fight on the ice. The tree is left standing behind them (in the show it is already down by now).
+      S.still = 2; S.swing = 0; S.maxPolar = Math.PI * .7; S.camFloor = iy + .5; S.solid = () => iy;
+      const tall = innerWidth < innerHeight * .8;
+      S.cam = tall ? H.cam(W(33.4, iy + 1.2, AX + .2), W(24, iy + 4.2, AX), 74) : H.cam(W(30.7, iy + 1.0, AX + .5), W(24, iy + 2.2, AX - .2), 66);
+      S.orbit = { az: [-.5, .5], dist: [.6, 1.5], polar: [1.3, 2] };
+      if (window.STK) {
+        // the ice round them: blade marks, snow blown in along the boards, what the Tracksuits have dropped, spent arrows
+        const k = STK.kit(S, { seed: 1224 }), rnd = k.rnd, o = W(0, 0, 0);
+        k.push(o[0], iy, o[2], GRID);
+        for (let i = 0; i < 46; i++) k.slab(k.pick(['#eef4fb', '#dfe9f5', '#f7fafd']), 24.5 + rnd(-8, 8.5), AX + rnd(-11, 11), rnd(1.2, 4.5), .018, rnd(3.2), .012 + i * .0002);
+        for (let i = 0; i < 16; i++) { const a = rnd(6.3), x = 27 + rnd(-6, 5), z = AX + rnd(-8, 8); for (let j = 0; j < 7; j++) k.slab('#f2f6fb', x + Math.cos(a + j * .22) * 1.1, z + Math.sin(a + j * .22) * 1.1, .28, .016, -(a + j * .22), .013); }
+        for (let i = 0; i < 22; i++) { const side = i % 2 ? 1 : -1; k.ball('matte', '#f4f7fb', RINK.x1 + rnd(-.3, .3), .02, AX + rnd(-16, 16), rnd(.3, .8), .22); k.ball('matte', '#f4f7fb', 24.6 + rnd(-9, 9), .02, side > 0 ? RINK.z1 + rnd(-.2, .3) : RINK.z0 - rnd(-.2, .3), rnd(.3, .8), .22); }
+        for (const [x, z, r] of [[28.9, -1.2, .4], [27.4, -6.6, 1.9], [29.3, 1.4, 2.6], [26.6, 3.2, .9], [23.2, -4.4, 2.2]]) { k.push(x, .035, z, r); k.rod('matte', '#b08a5a', [-.42, 0, 0], [.42, .012, 0], .028, 8); k.rod('matte', '#2a2a2c', [-.42, 0, 0], [-.2, 0, 0], .03, 8); k.pop(); }
+        for (const [x, z, r] of [[28.2, -3.6, .8], [26.9, 1.2, 2.2], [29.6, -5.2, 4], [23.8, 2.2, 1]]) { k.push(x, .03, z, r); k.box('metal', '#1b1c1f', 0, 0, 0, .19, .035, .035); k.box('metal', '#1b1c1f', -.07, 0, .05, .04, .035, .1); k.pop(); }
+        for (let i = 0; i < 12; i++) { const x = 25.2 + rnd(-4.5, 5), z = AX + rnd(-6, 6), r = rnd(6.3); if (Math.hypot(x - 25.2, z - AX) < 1) continue; k.push(x, .02, z, r); k.rod('matte', '#2b2b2e', [-.38, 0, 0], [.38, 0, 0], .006, 5); k.box('paint', i % 2 ? '#a15cc8' : '#e8e8ea', -.33, 0, 0, .09, .012, .04); k.pop(); }
+        k.box('paint', '#b3121c', 28.6, .03, -.2, .22, .09, .2, .6); k.box('matte', '#141416', 27.2, .02, 2.2, .3, .05, .12, 1.3);
+        k.pop();
+        k.finish('Rink, still');
+      }
+      return;
+    }
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let view = null;
     S.up(t => {
