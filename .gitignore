@@ -11,3 +11,5 @@ tools/loop/
 shot.html
 *-test.html
 .cache-osm/
+dev/
+notes/

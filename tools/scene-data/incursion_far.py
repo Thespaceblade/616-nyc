@@ -10,7 +10,7 @@ radius does. This adds, in the scene's own frame (metres, x east, z south):
   land2  New York land out to the harbour and the far shores, simplified
   shore  the outline of the New Jersey side: only an area to scatter dim lights over, never drawn as land
 
-usage: python tools/incursion_far.py [folder holding the Census NJ shapefile (nj/cb_2023_34_cousub_500k.shp)]
+usage: python tools/scene-data/incursion_far.py [folder holding the Census NJ shapefile (nj/cb_2023_34_cousub_500k.shp)]
 """
 
 import base64
@@ -24,7 +24,7 @@ import numpy as np
 import shapely as sh
 from shapely.geometry import Polygon
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PATH = ROOT / "data/s/incursion.json"
 LAT0, LON0 = 40.7128, -74.0060
 KX, KZ = math.cos(math.radians(LAT0)) * 111320.0, 110574.0

@@ -99,30 +99,27 @@ Then open http://localhost:8616.
 
 | Path | What it is |
 |---|---|
-| `index.html`, `front.js` | Front page: timeline and event sections |
-| `map.html`, `map.js` | Fullscreen city map; pick an event to fly to its scene |
-| `engine.js` | Shared renderer, cameras and scene cache |
-| `lib.js`, `city-detail.js` | City rendering: buildings, streets, trees, land and water |
-| `landmarks.js`, `towers.js`, `characters.js` | Models: landmarks, Stark/Avengers towers, character figures |
-| `scenes.js`, `scenes/`, `rebirth43.js`, `expo2010.js` | The event dioramas |
-| `mcu-sites.js` | The one list of MCU buildings on real lots by year (the Sanctum, the 200 Park Avenue towers), used by every scene and the map |
-| `data.js` | Event list and write-ups |
-| `data/` | The shared city built from NYC Open Data: `t/` tiles (detail, footprints, skyline, far boxes) read by `city.js`, `land.json`, and `s/rebirth43.json` for the 1943 waterfront |
-| `tools/` | Python scripts that build `data/` from open-data downloads |
-| `assets/` | Logo and icons |
-| `site.css` | Styles |
+| `index.html`, `map.html` | The two pages: the timeline, and the fullscreen city map where picking an event flies to its scene |
+| `pages/` | What the pages run: `front.js`, `map.js`, shared interface (`ui.js`), styles (`site.css`), event list and write-ups (`data.js`) |
+| `core/` | The engine every scene uses: renderer, cameras and scene cache (`engine.js`), city rendering (`lib.js`), light and weather (`look.js`, `sky.js`), figures (`characters.js`, `chitauri.js`), street dressing for the stills (`stillkit.js`) |
+| `city/` | The shared city: `city.js`, `city-detail.js`, `facades.js`, `districts.js`, and landmark models (`landmarks.js`, `towers.js`, `liberty-island.js`). `mcu-sites.js` is the one list of MCU buildings on real lots by year |
+| `districts/` | Hand-built neighbourhoods: Coney Island, Times Square, Grand Central, Greenwich Village, Flushing Meadows |
+| `scenes/` | The event dioramas, one file each; `scenes.js` registers them and holds the shared helpers |
+| `data/` | The shared city built from NYC Open Data: `t/` tiles (detail, footprints, skyline, far boxes) read by `city/city.js`, `land.json`, and `s/` for scenes with their own surroundings |
+| `tools/` | `city/`, `districts/`, `scan/` and `scene-data/` build `data/` from open-data downloads; `perf/` is the performance budget; `stamp.mjs` stamps the pages on deploy |
+| `assets/` | Logo, icons and share card |
 
 </details>
 
 <details>
 <summary><b>Loading, caching and performance budget</b></summary>
 
-- **Scene code loads on demand.** The pages load the shared kit only; `engine.js` loads a scene's own files
+- **Scene code loads on demand.** The pages load the shared kit only; `core/engine.js` loads a scene's own files
   (and `characters.js` / `chitauri.js`) just before that scene is built, and prefetches the neighbours'.
-  A new scene file must be added to `NEED` in `engine.js` (and to `OWN` if only its file registers the key).
+  A new scene file must be added to `NEED` in `core/engine.js` (and to `OWN` if only its file registers the key).
 - **Caching.** `staticwebapp.config.json` makes HTML revalidate on every visit and lets scripts, styles and
   `data/` be cached for a year. The deploy workflow runs `node tools/stamp.mjs`, which adds each file's hash
-  to its URL (`lib.js?v=…`, and `window.V616` for files loaded later), so a deploy still reaches everyone.
+  to its URL (`core/lib.js?v=…`, and `window.V616` for files loaded later), so a deploy still reaches everyone.
   Pages are committed unstamped (`node tools/stamp.mjs --clean` restores that form).
 - **Budget.** `node tools/perf/run.mjs [keys…]` opens each scene in headless Chrome and checks triangles,
   draw calls and seconds-to-scene against `tools/perf/budget.json` (CI runs it on every pull request with

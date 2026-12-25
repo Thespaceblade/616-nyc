@@ -1,5 +1,5 @@
 """Download NYC Planimetric roadbed and sidewalk polygons around each scene.
-Usage: python3 tools/fetch_roads.py <workdir>   (writes <workdir>/roads/<scene>_<kind>.json)"""
+Usage: python3 tools/scene-data/fetch_roads.py <workdir>   (writes <workdir>/roads/<scene>_<kind>.json)"""
 import sys, os, json, urllib.request, urllib.parse, importlib.util
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, 'build_city.py')).read()

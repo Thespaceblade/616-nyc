@@ -22,7 +22,7 @@ from pathlib import Path
 from overview import enrich
 
 W = sys.argv[1]
-OUT = os.path.join(os.path.dirname(__file__), '..', 'data')
+OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'data')
 os.makedirs(os.path.join(OUT, 's'), exist_ok=True)
 FT = 0.3048
 LAT0, LON0 = 40.7128, -74.0060

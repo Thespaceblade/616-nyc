@@ -19,7 +19,7 @@ import numpy as np
 import shapely as sh
 from shapely.geometry import shape
 
-OUT = Path(__file__).resolve().parents[1] / "data" / "land.json"
+OUT = Path(__file__).resolve().parents[2] / "data" / "land.json"
 scale = np.array([111320 * math.cos(math.radians(40.7128)), -110574])
 
 

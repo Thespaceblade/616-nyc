@@ -101,7 +101,7 @@ if __name__ == "__main__":
     if args:
         seed(args[0], float(args[1]), float(args[2]), *map(int, args[3:]))
     else:
-        tree = ast.parse((ROOT / "tools/build_city.py").read_text())
+        tree = ast.parse((ROOT / "tools/scene-data/build_city.py").read_text())
         scenes = next(
             ast.literal_eval(n.value)
             for n in tree.body

@@ -10,7 +10,7 @@ const context = new Proxy({
 global.document = {createElement:()=>({getContext:()=>context})};
 Object.assign(global,{innerWidth:1440, innerHeight:900, devicePixelRatio:1});
 for (const [,file] of fs.readFileSync('index.html','utf8').matchAll(/<script src="([^"]+)"/g)) {
-  if (file === 'engine.js') break;
+  if (file === 'core/engine.js') break;
   if (fs.existsSync(file)) require(path.resolve(file));
 }
 // Exercise even lots excluded by builder cuts, scene year and skyline overrides.
